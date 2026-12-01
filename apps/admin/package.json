@@ -1,0 +1,45 @@
+{
+  "name": "@guardops/admin",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start --port 3000",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@guardops/shared": "workspace:*",
+    "@guardops/ui-tokens": "workspace:*",
+    "@radix-ui/react-slot": "^1.5.0",
+    "@tanstack/react-table": "^9.3.1",
+    "@tanstack/react-virtual": "^3.14.31",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.85.0",
+    "next": "^16.4.6",
+    "next-intl": "^4.16.2",
+    "next-themes": "^0.4.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "tailwind-merge": "^3.7.2"
+  },
+  "devDependencies": {
+    "@guardops/config": "workspace:*",
+    "@playwright/test": "^1.65.1",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@testing-library/react": "*",
+    "@types/node": "^24.5.2",
+    "@types/react": "*",
+    "@types/react-dom": "*",
+    "@vitejs/plugin-react": "*",
+    "eslint": "^10.16.0",
+    "jsdom": "*",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~6.0.0",
+    "vitest": "^5.1.2"
+  }
+}

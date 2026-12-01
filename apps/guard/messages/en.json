@@ -1,0 +1,27 @@
+{
+  "kit": {
+    "title": "Design kit",
+    "intro": "Big buttons, clear colours, an icon on everything.",
+    "giantButton": "Giant button",
+    "patrolCard": "Patrol card",
+    "chips": "Status chips",
+    "buttons": "Buttons",
+    "sos": "SOS button",
+    "readAloudSample": "This is the design kit. Every button has a picture, a colour and a word.",
+    "gpsGood": "GPS good",
+    "gpsWeak": "GPS weak",
+    "battery": "Battery {pct}%",
+    "note": "Phase 0 preview. Nothing here sends data."
+  },
+  "clock": {
+    "tooFar": "Too far from site",
+    "away": "{distance} away",
+    "clockedIn": "Clocked in ✓",
+    "clockedOut": "Clocked out ✓",
+    "sosSent": "SOS sent. Help is coming."
+  },
+  "patrol": {
+    "notTimeYet": "Not time yet — {minutes} min",
+    "goBack": "Go back to your site"
+  }
+}

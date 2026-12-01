@@ -1,0 +1,70 @@
+{
+  "shell": {
+    "search": "Search staff, sites, clients",
+    "openMenu": "Open menu",
+    "theme": "Light or dark",
+    "phase0Banner": "Preview. Pages fill in as each phase is built."
+  },
+  "landing": {
+    "title": "Welcome",
+    "body": "This is the start of the admin app. Pick a part to look at.",
+    "agency": "Agency admin",
+    "client": "Client portal",
+    "platform": "Platform console",
+    "uiKit": "Design kit (UI showcase)"
+  },
+  "shells": {
+    "agencyTitle": "Home",
+    "agencyBody": "Live numbers for your company will show here.",
+    "clientTitle": "Your sites",
+    "clientBody": "You will see who is on duty and patrols done at your sites.",
+    "platformTitle": "Companies",
+    "platformBody": "All security companies using the platform will be listed here.",
+    "comingSoon": "Coming soon"
+  },
+  "setup": {
+    "title": "Get your company ready",
+    "progress": "{done} of {total} done",
+    "sites": "Add your sites",
+    "staff": "Add your staff",
+    "schedule": "Make the schedule",
+    "supervisors": "Invite supervisors",
+    "app": "Send the app to guards"
+  },
+  "devUi": {
+    "title": "Design kit",
+    "intro": "Every screen is built from these parts. Status colours always come with an icon and a word.",
+    "buttons": "Buttons",
+    "primary": "Add guard",
+    "secondary": "Export",
+    "danger": "Delete site",
+    "ghost": "Cancel",
+    "loading": "Saving…",
+    "disabled": "Not available",
+    "statusChips": "Status chips",
+    "cards": "Summary cards",
+    "table": "Table (5,000 rows, scrolls smoothly)",
+    "forms": "Form",
+    "formSection": "Pay",
+    "nameLabel": "Full name",
+    "namePlaceholder": "e.g. Mohamed Kamara",
+    "phoneLabel": "Phone",
+    "phoneHint": "We send the app link to this number.",
+    "salaryLabel": "Monthly salary",
+    "salaryHelp": "The money this person earns in one month, before anything is taken off.",
+    "dailyWagePreview": "Daily wage: {amount}",
+    "dailyWageExplain": "({salary} ÷ {days} days)",
+    "submit": "Save guard",
+    "saved": "Saved",
+    "empty": "Empty page",
+    "skeleton": "Loading",
+    "columns": {
+      "staff": "Staff",
+      "badge": "Badge",
+      "site": "Site",
+      "status": "Status",
+      "salary": "Monthly salary",
+      "patrols": "Patrols %"
+    }
+  }
+}

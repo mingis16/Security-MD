@@ -1,0 +1,65 @@
+# CLAUDE.md — GuardOps (codename)
+
+Multi-tenant SaaS for private security agencies. It proves guards show up on time, patrol and stay on site, then pays them fairly from that proof. The full brief is in [docs/SPEC.md](docs/SPEC.md); it is the source of truth.
+
+**Start every session by reading [docs/PROGRESS.md](docs/PROGRESS.md)** (current phase, what's done and what's next), then the spec sections for the current phase.
+
+## Working agreement (summary of SPEC §1)
+
+- Build in phases (SPEC §18). **Never start the next phase without the founder's explicit OK.**
+- Each phase starts with a short plan (modules, files, migrations, decisions, risks). Wait for approval before coding.
+- Each phase ends with `pnpm lint && pnpm typecheck && pnpm test` (and `pnpm test:integration` where Docker is available). Never weaken or delete tests. Then update PROGRESS.md, write a plain-language summary and a manual test checklist, and stop.
+- When the spec is ambiguous, pick the simplest option that meets the scale targets and log it in [docs/DECISIONS.md](docs/DECISIONS.md). Ask only about expensive-to-reverse choices: data model, auth, money, privacy.
+- Stubs are named `STUB`, visible in the UI and logs, and listed in PROGRESS.md. Never fake functionality silently.
+- Commit in small working increments. Never commit secrets; keep `.env.example` current.
+
+## Layout
+
+```
+apps/api       NestJS 12 + Fastify — REST /v1, OpenAPI at /docs, health at /health and /ready
+apps/worker    NestJS standalone — BullMQ processors and schedulers
+apps/admin     Next.js 16 App Router — route groups (agency) · (client) · (platform); /dev/ui design kit
+apps/guard     Expo SDK 58 + expo-router + NativeWind — guard mobile app
+packages/shared     zod schemas, enums, RFC 9457 problem format, money (bigint), i18n, patrol/payroll calculators
+packages/ui-tokens  design tokens → Tailwind v4 CSS (admin) + NativeWind preset (guard)
+packages/db         Drizzle ORM + SQL migrations (RLS, triggers, PostGIS, Timescale)
+packages/config     shared eslint / tsconfig / prettier
+infra/docker        docker-compose for dev services; initdb creates least-privilege DB roles
+tools/simulator     guard simulator (Phase 6)
+```
+
+## Commands
+
+| What | Command |
+|---|---|
+| Install | `pnpm install` |
+| Start dev services (Postgres+PostGIS+Timescale, Redis, MinIO, Mailpit) | `pnpm dev:services` |
+| Apply migrations | `pnpm db:migrate` |
+| Seed demo data | `pnpm db:seed` (STUB until Phase 6) |
+| Run everything in dev | `pnpm dev` (api :4000, admin :3000, worker, Expo) |
+| Guard app only | `pnpm --filter @guardops/guard dev` (scan the QR code with Expo Go in Phase 0) |
+| Lint / typecheck / unit tests | `pnpm lint` · `pnpm typecheck` · `pnpm test` |
+| DB integration tests (needs Docker) | `pnpm test:integration` |
+| Admin e2e (Playwright) | `pnpm --filter @guardops/admin test:e2e` |
+| Regenerate token CSS after editing tokens | `pnpm tokens:build` |
+| Simulator | `pnpm simulate` (STUB until Phase 6) |
+
+## Conventions (SPEC §17 plus our decisions)
+
+- **TypeScript strict** everywhere. No `any` without an eslint-disable comment that says why. TypeScript is pinned to 6.0.x (see DECISIONS D-003).
+- **Tenancy:** every tenant table has `tenant_id uuid not null`, indexes lead with `tenant_id`, and RLS is applied with `call app.enable_tenant_rls('<table>')`. Request code reaches tenant data **only** through `withTenant(db, tenantId, tx => …)`. Cross-tenant code uses `DATABASE_PLATFORM_URL`, and every use is audit-logged.
+- **Append-only tables** use `call app.make_append_only('<table>')`. Editable tables use `call app.track_updated_at('<table>')`.
+- **IDs** are UUID v7 from `newId()` (packages/db). **Times** are UTC in storage and the API.
+- **Money** is `bigint` minor units plus an ISO currency code. Use the helpers in `packages/shared/src/money`. ESLint and a test ban float maths in `money/` and `payroll/`.
+- **Errors:** throw `AppProblem(code)` or a zod error. The global filter returns RFC 9457 `application/problem+json`, never stack traces.
+- **Logs:** pino JSON with `request_id` and `tenant_id`.
+- **UI copy:** all user-facing text goes through i18n (`packages/shared/src/i18n/locales/en.json` and each app's `messages/en.json`), written in plain words at primary-school level. Use the glossary terms (tenant → "Company", geofence → "Site boundary", and so on; see SPEC §5.1).
+- **UI rules:** every action has an icon, a colour and 1–3 words. Status colours are fixed (green ok · amber warn · red danger · grey idle) and branding cannot override them. Never rely on colour alone.
+- **Guard app:** buttons ≥ 64 dp, text ≥ 18 sp, key numbers ≥ 28 sp, 🔊 read-aloud on every screen.
+- **External services** sit behind an interface with a console/dev implementation.
+- **pnpm** uses `node-linker=hoisted` because React Native needs a flat `node_modules`.
+
+## Environment notes
+
+- Windows dev machine. Docker Desktop needs Windows 11 22H2 or newer, plus WSL2. Without Docker, unit tests run but DB integration tests skip locally. In CI they are mandatory.
+- The guard app's Phase 0 kit runs in Expo Go. From Phase 3 the app needs EAS dev builds, because of native modules (keystore signing, integrity, ML Kit).

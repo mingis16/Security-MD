@@ -1,0 +1,95 @@
+{
+  "glossary": {
+    "tenant": "Company",
+    "geofence": "Site boundary",
+    "shiftAssignment": "Shift",
+    "rosterTemplate": "Shift pattern",
+    "attendanceEvent": "Clock-in / Clock-out",
+    "flagged": "Needs checking",
+    "override": "Correction",
+    "escalation": "Alert to supervisor",
+    "postOrders": "Instructions",
+    "deduction": "Money taken off",
+    "addition": "Money added"
+  },
+  "status": {
+    "ok": "OK",
+    "done": "Done",
+    "onDuty": "On duty",
+    "late": "Late",
+    "absent": "Absent",
+    "waiting": "Waiting",
+    "problem": "Problem",
+    "notYet": "Not yet",
+    "offDuty": "Off duty",
+    "needsChecking": "Needs checking"
+  },
+  "actions": {
+    "clockIn": "CLOCK IN",
+    "clockOut": "CLOCK OUT",
+    "patrolDone": "PATROL DONE",
+    "patrolLate": "PATROL LATE — DO IT NOW",
+    "save": "Save",
+    "cancel": "Cancel",
+    "add": "Add",
+    "skipNote": "Skip note",
+    "sos": "SOS",
+    "holdForSos": "Hold for 2 seconds",
+    "readAloud": "Read aloud",
+    "undo": "Undo",
+    "callSupervisor": "Call my supervisor",
+    "whatsappSupervisor": "WhatsApp my supervisor"
+  },
+  "guard": {
+    "tabs": { "home": "Home", "shifts": "My Shifts", "pay": "My Pay", "help": "Help" },
+    "tooFar": "Too far from site — {distance} away",
+    "goBackToSite": "Go back to your site",
+    "notTimeYet": "Not time yet — {minutes} min",
+    "patrolProgress": "Patrol {done} of {total}",
+    "nextPatrolIn": "Next patrol in {minutes} min",
+    "savedWillSend": "Saved — will send",
+    "sent": "Sent ✓",
+    "gps": "GPS",
+    "battery": "Battery"
+  },
+  "admin": {
+    "nav": {
+      "operations": "Operations",
+      "manage": "Manage",
+      "moneyReports": "Money & Reports",
+      "home": "Home",
+      "liveMap": "Live Map",
+      "today": "Today",
+      "alerts": "Alerts",
+      "patrols": "Patrols",
+      "staff": "Staff",
+      "sites": "Sites",
+      "schedule": "Schedule",
+      "pay": "Pay",
+      "reports": "Reports",
+      "settings": "Settings"
+    },
+    "cards": {
+      "onDutyNow": "On duty now",
+      "late": "Late",
+      "absent": "Absent",
+      "patrolsDoneToday": "Patrols done today",
+      "openAlerts": "Open alerts"
+    },
+    "empty": {
+      "staffTitle": "No staff yet",
+      "staffBody": "Add the people who work for your company. You can add one person or many at once.",
+      "staffButton": "Add your first guard"
+    }
+  },
+  "errors": {
+    "field": {
+      "required": "Please fill this in",
+      "invalid": "This does not look right",
+      "tooShort": "This is too short or too small",
+      "tooLong": "This is too long or too big"
+    },
+    "generic": "Something went wrong. Please try again.",
+    "offline": "No internet. Your work is saved and will send later."
+  }
+}

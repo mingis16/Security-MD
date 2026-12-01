@@ -1,0 +1,9 @@
+node_modules
+dist
+.next
+.turbo
+coverage
+pnpm-lock.yaml
+packages/db/migrations/meta
+docs/SPEC.md
+apps/guard/.expo
