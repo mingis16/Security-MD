@@ -1,3 +1,4 @@
+import cookie from "@fastify/cookie";
 import helmet from "@fastify/helmet";
 import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
@@ -30,7 +31,13 @@ export async function createApp(opts: { bufferLogs?: boolean } = {}): Promise<Ne
   app.enableShutdownHooks();
 
   await app.register(helmet, { contentSecurityPolicy: false }); // API serves JSON only.
-  app.enableCors({ origin: env.CORS_ORIGINS, credentials: true });
+  await app.register(cookie);
+  app.enableCors({
+    origin: env.CORS_ORIGINS,
+    credentials: true,
+    allowedHeaders: ["content-type", "authorization", "x-csrf-token", "x-request-id"],
+    exposedHeaders: ["x-request-id"],
+  });
 
   const fastify = app.getHttpAdapter().getInstance();
   fastify.addHook("onSend", async (req, reply) => {
@@ -41,6 +48,7 @@ export async function createApp(opts: { bufferLogs?: boolean } = {}): Promise<Ne
     .setTitle(`${env.APP_NAME} API`)
     .setVersion("v1")
     .addBearerAuth()
+    .addCookieAuth("go_at")
     .build();
   SwaggerModule.setup("docs", app, () => SwaggerModule.createDocument(app, doc), {
     jsonDocumentUrl: "docs/openapi.json",

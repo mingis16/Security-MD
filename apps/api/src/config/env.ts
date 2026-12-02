@@ -1,22 +1,70 @@
 import { z } from "zod";
 import { DEFAULT_APP_NAME } from "@guardops/shared";
 
+const DEV_ONLY_SECRET = /dev|change-me|example/i;
+
 /** All API configuration comes from env vars (spec §16: secrets only via env). Validated once at boot. */
-export const EnvSchema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  APP_NAME: z.string().min(1).default(DEFAULT_APP_NAME),
-  API_PORT: z.coerce.number().int().positive().default(4000),
-  API_HOST: z.string().default("0.0.0.0"),
-  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
-  CORS_ORIGINS: z
-    .string()
-    .default("http://localhost:3000")
-    .transform((s) => s.split(",").map((o) => o.trim()).filter(Boolean)),
-  DATABASE_URL: z.string().url(),
-  REDIS_URL: z.string().url(),
-  /** Minimum guard-app version; older apps get APP_UPDATE_REQUIRED (spec §12.1). */
-  MIN_GUARD_APP_VERSION: z.string().default("0.0.0"),
-});
+export const EnvSchema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    APP_NAME: z.string().min(1).default(DEFAULT_APP_NAME),
+    API_PORT: z.coerce.number().int().positive().default(4000),
+    API_HOST: z.string().default("0.0.0.0"),
+    LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
+    CORS_ORIGINS: z
+      .string()
+      .default("http://localhost:3000")
+      .transform((s) =>
+        s
+          .split(",")
+          .map((o) => o.trim())
+          .filter(Boolean),
+      ),
+    /** Runtime role for tenant requests (RLS always applies). */
+    DATABASE_URL: z.string().url(),
+    /** Cross-tenant role for platform-console code only; every use is audit-logged (spec §7). */
+    DATABASE_PLATFORM_URL: z.string().url(),
+    REDIS_URL: z.string().url(),
+    /** Minimum guard-app version; older apps get APP_UPDATE_REQUIRED (spec §12.1). */
+    MIN_GUARD_APP_VERSION: z.string().default("0.0.0"),
+
+    // ── Auth ──────────────────────────────────────────────────────────────
+    /** Signs 15-minute access tokens. 32+ random characters. */
+    AUTH_JWT_SECRET: z.string().min(32),
+    /** Encrypts MFA secrets and keys the sign-in lookup hashes. 32+ random characters; never rotate casually. */
+    AUTH_DATA_KEY: z.string().min(32),
+    /** Where the admin web app lives (links in emails point here). */
+    ADMIN_WEB_URL: z.string().url().default("http://localhost:3000"),
+    /** Send cookies only over HTTPS. Defaults to on in production. */
+    COOKIE_SECURE: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((v) => (v === undefined ? undefined : v === "true")),
+    /** e.g. ".example.com" when the admin and API are on sibling sub-domains. */
+    COOKIE_DOMAIN: z.string().optional(),
+
+    // ── Email ─────────────────────────────────────────────────────────────
+    MAIL_PROVIDER: z.enum(["console", "smtp"]).default("console"),
+    SMTP_HOST: z.string().optional(),
+    SMTP_PORT: z.coerce.number().int().positive().default(1025),
+    SMTP_FROM: z.string().default("GuardOps <no-reply@guardops.local>"),
+  })
+  .transform((env) => ({ ...env, COOKIE_SECURE: env.COOKIE_SECURE ?? env.NODE_ENV === "production" }))
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV === "production") {
+      for (const key of ["AUTH_JWT_SECRET", "AUTH_DATA_KEY"] as const) {
+        if (DEV_ONLY_SECRET.test(env[key])) {
+          ctx.addIssue({ code: "custom", path: [key], message: "uses a development value; set a real secret" });
+        }
+      }
+      if (env.AUTH_JWT_SECRET === env.AUTH_DATA_KEY) {
+        ctx.addIssue({ code: "custom", path: ["AUTH_DATA_KEY"], message: "must differ from AUTH_JWT_SECRET" });
+      }
+    }
+    if (env.MAIL_PROVIDER === "smtp" && !env.SMTP_HOST) {
+      ctx.addIssue({ code: "custom", path: ["SMTP_HOST"], message: "is required when MAIL_PROVIDER=smtp" });
+    }
+  });
 export type Env = z.infer<typeof EnvSchema>;
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {

@@ -214,7 +214,8 @@ CREATE TABLE audit_logs (
   created_at  timestamptz NOT NULL DEFAULT now()
 );
 --> statement-breakpoint
-CREATE INDEX audit_logs_tenant_time_idx ON audit_logs (tenant_id, created_at DESC, id DESC);
+-- ids are UUID v7 (time-ordered), so (tenant_id, id DESC) serves "newest first" keyset pages.
+CREATE INDEX audit_logs_tenant_id_desc_idx ON audit_logs (tenant_id, id DESC);
 --> statement-breakpoint
 CREATE INDEX audit_logs_tenant_target_idx ON audit_logs (tenant_id, target_type, target_id);
 --> statement-breakpoint
