@@ -2,12 +2,18 @@ import { Injectable } from "@nestjs/common";
 import { newId, schema, type Tx } from "@guardops/db";
 import type { Role } from "@guardops/shared";
 import { and, desc, eq, isNull, ne } from "drizzle-orm";
-import { AppProblem } from "../common/problem.filter";
-import { TenantDb } from "../tenancy/tenant-db.service";
-import { AuditService } from "../audit/audit.service";
-import { makeCompoundToken, parseCompoundToken, safeEqual, sha256, randomToken } from "./crypto/secrets";
-import type { Principal, RequestCtx } from "./principal";
-import { TokensService } from "./tokens.service";
+import { AppProblem } from "../common/problem.filter.js";
+import { TenantDb } from "../tenancy/tenant-db.service.js";
+import { AuditService } from "../audit/audit.service.js";
+import {
+  makeCompoundToken,
+  parseCompoundToken,
+  safeEqual,
+  sha256,
+  randomToken,
+} from "./crypto/secrets.js";
+import type { Principal, RequestCtx } from "./principal.js";
+import { TokensService } from "./tokens.service.js";
 
 /** Idle lifetime: a web session ends after 7 days unused; a guard phone after 60 days unused. */
 export const SESSION_TTL_S = { web: 7 * 24 * 3600, device: 60 * 24 * 3600 } as const;
@@ -36,7 +42,14 @@ export class SessionsService {
 
   async create(
     tx: Tx,
-    a: { tenantId: string; userId: string; role: Role; kind: "web" | "device"; deviceId?: string; ctx: RequestCtx },
+    a: {
+      tenantId: string;
+      userId: string;
+      role: Role;
+      kind: "web" | "device";
+      deviceId?: string;
+      ctx: RequestCtx;
+    },
   ): Promise<IssuedSession> {
     const sessionId = newId();
     const { token, secretHash } = makeCompoundToken(a.tenantId, sessionId);
@@ -52,11 +65,25 @@ export class SessionsService {
       ip: a.ctx.ip,
       expiresAt: new Date(Date.now() + ttl * 1000),
     });
-    const principal: Principal = { kind: "tenant", userId: a.userId, tenantId: a.tenantId, role: a.role, sessionId };
-    return { sessionId, accessToken: this.tokens.signAccess(principal), refreshToken: token, refreshTtlS: ttl };
+    const principal: Principal = {
+      kind: "tenant",
+      userId: a.userId,
+      tenantId: a.tenantId,
+      role: a.role,
+      sessionId,
+    };
+    return {
+      sessionId,
+      accessToken: this.tokens.signAccess(principal),
+      refreshToken: token,
+      refreshTtlS: ttl,
+    };
   }
 
-  async rotate(refreshToken: string, ctx: RequestCtx): Promise<IssuedSession & { principal: Principal }> {
+  async rotate(
+    refreshToken: string,
+    ctx: RequestCtx,
+  ): Promise<IssuedSession & { principal: Principal }> {
     const parsed = parseCompoundToken(refreshToken);
     if (!parsed || parsed.scope === "p") throw new AppProblem("UNAUTHENTICATED");
     const tenantId = parsed.scope;
@@ -106,7 +133,13 @@ export class SessionsService {
           ip: ctx.ip,
         })
         .where(eq(schema.sessions.id, s.id));
-      const principal: Principal = { kind: "tenant", userId: u.id, tenantId, role: u.role, sessionId: s.id };
+      const principal: Principal = {
+        kind: "tenant",
+        userId: u.id,
+        tenantId,
+        role: u.role,
+        sessionId: s.id,
+      };
       return {
         ok: true as const,
         issued: {
@@ -126,17 +159,32 @@ export class SessionsService {
     await tx
       .update(schema.sessions)
       .set({ revokedAt: new Date(), revokedReason: reason })
-      .where(and(eq(schema.sessions.tenantId, tenantId), eq(schema.sessions.id, sessionId), isNull(schema.sessions.revokedAt)));
+      .where(
+        and(
+          eq(schema.sessions.tenantId, tenantId),
+          eq(schema.sessions.id, sessionId),
+          isNull(schema.sessions.revokedAt),
+        ),
+      );
   }
 
-  async revokeAllForUser(tx: Tx, tenantId: string, userId: string, reason: string, exceptSessionId?: string) {
+  async revokeAllForUser(
+    tx: Tx,
+    tenantId: string,
+    userId: string,
+    reason: string,
+    exceptSessionId?: string,
+  ) {
     const conds = [
       eq(schema.sessions.tenantId, tenantId),
       eq(schema.sessions.userId, userId),
       isNull(schema.sessions.revokedAt),
     ];
     if (exceptSessionId) conds.push(ne(schema.sessions.id, exceptSessionId));
-    await tx.update(schema.sessions).set({ revokedAt: new Date(), revokedReason: reason }).where(and(...conds));
+    await tx
+      .update(schema.sessions)
+      .set({ revokedAt: new Date(), revokedReason: reason })
+      .where(and(...conds));
   }
 
   async listForUser(tx: Tx, tenantId: string, userId: string) {

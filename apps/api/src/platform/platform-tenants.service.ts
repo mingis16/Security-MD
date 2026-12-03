@@ -3,12 +3,12 @@ import { newId, schema } from "@guardops/db";
 import { CompanyProfile, defaultTenantSettings, Email, TenantStatus } from "@guardops/shared";
 import { and, count, desc, eq, ilike, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { AuditService } from "../audit/audit.service";
-import type { Principal, RequestCtx } from "../auth/principal";
-import { AppProblem } from "../common/problem.filter";
-import { TenantDb } from "../tenancy/tenant-db.service";
-import { InvitationsService } from "../users/invitations.service";
-import { PlatformDb } from "./platform-db.service";
+import { AuditService } from "../audit/audit.service.js";
+import type { Principal, RequestCtx } from "../auth/principal.js";
+import { AppProblem } from "../common/problem.filter.js";
+import { TenantDb } from "../tenancy/tenant-db.service.js";
+import { InvitationsService } from "../users/invitations.service.js";
+import { PlatformDb } from "./platform-db.service.js";
 
 export const CreateTenantRequest = CompanyProfile.pick({
   name: true,
@@ -64,32 +64,38 @@ export class PlatformTenantsService {
     const t = schema.tenants;
     const conds: SQL[] = [isNull(t.deletedAt)];
     if (q.status) conds.push(eq(t.status, q.status));
-    if (q.q) conds.push(or(ilike(t.name, `%${q.q.replace(/[\\%_]/g, "\\$&")}%`), ilike(t.slug, `%${q.q}%`))!);
+    if (q.q)
+      conds.push(
+        or(ilike(t.name, `%${q.q.replace(/[\\%_]/g, "\\$&")}%`), ilike(t.slug, `%${q.q}%`))!,
+      );
     const where = and(...conds);
-    return this.db.run({ actor: actor(p), action: "platform.tenants.list", data: { q: q.q, status: q.status }, ctx }, async (tx) => {
-      const [total] = await tx.select({ n: count() }).from(t).where(where);
-      const items = await tx
-        .select({
-          id: t.id,
-          name: t.name,
-          slug: t.slug,
-          status: t.status,
-          country: t.country,
-          currency: t.currency,
-          trialEndsAt: t.trialEndsAt,
-          onboardingCompletedAt: t.onboardingCompletedAt,
-          createdAt: t.createdAt,
-          staff: sql<number>`(select count(*)::int from users u where u.tenant_id = ${t.id} and u.role <> 'GUARD' and u.deleted_at is null)`,
-          guards: sql<number>`(select count(*)::int from users u where u.tenant_id = ${t.id} and u.role = 'GUARD' and u.deleted_at is null)`,
-          lastActivityAt: sql<Date | null>`(select max(a.created_at) from audit_logs a where a.tenant_id = ${t.id})`,
-        })
-        .from(t)
-        .where(where)
-        .orderBy(desc(t.createdAt))
-        .limit(q.limit)
-        .offset(q.offset);
-      return { items, total: total?.n ?? 0 };
-    });
+    return this.db.run(
+      { actor: actor(p), action: "platform.tenants.list", data: { q: q.q, status: q.status }, ctx },
+      async (tx) => {
+        const [total] = await tx.select({ n: count() }).from(t).where(where);
+        const items = await tx
+          .select({
+            id: t.id,
+            name: t.name,
+            slug: t.slug,
+            status: t.status,
+            country: t.country,
+            currency: t.currency,
+            trialEndsAt: t.trialEndsAt,
+            onboardingCompletedAt: t.onboardingCompletedAt,
+            createdAt: t.createdAt,
+            staff: sql<number>`(select count(*)::int from users u where u.tenant_id = ${t.id} and u.role <> 'GUARD' and u.deleted_at is null)`,
+            guards: sql<number>`(select count(*)::int from users u where u.tenant_id = ${t.id} and u.role = 'GUARD' and u.deleted_at is null)`,
+            lastActivityAt: sql<Date | null>`(select max(a.created_at) from audit_logs a where a.tenant_id = ${t.id})`,
+          })
+          .from(t)
+          .where(where)
+          .orderBy(desc(t.createdAt))
+          .limit(q.limit)
+          .offset(q.offset);
+        return { items, total: total?.n ?? 0 };
+      },
+    );
   }
 
   async create(p: Principal, input: z.infer<typeof CreateTenantRequest>, ctx: RequestCtx) {
@@ -122,7 +128,9 @@ export class PlatformTenantsService {
             name: input.name,
             slug,
             status: "trial",
-            trialEndsAt: input.trialDays ? new Date(Date.now() + input.trialDays * 86_400_000) : null,
+            trialEndsAt: input.trialDays
+              ? new Date(Date.now() + input.trialDays * 86_400_000)
+              : null,
             country: input.country,
             timezone: input.timezone,
             currency: input.currency,
@@ -152,11 +160,22 @@ export class PlatformTenantsService {
       },
     );
     const emailSent = await this.invitations.sendEmail(invite, tenant.name);
-    return { id: tenant.id, name: tenant.name, slug: tenant.slug, status: tenant.status, ownerInviteSent: emailSent };
+    return {
+      id: tenant.id,
+      name: tenant.name,
+      slug: tenant.slug,
+      status: tenant.status,
+      ownerInviteSent: emailSent,
+    };
   }
 
   /** Suspend (read-only, guards blocked), reactivate or archive a company. A reason is required. */
-  async setStatus(p: Principal, tenantId: string, input: z.infer<typeof SetStatusRequest>, ctx: RequestCtx) {
+  async setStatus(
+    p: Principal,
+    tenantId: string,
+    input: z.infer<typeof SetStatusRequest>,
+    ctx: RequestCtx,
+  ) {
     const result = await this.db.run(
       {
         actor: actor(p),

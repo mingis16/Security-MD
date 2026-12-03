@@ -16,7 +16,9 @@ export type WorkerEnv = z.infer<typeof WorkerEnvSchema>;
 export function loadWorkerEnv(source: NodeJS.ProcessEnv = process.env): WorkerEnv {
   const parsed = WorkerEnvSchema.safeParse(source);
   if (!parsed.success) {
-    const lines = parsed.error.issues.map((i) => `  - ${i.path.join(".")}: ${i.message}`).join("\n");
+    const lines = parsed.error.issues
+      .map((i) => `  - ${i.path.join(".")}: ${i.message}`)
+      .join("\n");
     throw new Error(`Invalid worker configuration:\n${lines}\nSee .env.example.`);
   }
   return parsed.data;

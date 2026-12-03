@@ -52,13 +52,21 @@ export function totpStep(nowMs: number): number {
 }
 
 /** HOTP value for a given counter (RFC 4226 §5.3). */
-export function hotp(secret: Buffer, counter: number, digits = 6, algorithm: "sha1" | "sha256" | "sha512" = "sha1") {
+export function hotp(
+  secret: Buffer,
+  counter: number,
+  digits = 6,
+  algorithm: "sha1" | "sha256" | "sha512" = "sha1",
+) {
   const msg = Buffer.alloc(8);
   msg.writeBigUInt64BE(BigInt(counter));
   const mac = createHmac(algorithm, secret).update(msg).digest();
   const offset = mac[mac.length - 1]! & 0x0f;
   const bin =
-    ((mac[offset]! & 0x7f) << 24) | (mac[offset + 1]! << 16) | (mac[offset + 2]! << 8) | mac[offset + 3]!;
+    ((mac[offset]! & 0x7f) << 24) |
+    (mac[offset + 1]! << 16) |
+    (mac[offset + 2]! << 8) |
+    mac[offset + 3]!;
   return String(bin % 10 ** digits).padStart(digits, "0");
 }
 
@@ -85,6 +93,12 @@ export function verifyTotp(
 /** The link an authenticator app reads from the QR code. */
 export function otpauthUrl(issuer: string, account: string, secretB32: string): string {
   const label = encodeURIComponent(`${issuer}:${account}`);
-  const params = new URLSearchParams({ secret: secretB32, issuer, algorithm: "SHA1", digits: "6", period: "30" });
+  const params = new URLSearchParams({
+    secret: secretB32,
+    issuer,
+    algorithm: "SHA1",
+    digits: "6",
+    period: "30",
+  });
   return `otpauth://totp/${label}?${params.toString()}`;
 }

@@ -1,6 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { createTransport, type Transporter } from "nodemailer";
-import type { Env } from "../config/env";
+import type { Env } from "../config/env.js";
 
 export interface MailMessage {
   to: string;
@@ -32,10 +32,19 @@ export class SmtpMailer extends Mailer {
 
   constructor(private readonly env: Env) {
     super();
-    this.transport = createTransport({ host: env.SMTP_HOST, port: env.SMTP_PORT, secure: env.SMTP_PORT === 465 });
+    this.transport = createTransport({
+      host: env.SMTP_HOST,
+      port: env.SMTP_PORT,
+      secure: env.SMTP_PORT === 465,
+    });
   }
 
   async send(msg: MailMessage): Promise<void> {
-    await this.transport.sendMail({ from: this.env.SMTP_FROM, to: msg.to, subject: msg.subject, text: msg.text });
+    await this.transport.sendMail({
+      from: this.env.SMTP_FROM,
+      to: msg.to,
+      subject: msg.subject,
+      text: msg.text,
+    });
   }
 }

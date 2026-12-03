@@ -33,6 +33,7 @@ Format: **context → decision → why**. Newest at the bottom. Locked decisions
 **Context.** RLS policies, triggers, PostGIS and Timescale DDL are beyond what Drizzle's schema DSL can express.
 
 **Decision.**
+
 - Drizzle-kit generates plain table DDL.
 - Anything advanced goes into hand-written SQL migrations in the same `packages/db/migrations` journal, applied in order by Drizzle's migrator.
 - Reusable helpers live in schema `app`:
@@ -49,6 +50,7 @@ Format: **context → decision → why**. Newest at the bottom. Locked decisions
 **Context.** SPEC §7 requires a non-superuser app role without `BYPASSRLS`, plus a separate, explicitly named role for cross-tenant code.
 
 **Decision.**
+
 - `guardops_migrator` owns the schema and runs migrations.
 - `guardops_app` is used for all tenant requests: `NOSUPERUSER NOBYPASSRLS`.
 - `guardops_platform` is used for platform and worker cross-tenant paths: `BYPASSRLS`, and every use is audit-logged from Phase 1.
@@ -86,6 +88,7 @@ RLS is `FORCE`d, so even the table owner obeys it. Missing tenant context ⇒ `a
 **Context.** SPEC §4 puts the agency admin, client portal and platform console in one Next.js app, in separate route groups.
 
 **Decision.**
+
 - `(agency)` is served under `/home`, `/staff`, … with the sidebar shell.
 - `(client)` is served under `/portal`.
 - `(platform)` is served under `/platform`.

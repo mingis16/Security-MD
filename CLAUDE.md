@@ -30,19 +30,19 @@ tools/simulator     guard simulator (Phase 6)
 
 ## Commands
 
-| What | Command |
-|---|---|
-| Install | `pnpm install` |
-| Start dev services (Postgres+PostGIS+Timescale, Redis, MinIO, Mailpit) | `pnpm dev:services` |
-| Apply migrations | `pnpm db:migrate` |
-| Seed demo data | `pnpm db:seed` (STUB until Phase 6) |
-| Run everything in dev | `pnpm dev` (api :4000, admin :3000, worker, Expo) |
-| Guard app only | `pnpm --filter @guardops/guard dev` (scan the QR code with Expo Go in Phase 0) |
-| Lint / typecheck / unit tests | `pnpm lint` · `pnpm typecheck` · `pnpm test` |
-| DB integration tests (needs Docker) | `pnpm test:integration` |
-| Admin e2e (Playwright) | `pnpm --filter @guardops/admin test:e2e` |
-| Regenerate token CSS after editing tokens | `pnpm tokens:build` |
-| Simulator | `pnpm simulate` (STUB until Phase 6) |
+| What                                                                   | Command                                                                        |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Install                                                                | `pnpm install`                                                                 |
+| Start dev services (Postgres+PostGIS+Timescale, Redis, MinIO, Mailpit) | `pnpm dev:services`                                                            |
+| Apply migrations                                                       | `pnpm db:migrate`                                                              |
+| Seed demo data                                                         | `pnpm db:seed` (STUB until Phase 6)                                            |
+| Run everything in dev                                                  | `pnpm dev` (api :4000, admin :3000, worker, Expo)                              |
+| Guard app only                                                         | `pnpm --filter @guardops/guard dev` (scan the QR code with Expo Go in Phase 0) |
+| Lint / typecheck / unit tests                                          | `pnpm lint` · `pnpm typecheck` · `pnpm test`                                   |
+| DB integration tests (needs Docker)                                    | `pnpm test:integration`                                                        |
+| Admin e2e (Playwright)                                                 | `pnpm --filter @guardops/admin test:e2e`                                       |
+| Regenerate token CSS after editing tokens                              | `pnpm tokens:build`                                                            |
+| Simulator                                                              | `pnpm simulate` (STUB until Phase 6)                                           |
 
 ## Conventions (SPEC §17 plus our decisions)
 

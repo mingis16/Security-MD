@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadEnv } from "../src/config/env";
+import { loadEnv } from "../src/config/env.js";
 
 describe("env config", () => {
   const base = {
@@ -33,11 +33,15 @@ describe("env config", () => {
 
   it("production refuses development secrets and turns secure cookies on", () => {
     expect(() =>
-      loadEnv({ ...base, NODE_ENV: "production", AUTH_JWT_SECRET: "dev-jwt-secret-change-me-0123456789abcdef" }),
+      loadEnv({
+        ...base,
+        NODE_ENV: "production",
+        AUTH_JWT_SECRET: "dev-jwt-secret-change-me-0123456789abcdef",
+      }),
     ).toThrow(/AUTH_JWT_SECRET/);
-    expect(() => loadEnv({ ...base, NODE_ENV: "production", AUTH_DATA_KEY: base.AUTH_JWT_SECRET })).toThrow(
-      /AUTH_DATA_KEY/,
-    );
+    expect(() =>
+      loadEnv({ ...base, NODE_ENV: "production", AUTH_DATA_KEY: base.AUTH_JWT_SECRET }),
+    ).toThrow(/AUTH_DATA_KEY/);
     expect(loadEnv({ ...base, NODE_ENV: "production" }).COOKIE_SECURE).toBe(true);
   });
 

@@ -28,8 +28,7 @@ const buttonVariants = cva(
 );
 
 export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {
+  extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
   /** §5.1 "Never text alone": actions show an icon + colour + 1–3 plain words. */
   icon?: LucideIcon;
   loading?: boolean;
@@ -59,7 +58,11 @@ export function Button({
         children
       ) : (
         <>
-          {loading ? <Loader2 className="animate-spin" aria-hidden /> : Icon ? <Icon aria-hidden /> : null}
+          {loading ? (
+            <Loader2 className="animate-spin" aria-hidden />
+          ) : Icon ? (
+            <Icon aria-hidden />
+          ) : null}
           {children}
         </>
       )}

@@ -17,9 +17,38 @@ interface DemoRow {
   patrolPct: number;
 }
 
-const FIRST = ["Mohamed", "Fatmata", "Ibrahim", "Aminata", "Abu", "Mariama", "Alhaji", "Isatu", "Sorie", "Kadiatu"];
-const LAST = ["Kamara", "Sesay", "Conteh", "Bangura", "Koroma", "Turay", "Jalloh", "Kanu", "Mansaray", "Fofanah"];
-const SITES = ["Lumley Bank", "Aberdeen Hotel", "Wilberforce Embassy", "Kissy Mall", "Hill Station NGO", "Congo Cross Depot"];
+const FIRST = [
+  "Mohamed",
+  "Fatmata",
+  "Ibrahim",
+  "Aminata",
+  "Abu",
+  "Mariama",
+  "Alhaji",
+  "Isatu",
+  "Sorie",
+  "Kadiatu",
+];
+const LAST = [
+  "Kamara",
+  "Sesay",
+  "Conteh",
+  "Bangura",
+  "Koroma",
+  "Turay",
+  "Jalloh",
+  "Kanu",
+  "Mansaray",
+  "Fofanah",
+];
+const SITES = [
+  "Lumley Bank",
+  "Aberdeen Hotel",
+  "Wilberforce Embassy",
+  "Kissy Mall",
+  "Hill Station NGO",
+  "Congo Cross Depot",
+];
 const STATUSES: UiStatus[] = ["ok", "ok", "ok", "ok", "warn", "danger", "idle"];
 
 /** Deterministic fake rows (no Math.random, so server and client renders match). DEMO DATA ONLY. */
@@ -56,21 +85,31 @@ export function DemoTable() {
         header: () => t("devUi.columns.status"),
         cell: (info) => {
           const s = info.getValue();
-          const label = { ok: t("status.onDuty"), warn: t("status.late"), danger: t("status.absent"), idle: t("status.offDuty") }[s];
+          const label = {
+            ok: t("status.onDuty"),
+            warn: t("status.late"),
+            danger: t("status.absent"),
+            idle: t("status.offDuty"),
+          }[s];
           return <StatusChip status={s} label={label} size="sm" />;
         },
       }),
       helper.accessor("salaryMinor", {
         header: () => <span className="block text-right">{t("devUi.columns.salary")}</span>,
-        cell: (info) => <span className="num block">{formatMoney(money(info.getValue(), "SLE"), "en")}</span>,
+        cell: (info) => (
+          <span className="num block">{formatMoney(money(info.getValue(), "SLE"), "en")}</span>
+        ),
       }),
       helper.accessor("patrolPct", {
         header: () => <span className="block text-right">{t("devUi.columns.patrols")}</span>,
         cell: (info) => {
           const v = info.getValue();
-          const color = { ok: "text-status-ok-fg", warn: "text-status-warn-fg", danger: "text-status-danger-fg", idle: "" }[
-            patrolStatus(v)
-          ];
+          const color = {
+            ok: "text-status-ok-fg",
+            warn: "text-status-warn-fg",
+            danger: "text-status-danger-fg",
+            idle: "",
+          }[patrolStatus(v)];
           return <span className={`num block font-semibold ${color}`}>{v}%</span>;
         },
       }),
@@ -90,13 +129,22 @@ export function DemoTable() {
 
   return (
     <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
-      <div ref={scrollRef} className="h-[420px] overflow-auto" role="table" aria-rowcount={rows.length}>
+      <div
+        ref={scrollRef}
+        className="h-[420px] overflow-auto"
+        role="table"
+        aria-rowcount={rows.length}
+      >
         <div className="min-w-[860px]">
           <div role="rowgroup" className="sticky top-0 z-10 border-b bg-muted">
             {table.getHeaderGroups().map((group) => (
               <div key={group.id} role="row" className={`${GRID} h-11 items-center gap-4 px-4`}>
                 {group.headers.map((header) => (
-                  <div key={header.id} role="columnheader" className="text-sm font-semibold text-muted-foreground">
+                  <div
+                    key={header.id}
+                    role="columnheader"
+                    className="text-sm font-semibold text-muted-foreground"
+                  >
                     {header.isPlaceholder ? null : <table.FlexRender header={header} />}
                   </div>
                 ))}

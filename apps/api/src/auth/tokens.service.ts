@@ -1,8 +1,8 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { ROLES, type Role } from "@guardops/shared";
-import { ENV, type Env } from "../config/env";
-import { JwtSigner } from "./crypto/jwt";
-import type { Principal } from "./principal";
+import { ENV, type Env } from "../config/env.js";
+import { JwtSigner } from "./crypto/jwt.js";
+import type { Principal } from "./principal.js";
 
 export const ACCESS_TTL_S = 15 * 60;
 export const MFA_TTL_S = 5 * 60;
@@ -40,11 +40,20 @@ export class TokensService {
     if (knd !== "tenant" && knd !== "platform") return null;
     if (!(ROLES as readonly unknown[]).includes(rol)) return null;
     if (knd === "tenant" && typeof tid !== "string") return null;
-    return { kind: knd, userId: sub, tenantId: knd === "tenant" ? (tid as string) : null, role: rol as Role, sessionId: sid };
+    return {
+      kind: knd,
+      userId: sub,
+      tenantId: knd === "tenant" ? (tid as string) : null,
+      role: rol as Role,
+      sessionId: sid,
+    };
   }
 
   signMfa(t: MfaTicket): string {
-    return this.jwt.sign({ typ: t.purpose, sub: t.userId, tid: t.tenantId, knd: t.kind }, MFA_TTL_S);
+    return this.jwt.sign(
+      { typ: t.purpose, sub: t.userId, tid: t.tenantId, knd: t.kind },
+      MFA_TTL_S,
+    );
   }
 
   verifyMfa(token: string, purpose: MfaPurpose, kind: Principal["kind"]): MfaTicket | null {

@@ -2,7 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { type Db, schema, type Tx, withTenant } from "@guardops/db";
 import type { TenantStatus } from "@guardops/shared";
 import { eq } from "drizzle-orm";
-import { DB } from "../infra/infra.module";
+import { DB } from "../infra/infra.module.js";
 
 const STATUS_TTL_MS = 15_000;
 
@@ -28,7 +28,10 @@ export class TenantDb {
     const hit = this.statusCache.get(tenantId);
     if (hit && Date.now() - hit.at < STATUS_TTL_MS) return hit.status;
     const rows = await this.run(tenantId, (tx) =>
-      tx.select({ status: schema.tenants.status }).from(schema.tenants).where(eq(schema.tenants.id, tenantId)),
+      tx
+        .select({ status: schema.tenants.status })
+        .from(schema.tenants)
+        .where(eq(schema.tenants.id, tenantId)),
     );
     const status = rows[0]?.status ?? null;
     this.statusCache.set(tenantId, { status, at: Date.now() });

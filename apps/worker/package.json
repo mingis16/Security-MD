@@ -2,6 +2,7 @@
   "name": "@guardops/worker",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsx watch --env-file-if-exists=../../.env --tsconfig tsconfig.json src/main.ts",

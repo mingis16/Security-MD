@@ -7,16 +7,20 @@
  */
 import { COOKIE_ACCESS, COOKIE_CSRF, COOKIE_REFRESH } from "@guardops/shared";
 import type { FastifyReply } from "fastify";
-import type { Env } from "../config/env";
-import { randomToken } from "./crypto/secrets";
-import { ACCESS_TTL_S } from "./tokens.service";
+import type { Env } from "../config/env.js";
+import { randomToken } from "./crypto/secrets.js";
+import { ACCESS_TTL_S } from "./tokens.service.js";
 
 export type CookieRealm = "tenant" | "platform";
 
 export function cookieNames(realm: CookieRealm) {
   return realm === "tenant"
     ? { access: COOKIE_ACCESS, refresh: COOKIE_REFRESH, refreshPath: "/v1/auth" }
-    : { access: `${COOKIE_ACCESS}_p`, refresh: `${COOKIE_REFRESH}_p`, refreshPath: "/v1/platform/auth" };
+    : {
+        access: `${COOKIE_ACCESS}_p`,
+        refresh: `${COOKIE_REFRESH}_p`,
+        refreshPath: "/v1/platform/auth",
+      };
 }
 
 function base(env: Env) {

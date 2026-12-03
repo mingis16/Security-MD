@@ -9,18 +9,18 @@ import {
 } from "@guardops/shared";
 import { and, eq } from "drizzle-orm";
 import { toString as qrToSvg } from "qrcode";
-import { AuditService } from "../audit/audit.service";
-import { AppProblem } from "../common/problem.filter";
-import { ENV, type Env } from "../config/env";
-import { DB } from "../infra/infra.module";
-import { TenantDb } from "../tenancy/tenant-db.service";
-import { AFTER_SUCCESS, afterFailure, isLocked } from "./credentials";
-import { burnVerifyTime, verifySecret } from "./crypto/passwords";
-import { DataCrypto } from "./crypto/secrets";
-import { generateTotpSecret, otpauthUrl, verifyTotp } from "./crypto/totp";
-import type { Principal, RequestCtx, TenantPrincipal } from "./principal";
-import { type IssuedSession, SessionsService } from "./sessions.service";
-import { type MfaPurpose, TokensService } from "./tokens.service";
+import { AuditService } from "../audit/audit.service.js";
+import { AppProblem } from "../common/problem.filter.js";
+import { ENV, type Env } from "../config/env.js";
+import { DB } from "../infra/infra.module.js";
+import { TenantDb } from "../tenancy/tenant-db.service.js";
+import { AFTER_SUCCESS, afterFailure, isLocked } from "./credentials.js";
+import { burnVerifyTime, verifySecret } from "./crypto/passwords.js";
+import { DataCrypto } from "./crypto/secrets.js";
+import { generateTotpSecret, otpauthUrl, verifyTotp } from "./crypto/totp.js";
+import type { Principal, RequestCtx, TenantPrincipal } from "./principal.js";
+import { type IssuedSession, SessionsService } from "./sessions.service.js";
+import { type MfaPurpose, TokensService } from "./tokens.service.js";
 
 export type LoginResult =
   | { next: "done"; session: IssuedSession; user: SessionUser }
@@ -70,7 +70,10 @@ export class AuthService {
       .select({ tenantId: schema.authLookups.tenantId, userId: schema.authLookups.userId })
       .from(schema.authLookups)
       .where(
-        and(eq(schema.authLookups.kind, "email"), eq(schema.authLookups.keyHash, this.crypto.lookupHash("email", email))),
+        and(
+          eq(schema.authLookups.kind, "email"),
+          eq(schema.authLookups.keyHash, this.crypto.lookupHash("email", email)),
+        ),
       );
     return row ?? null;
   }
@@ -84,7 +87,12 @@ export class AuthService {
     return row ?? null;
   }
 
-  private async recordFailure(tenantId: string, u: UserRow, action: string, ctx: RequestCtx): Promise<boolean> {
+  private async recordFailure(
+    tenantId: string,
+    u: UserRow,
+    action: string,
+    ctx: RequestCtx,
+  ): Promise<boolean> {
     const upd = afterFailure(u);
     await this.tenantDb.run(tenantId, async (tx) => {
       await tx.update(schema.users).set(upd).where(eq(schema.users.id, u.id));
@@ -124,7 +132,11 @@ export class AuthService {
       throw new AppProblem(locked ? "ACCOUNT_LOCKED" : "INVALID_CREDENTIALS");
     }
 
-    const purpose: MfaPurpose | null = u.mfaEnabledAt ? "mfa_verify" : mfaRequired(u.role) ? "mfa_setup" : null;
+    const purpose: MfaPurpose | null = u.mfaEnabledAt
+      ? "mfa_verify"
+      : mfaRequired(u.role)
+        ? "mfa_setup"
+        : null;
     if (purpose) {
       await this.tenantDb.run(tenantId, (tx) =>
         tx.update(schema.users).set(AFTER_SUCCESS).where(eq(schema.users.id, u.id)),
@@ -150,7 +162,13 @@ export class AuthService {
         .set({ ...AFTER_SUCCESS, lastLoginAt: new Date(), ...extra })
         .where(eq(schema.users.id, u.id))
         .returning();
-      const session = await this.sessions.create(tx, { tenantId, userId: u.id, role: u.role, kind: "web", ctx });
+      const session = await this.sessions.create(tx, {
+        tenantId,
+        userId: u.id,
+        role: u.role,
+        kind: "web",
+        ctx,
+      });
       await this.audit.record(tx, {
         tenantId,
         actor: { type: "user", id: u.id, name: u.fullName },
@@ -181,7 +199,10 @@ export class AuthService {
     if (u.mfaEnabledAt) throw new AppProblem("CONFLICT");
     const secret = generateTotpSecret();
     await this.tenantDb.run(tenantId, (tx) =>
-      tx.update(schema.users).set({ mfaSecretEnc: this.crypto.encrypt(secret) }).where(eq(schema.users.id, u.id)),
+      tx
+        .update(schema.users)
+        .set({ mfaSecretEnc: this.crypto.encrypt(secret) })
+        .where(eq(schema.users.id, u.id)),
     );
     const url = otpauthUrl(this.env.APP_NAME, u.email ?? u.fullName, secret);
     return { secret, otpauthUrl: url, qrSvg: await qrToSvg(url, { type: "svg", margin: 1 }) };
@@ -196,13 +217,21 @@ export class AuthService {
       const locked = await this.recordFailure(tenantId, u, "auth.mfa_failed", ctx);
       throw new AppProblem(locked ? "ACCOUNT_LOCKED" : "MFA_CODE_WRONG");
     }
-    return this.finishLogin(tenantId, u, ctx, "auth.mfa_enabled", { mfaEnabledAt: new Date(), mfaLastStep: step });
+    return this.finishLogin(tenantId, u, ctx, "auth.mfa_enabled", {
+      mfaEnabledAt: new Date(),
+      mfaLastStep: step,
+    });
   }
 
   async mfaVerify(mfaToken: string, code: string, ctx: RequestCtx): Promise<LoginResult> {
     const { tenantId, u } = await this.ticket(mfaToken, "mfa_verify");
     if (!u.mfaEnabledAt || !u.mfaSecretEnc) throw new AppProblem("UNAUTHENTICATED");
-    const step = verifyTotp(this.crypto.decrypt(u.mfaSecretEnc), code, Date.now(), u.mfaLastStep ?? null);
+    const step = verifyTotp(
+      this.crypto.decrypt(u.mfaSecretEnc),
+      code,
+      Date.now(),
+      u.mfaLastStep ?? null,
+    );
     if (step === null) {
       const locked = await this.recordFailure(tenantId, u, "auth.mfa_failed", ctx);
       throw new AppProblem(locked ? "ACCOUNT_LOCKED" : "MFA_CODE_WRONG");
@@ -253,7 +282,9 @@ export class AuthService {
   }
 
   async listSessions(p: TenantPrincipal) {
-    const rows = await this.tenantDb.run(p.tenantId, (tx) => this.sessions.listForUser(tx, p.tenantId, p.userId));
+    const rows = await this.tenantDb.run(p.tenantId, (tx) =>
+      this.sessions.listForUser(tx, p.tenantId, p.userId),
+    );
     return rows.map((r) => ({ ...r, current: r.id === p.sessionId }));
   }
 

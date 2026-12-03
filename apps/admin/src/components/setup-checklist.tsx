@@ -1,4 +1,12 @@
-import { CalendarDays, CircleCheck, Circle, MapPin, Smartphone, UserPlus, Users } from "lucide-react";
+import {
+  CalendarDays,
+  CircleCheck,
+  Circle,
+  MapPin,
+  Smartphone,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -19,7 +27,9 @@ export async function SetupChecklist({ done }: { done: number }) {
     <Card>
       <CardHeader>
         <CardTitle>{t("title")}</CardTitle>
-        <p className="text-sm text-muted-foreground">{t("progress", { done, total: STEPS.length })}</p>
+        <p className="text-sm text-muted-foreground">
+          {t("progress", { done, total: STEPS.length })}
+        </p>
         <div
           className="mt-2 h-2 overflow-hidden rounded-full bg-muted"
           role="progressbar"
@@ -42,7 +52,11 @@ export async function SetupChecklist({ done }: { done: number }) {
                   isDone ? "text-muted-foreground line-through" : "hover:bg-muted",
                 )}
               >
-                {isDone ? <CircleCheck className="text-status-ok-fg" aria-hidden /> : <Circle aria-hidden />}
+                {isDone ? (
+                  <CircleCheck className="text-status-ok-fg" aria-hidden />
+                ) : (
+                  <Circle aria-hidden />
+                )}
                 <span className="font-semibold tabular-nums">{i + 1}.</span>
                 <Icon className="text-muted-foreground" aria-hidden />
                 <span className="font-medium">{t(key)}</span>

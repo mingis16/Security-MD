@@ -88,11 +88,10 @@ describe.skipIf(!hasDocker)("tenant isolation (every table)", () => {
       `insert into users (id, tenant_id, role, full_name) values ($1, $2, 'OWNER', 'Owner'), ($3, $2, 'GUARD', 'Guard')`,
       [userId, tenantId, guardId],
     );
-    await db.admin.query(`insert into devices (id, tenant_id, user_id, platform) values ($1, $2, $3, 'android')`, [
-      deviceId,
-      tenantId,
-      guardId,
-    ]);
+    await db.admin.query(
+      `insert into devices (id, tenant_id, user_id, platform) values ($1, $2, $3, 'android')`,
+      [deviceId, tenantId, guardId],
+    );
     return { tenantId, userId, deviceId };
   }
 
@@ -132,16 +131,21 @@ describe.skipIf(!hasDocker)("tenant isolation (every table)", () => {
         `select relrowsecurity, relforcerowsecurity from pg_class where oid = $1::regclass`,
         [table],
       );
-      expect(rls.rows[0], `${table} RLS`).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
-      const pol = await db.admin.query(`select 1 from pg_policies where tablename = $1 and policyname = 'tenant_isolation'`, [
-        table,
-      ]);
+      expect(rls.rows[0], `${table} RLS`).toEqual({
+        relrowsecurity: true,
+        relforcerowsecurity: true,
+      });
+      const pol = await db.admin.query(
+        `select 1 from pg_policies where tablename = $1 and policyname = 'tenant_isolation'`,
+        [table],
+      );
       expect(pol.rowCount, `${table} policy`).toBe(1);
     }
   });
 
   it("every secondary index on a tenant table leads with tenant_id", async () => {
-    const { rows } = await db.admin.query<{ table: string; index: string; first_col: string }>(`
+    const { rows } = await db.admin.query<{ table: string; index: string; first_col: string }>(
+      `
       select t.relname as table, i.relname as index, a.attname as first_col
       from pg_index x
       join pg_class t on t.oid = x.indrelid
@@ -168,17 +172,23 @@ describe.skipIf(!hasDocker)("tenant isolation (every table)", () => {
       });
 
       it("tenant A can see its own row (the test is not vacuous)", async () => {
-        const r = await asTenant(app, A.tenantId, () => app.query(`select id from ${table} where id = $1`, [rowA]));
+        const r = await asTenant(app, A.tenantId, () =>
+          app.query(`select id from ${table} where id = $1`, [rowA]),
+        );
         expect(r.rowCount).toBe(1);
       });
 
       it("cross-tenant SELECT sees nothing", async () => {
-        const r = await asTenant(app, B.tenantId, () => app.query(`select id from ${table} where id = $1`, [rowA]));
+        const r = await asTenant(app, B.tenantId, () =>
+          app.query(`select id from ${table} where id = $1`, [rowA]),
+        );
         expect(r.rowCount).toBe(0);
       });
 
       it("no tenant context sees nothing", async () => {
-        const r = await asTenant(app, null, () => app.query(`select count(*)::int as n from ${table}`));
+        const r = await asTenant(app, null, () =>
+          app.query(`select count(*)::int as n from ${table}`),
+        );
         expect(r.rows[0].n).toBe(0);
       });
 
@@ -204,12 +214,16 @@ describe.skipIf(!hasDocker)("tenant isolation (every table)", () => {
 
       it("a tenant cannot move its own row into another tenant", async () => {
         await expect(
-          asTenant(app, B.tenantId, () => app.query(`update ${table} set tenant_id = $1 where id = $2`, [A.tenantId, rowB])),
+          asTenant(app, B.tenantId, () =>
+            app.query(`update ${table} set tenant_id = $1 where id = $2`, [A.tenantId, rowB]),
+          ),
         ).rejects.toThrow(/row-level security|permission denied|append-only/);
       });
 
       it("cross-tenant DELETE removes nothing", async () => {
-        const attempt = asTenant(app, B.tenantId, () => app.query(`delete from ${table} where id = $1`, [rowA]));
+        const attempt = asTenant(app, B.tenantId, () =>
+          app.query(`delete from ${table} where id = $1`, [rowA]),
+        );
         await attempt.then(
           (r) => expect(r.rowCount).toBe(0),
           (e: Error) => expect(e.message).toMatch(/permission denied|append-only/),
@@ -235,17 +249,21 @@ describe.skipIf(!hasDocker)("tenant isolation (every table)", () => {
           ),
         ),
       ).rejects.toThrow(/permission denied/);
-      await expect(asTenant(app, B.tenantId, () => app.query("delete from tenants"))).rejects.toThrow(
-        /permission denied/,
-      );
+      await expect(
+        asTenant(app, B.tenantId, () => app.query("delete from tenants")),
+      ).rejects.toThrow(/permission denied/);
     });
 
     it("the app role cannot change status or plan, even for its own company", async () => {
       await expect(
-        asTenant(app, B.tenantId, () => app.query("update tenants set status = 'active' where id = $1", [B.tenantId])),
+        asTenant(app, B.tenantId, () =>
+          app.query("update tenants set status = 'active' where id = $1", [B.tenantId]),
+        ),
       ).rejects.toThrow(/permission denied/);
       await expect(
-        asTenant(app, B.tenantId, () => app.query("update tenants set plan_code = 'gold' where id = $1", [B.tenantId])),
+        asTenant(app, B.tenantId, () =>
+          app.query("update tenants set plan_code = 'gold' where id = $1", [B.tenantId]),
+        ),
       ).rejects.toThrow(/permission denied/);
     });
 
@@ -265,9 +283,9 @@ describe.skipIf(!hasDocker)("tenant isolation (every table)", () => {
     it.each(["platform_users", "platform_sessions", "platform_audit_logs"])(
       "the app role has no access to %s",
       async (table) => {
-        await expect(asTenant(app, A.tenantId, () => app.query(`select * from ${table}`))).rejects.toThrow(
-          /permission denied/,
-        );
+        await expect(
+          asTenant(app, A.tenantId, () => app.query(`select * from ${table}`)),
+        ).rejects.toThrow(/permission denied/);
       },
     );
 
@@ -277,7 +295,9 @@ describe.skipIf(!hasDocker)("tenant isolation (every table)", () => {
           `insert into auth_lookups (kind, key_hash, tenant_id, user_id) values ('email', '\\x01', $1, $2)`,
           [A.tenantId, A.userId],
         );
-        await expect(app.query("update auth_lookups set user_id = user_id")).rejects.toThrow(/permission denied/);
+        await expect(app.query("update auth_lookups set user_id = user_id")).rejects.toThrow(
+          /permission denied/,
+        );
       });
     });
 
@@ -298,7 +318,9 @@ describe.skipIf(!hasDocker)("tenant isolation (every table)", () => {
       const platform = new pg.Client({ connectionString: db.platformUrl });
       await platform.connect();
       try {
-        await expect(platform.query("update audit_logs set action = 'x'")).rejects.toThrow(/append-only/);
+        await expect(platform.query("update audit_logs set action = 'x'")).rejects.toThrow(
+          /append-only/,
+        );
         await expect(platform.query("delete from audit_logs")).rejects.toThrow(/append-only/);
       } finally {
         await platform.end();

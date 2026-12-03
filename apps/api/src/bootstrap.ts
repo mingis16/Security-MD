@@ -5,17 +5,19 @@ import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fa
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { Logger } from "nestjs-pino";
 import { randomUUID } from "node:crypto";
-import { AppModule } from "./app.module";
-import { loadEnv } from "./config/env";
+import { AppModule } from "./app.module.js";
+import { loadEnv } from "./config/env.js";
 
 const REQUEST_ID_RE = /^[A-Za-z0-9._-]{8,128}$/;
 
 /** Builds the Nest app (shared by main.ts and the e2e tests). */
-export async function createApp(opts: { bufferLogs?: boolean } = {}): Promise<NestFastifyApplication> {
+export async function createApp(
+  opts: { bufferLogs?: boolean } = {},
+): Promise<NestFastifyApplication> {
   const env = loadEnv();
   const adapter = new FastifyAdapter({
     // Respect an incoming X-Request-Id (from a load balancer) if it looks sane; otherwise make one.
-    genReqId: (req) => {
+    genReqId: (req: { headers: Record<string, string | string[] | undefined> }) => {
       const incoming = req.headers["x-request-id"];
       return typeof incoming === "string" && REQUEST_ID_RE.test(incoming) ? incoming : randomUUID();
     },

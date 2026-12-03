@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import type { Redis } from "ioredis";
-import { AppProblem } from "../common/problem.filter";
-import { REDIS } from "../infra/infra.module";
+import { AppProblem } from "../common/problem.filter.js";
+import { REDIS } from "../infra/infra.module.js";
 
 /**
  * Fixed-window rate limit in Redis for sign-in endpoints (spec §15/§16), on top of the per-account
@@ -21,7 +21,10 @@ export class RateLimitService {
       count = await this.redis.incr(k);
       if (count === 1) await this.redis.expire(k, windowS);
     } catch (err) {
-      this.logger.warn({ err: (err as Error).message, bucket }, "rate limiter unavailable; allowing request");
+      this.logger.warn(
+        { err: (err as Error).message, bucket },
+        "rate limiter unavailable; allowing request",
+      );
       return;
     }
     if (count > limit) throw new AppProblem("RATE_LIMITED");

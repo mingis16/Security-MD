@@ -45,15 +45,21 @@ export const ForKind = (kind: Principal["kind"]) => SetMetadata(PRINCIPAL_KIND, 
 /** Write endpoints that still work for a suspended company (e.g. sign out). */
 export const AllowWhenSuspended = () => SetMetadata(ALLOW_WHEN_SUSPENDED, true);
 
-export const CurrentPrincipal = createParamDecorator((_: unknown, ctx: ExecutionContext): Principal => {
-  const req = ctx.switchToHttp().getRequest<FastifyRequest>();
-  if (!req.principal) throw new Error("CurrentPrincipal used on a public route");
-  return req.principal;
-});
+export const CurrentPrincipal = createParamDecorator(
+  (_: unknown, ctx: ExecutionContext): Principal => {
+    const req = ctx.switchToHttp().getRequest<FastifyRequest>();
+    if (!req.principal) throw new Error("CurrentPrincipal used on a public route");
+    return req.principal;
+  },
+);
 
 export function requestCtx(req: FastifyRequest): RequestCtx {
   const ua = req.headers["user-agent"];
-  return { requestId: String(req.id), ip: req.ip ?? null, userAgent: typeof ua === "string" ? ua.slice(0, 300) : null };
+  return {
+    requestId: String(req.id),
+    ip: req.ip ?? null,
+    userAgent: typeof ua === "string" ? ua.slice(0, 300) : null,
+  };
 }
 
 export const ReqCtx = createParamDecorator((_: unknown, ctx: ExecutionContext): RequestCtx =>

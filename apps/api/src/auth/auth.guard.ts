@@ -3,17 +3,17 @@ import { Reflector } from "@nestjs/core";
 import { can, COOKIE_CSRF, HEADER_CSRF, type Permission } from "@guardops/shared";
 import type { FastifyRequest } from "fastify";
 import { timingSafeEqual } from "node:crypto";
-import { AppProblem } from "../common/problem.filter";
-import { TenantDb } from "../tenancy/tenant-db.service";
-import { cookieNames } from "./cookies";
+import { AppProblem } from "../common/problem.filter.js";
+import { TenantDb } from "../tenancy/tenant-db.service.js";
+import { cookieNames } from "./cookies.js";
 import {
   ALLOW_WHEN_SUSPENDED,
   IS_PUBLIC,
   type Principal,
   PRINCIPAL_KIND,
   REQUIRES,
-} from "./principal";
-import { TokensService } from "./tokens.service";
+} from "./principal.js";
+import { TokensService } from "./tokens.service.js";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -64,7 +64,8 @@ export class AuthGuard implements CanActivate {
     if (fromCookie && !SAFE_METHODS.has(req.method)) {
       const sent = req.headers[HEADER_CSRF];
       const cookie = req.cookies?.[COOKIE_CSRF];
-      if (typeof sent !== "string" || !cookie || !sameString(sent, cookie)) throw new AppProblem("CSRF_FAILED");
+      if (typeof sent !== "string" || !cookie || !sameString(sent, cookie))
+        throw new AppProblem("CSRF_FAILED");
     }
 
     req.principal = principal;

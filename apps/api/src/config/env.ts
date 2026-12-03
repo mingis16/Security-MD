@@ -49,20 +49,35 @@ export const EnvSchema = z
     SMTP_PORT: z.coerce.number().int().positive().default(1025),
     SMTP_FROM: z.string().default("GuardOps <no-reply@guardops.local>"),
   })
-  .transform((env) => ({ ...env, COOKIE_SECURE: env.COOKIE_SECURE ?? env.NODE_ENV === "production" }))
+  .transform((env) => ({
+    ...env,
+    COOKIE_SECURE: env.COOKIE_SECURE ?? env.NODE_ENV === "production",
+  }))
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production") {
       for (const key of ["AUTH_JWT_SECRET", "AUTH_DATA_KEY"] as const) {
         if (DEV_ONLY_SECRET.test(env[key])) {
-          ctx.addIssue({ code: "custom", path: [key], message: "uses a development value; set a real secret" });
+          ctx.addIssue({
+            code: "custom",
+            path: [key],
+            message: "uses a development value; set a real secret",
+          });
         }
       }
       if (env.AUTH_JWT_SECRET === env.AUTH_DATA_KEY) {
-        ctx.addIssue({ code: "custom", path: ["AUTH_DATA_KEY"], message: "must differ from AUTH_JWT_SECRET" });
+        ctx.addIssue({
+          code: "custom",
+          path: ["AUTH_DATA_KEY"],
+          message: "must differ from AUTH_JWT_SECRET",
+        });
       }
     }
     if (env.MAIL_PROVIDER === "smtp" && !env.SMTP_HOST) {
-      ctx.addIssue({ code: "custom", path: ["SMTP_HOST"], message: "is required when MAIL_PROVIDER=smtp" });
+      ctx.addIssue({
+        code: "custom",
+        path: ["SMTP_HOST"],
+        message: "is required when MAIL_PROVIDER=smtp",
+      });
     }
   });
 export type Env = z.infer<typeof EnvSchema>;
@@ -70,7 +85,9 @@ export type Env = z.infer<typeof EnvSchema>;
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const parsed = EnvSchema.safeParse(source);
   if (!parsed.success) {
-    const lines = parsed.error.issues.map((i) => `  - ${i.path.join(".")}: ${i.message}`).join("\n");
+    const lines = parsed.error.issues
+      .map((i) => `  - ${i.path.join(".")}: ${i.message}`)
+      .join("\n");
     throw new Error(`Invalid environment configuration:\n${lines}\nSee .env.example.`);
   }
   return parsed.data;

@@ -3,16 +3,23 @@ import { newId, schema, type Tx } from "@guardops/db";
 import { PLATFORM_PERMISSIONS, ROLE_PERMISSIONS, type SessionUser } from "@guardops/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import { toString as qrToSvg } from "qrcode";
-import { AFTER_SUCCESS, afterFailure, isLocked } from "../auth/credentials";
-import { burnVerifyTime, verifySecret } from "../auth/crypto/passwords";
-import { DataCrypto, makeCompoundToken, parseCompoundToken, randomToken, safeEqual, sha256 } from "../auth/crypto/secrets";
-import { generateTotpSecret, otpauthUrl, verifyTotp } from "../auth/crypto/totp";
-import type { Principal, RequestCtx } from "../auth/principal";
-import { SESSION_TTL_S } from "../auth/sessions.service";
-import { type MfaPurpose, TokensService } from "../auth/tokens.service";
-import { AppProblem } from "../common/problem.filter";
-import { ENV, type Env } from "../config/env";
-import { PlatformDb } from "./platform-db.service";
+import { AFTER_SUCCESS, afterFailure, isLocked } from "../auth/credentials.js";
+import { burnVerifyTime, verifySecret } from "../auth/crypto/passwords.js";
+import {
+  DataCrypto,
+  makeCompoundToken,
+  parseCompoundToken,
+  randomToken,
+  safeEqual,
+  sha256,
+} from "../auth/crypto/secrets.js";
+import { generateTotpSecret, otpauthUrl, verifyTotp } from "../auth/crypto/totp.js";
+import type { Principal, RequestCtx } from "../auth/principal.js";
+import { SESSION_TTL_S } from "../auth/sessions.service.js";
+import { type MfaPurpose, TokensService } from "../auth/tokens.service.js";
+import { AppProblem } from "../common/problem.filter.js";
+import { ENV, type Env } from "../config/env.js";
+import { PlatformDb } from "./platform-db.service.js";
 
 type PlatformUserRow = typeof schema.platformUsers.$inferSelect;
 
@@ -39,7 +46,11 @@ function toUser(u: PlatformUserRow): SessionUser {
   };
 }
 
-const actorOf = (u: { id: string; fullName: string }) => ({ type: "platform" as const, id: u.id, name: u.fullName });
+const actorOf = (u: { id: string; fullName: string }) => ({
+  type: "platform" as const,
+  id: u.id,
+  name: u.fullName,
+});
 
 /**
  * Sign-in for platform staff (the SaaS owner's team). Same rules as agency staff — Argon2id, lockout,
@@ -59,7 +70,10 @@ export class PlatformAuthService {
 
   private async byEmail(email: string) {
     return this.db.runUnaudited(async (tx) => {
-      const [u] = await tx.select().from(schema.platformUsers).where(eq(schema.platformUsers.email, email));
+      const [u] = await tx
+        .select()
+        .from(schema.platformUsers)
+        .where(eq(schema.platformUsers.email, email));
       return u ?? null;
     });
   }
@@ -71,10 +85,17 @@ export class PlatformAuthService {
 
   private async fail(u: PlatformUserRow, action: string, ctx: RequestCtx): Promise<never> {
     const upd = afterFailure(u);
-    await this.db.run({ actor: actorOf(u), action, data: { locked: !!upd.lockedUntil }, ctx }, (tx) =>
-      tx.update(schema.platformUsers).set(upd).where(eq(schema.platformUsers.id, u.id)),
+    await this.db.run(
+      { actor: actorOf(u), action, data: { locked: !!upd.lockedUntil }, ctx },
+      (tx) => tx.update(schema.platformUsers).set(upd).where(eq(schema.platformUsers.id, u.id)),
     );
-    throw new AppProblem(upd.lockedUntil ? "ACCOUNT_LOCKED" : action.includes("mfa") ? "MFA_CODE_WRONG" : "INVALID_CREDENTIALS");
+    throw new AppProblem(
+      upd.lockedUntil
+        ? "ACCOUNT_LOCKED"
+        : action.includes("mfa")
+          ? "MFA_CODE_WRONG"
+          : "INVALID_CREDENTIALS",
+    );
   }
 
   async login(email: string, password: string, ctx: RequestCtx): Promise<PlatformLoginResult> {
@@ -91,7 +112,10 @@ export class PlatformAuthService {
     await this.db.runUnaudited((tx) =>
       tx.update(schema.platformUsers).set(AFTER_SUCCESS).where(eq(schema.platformUsers.id, u.id)),
     );
-    return { next: purpose, mfaToken: this.tokens.signMfa({ kind: "platform", userId: u.id, tenantId: null, purpose }) };
+    return {
+      next: purpose,
+      mfaToken: this.tokens.signMfa({ kind: "platform", userId: u.id, tenantId: null, purpose }),
+    };
   }
 
   private async ticketUser(mfaToken: string, purpose: MfaPurpose) {
@@ -122,13 +146,21 @@ export class PlatformAuthService {
     if (u.mfaEnabledAt || !u.mfaSecretEnc) throw new AppProblem("CONFLICT");
     const step = verifyTotp(this.crypto.decrypt(u.mfaSecretEnc), code, Date.now(), null);
     if (step === null) return this.fail(u, "platform.mfa_failed", ctx);
-    return this.finish(u, ctx, "platform.mfa_enabled", { mfaEnabledAt: new Date(), mfaLastStep: step });
+    return this.finish(u, ctx, "platform.mfa_enabled", {
+      mfaEnabledAt: new Date(),
+      mfaLastStep: step,
+    });
   }
 
   async mfaVerify(mfaToken: string, code: string, ctx: RequestCtx): Promise<PlatformLoginResult> {
     const u = await this.ticketUser(mfaToken, "mfa_verify");
     if (!u.mfaEnabledAt || !u.mfaSecretEnc) throw new AppProblem("UNAUTHENTICATED");
-    const step = verifyTotp(this.crypto.decrypt(u.mfaSecretEnc), code, Date.now(), u.mfaLastStep ?? null);
+    const step = verifyTotp(
+      this.crypto.decrypt(u.mfaSecretEnc),
+      code,
+      Date.now(),
+      u.mfaLastStep ?? null,
+    );
     if (step === null) return this.fail(u, "platform.mfa_failed", ctx);
     return this.finish(u, ctx, "platform.login", { mfaLastStep: step });
   }
@@ -142,26 +174,39 @@ export class PlatformAuthService {
     const sessionId = newId();
     const { token, secretHash } = makeCompoundToken("p", sessionId);
     const ttl = SESSION_TTL_S.web;
-    const updated = await this.db.run({ actor: actorOf(u), action, data: { sessionId }, ctx }, async (tx) => {
-      const [row] = await tx
-        .update(schema.platformUsers)
-        .set({ ...AFTER_SUCCESS, lastLoginAt: new Date(), ...extra })
-        .where(eq(schema.platformUsers.id, u.id))
-        .returning();
-      await tx.insert(schema.platformSessions).values({
-        id: sessionId,
-        userId: u.id,
-        tokenHash: secretHash,
-        userAgent: ctx.userAgent,
-        ip: ctx.ip,
-        expiresAt: new Date(Date.now() + ttl * 1000),
-      });
-      return row!;
-    });
-    const principal: Principal = { kind: "platform", userId: u.id, tenantId: null, role: u.role, sessionId };
+    const updated = await this.db.run(
+      { actor: actorOf(u), action, data: { sessionId }, ctx },
+      async (tx) => {
+        const [row] = await tx
+          .update(schema.platformUsers)
+          .set({ ...AFTER_SUCCESS, lastLoginAt: new Date(), ...extra })
+          .where(eq(schema.platformUsers.id, u.id))
+          .returning();
+        await tx.insert(schema.platformSessions).values({
+          id: sessionId,
+          userId: u.id,
+          tokenHash: secretHash,
+          userAgent: ctx.userAgent,
+          ip: ctx.ip,
+          expiresAt: new Date(Date.now() + ttl * 1000),
+        });
+        return row!;
+      },
+    );
+    const principal: Principal = {
+      kind: "platform",
+      userId: u.id,
+      tenantId: null,
+      role: u.role,
+      sessionId,
+    };
     return {
       next: "done",
-      session: { accessToken: this.tokens.signAccess(principal), refreshToken: token, refreshTtlS: ttl },
+      session: {
+        accessToken: this.tokens.signAccess(principal),
+        refreshToken: token,
+        refreshTtlS: ttl,
+      },
       user: toUser(updated),
     };
   }
@@ -173,9 +218,13 @@ export class PlatformAuthService {
       const [row] = await tx
         .select({ s: schema.platformSessions, u: schema.platformUsers })
         .from(schema.platformSessions)
-        .innerJoin(schema.platformUsers, eq(schema.platformUsers.id, schema.platformSessions.userId))
+        .innerJoin(
+          schema.platformUsers,
+          eq(schema.platformUsers.id, schema.platformSessions.userId),
+        )
         .where(eq(schema.platformSessions.id, parsed.rowId));
-      if (!row || row.s.revokedAt || row.s.expiresAt < new Date() || row.u.status !== "active") return null;
+      if (!row || row.s.revokedAt || row.s.expiresAt < new Date() || row.u.status !== "active")
+        return null;
       const { s, u } = row;
       if (!safeEqual(s.tokenHash, parsed.secretHash)) {
         const isOld = safeEqual(s.previousTokenHash, parsed.secretHash);
@@ -184,7 +233,12 @@ export class PlatformAuthService {
             .update(schema.platformSessions)
             .set({ revokedAt: new Date(), revokedReason: "reuse_detected" })
             .where(eq(schema.platformSessions.id, s.id));
-          await this.db.audit(tx, { actor: actorOf(u), action: "platform.session_reuse_detected", data: { sessionId: s.id }, ctx });
+          await this.db.audit(tx, {
+            actor: actorOf(u),
+            action: "platform.session_reuse_detected",
+            data: { sessionId: s.id },
+            ctx,
+          });
         }
         return null;
       }
@@ -200,7 +254,13 @@ export class PlatformAuthService {
           ip: ctx.ip,
         })
         .where(eq(schema.platformSessions.id, s.id));
-      const principal: Principal = { kind: "platform", userId: u.id, tenantId: null, role: u.role, sessionId: s.id };
+      const principal: Principal = {
+        kind: "platform",
+        userId: u.id,
+        tenantId: null,
+        role: u.role,
+        sessionId: s.id,
+      };
       return {
         accessToken: this.tokens.signAccess(principal),
         refreshToken: `p.${s.id}.${secret}`,
@@ -212,17 +272,29 @@ export class PlatformAuthService {
   }
 
   async logout(p: Principal, ctx: RequestCtx): Promise<void> {
-    await this.db.run({ actor: { type: "platform", id: p.userId, name: null }, action: "platform.logout", ctx }, (tx) =>
-      tx
-        .update(schema.platformSessions)
-        .set({ revokedAt: new Date(), revokedReason: "logout" })
-        .where(and(eq(schema.platformSessions.id, p.sessionId), isNull(schema.platformSessions.revokedAt))),
+    await this.db.run(
+      { actor: { type: "platform", id: p.userId, name: null }, action: "platform.logout", ctx },
+      (tx) =>
+        tx
+          .update(schema.platformSessions)
+          .set({ revokedAt: new Date(), revokedReason: "logout" })
+          .where(
+            and(
+              eq(schema.platformSessions.id, p.sessionId),
+              isNull(schema.platformSessions.revokedAt),
+            ),
+          ),
     );
   }
 
   async me(p: Principal) {
     const u = await this.db.runUnaudited((tx) => this.byId(tx, p.userId));
     if (!u || u.status !== "active") throw new AppProblem("UNAUTHENTICATED");
-    return { user: toUser(u), permissions: ROLE_PERMISSIONS[u.role].filter((x) => (PLATFORM_PERMISSIONS as readonly string[]).includes(x)) };
+    return {
+      user: toUser(u),
+      permissions: ROLE_PERMISSIONS[u.role].filter((x) =>
+        (PLATFORM_PERMISSIONS as readonly string[]).includes(x),
+      ),
+    };
   }
 }

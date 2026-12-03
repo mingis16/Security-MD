@@ -53,7 +53,10 @@ export class ProblemFilter implements ExceptionFilter {
 
     let problem: ProblemDetails;
     if (exception instanceof AppProblem) {
-      problem = makeProblem(exception.code, { ...base, ...(exception.detail && { detail: exception.detail }) });
+      problem = makeProblem(exception.code, {
+        ...base,
+        ...(exception.detail && { detail: exception.detail }),
+      });
     } else if (exception instanceof ZodError) {
       problem = makeProblem("VALIDATION_FAILED", { ...base, errors: zodToFieldErrors(exception) });
     } else if (exception instanceof HttpException) {

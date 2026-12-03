@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } fr
 import { ApiTags } from "@nestjs/swagger";
 import { AcceptInviteRequest, InviteRequest } from "@guardops/shared";
 import { z } from "zod";
-import { GuardAuthService } from "../auth/guard-auth.service";
+import { GuardAuthService } from "../auth/guard-auth.service.js";
 import {
   assertTenant,
   CurrentPrincipal,
@@ -12,10 +12,10 @@ import {
   ReqCtx,
   type RequestCtx,
   Requires,
-} from "../auth/principal";
-import { RateLimitService } from "../auth/rate-limit.service";
-import { InvitationsService } from "./invitations.service";
-import { ListUsersQuery, UpdateUserRequest, UsersService } from "./users.service";
+} from "../auth/principal.js";
+import { RateLimitService } from "../auth/rate-limit.service.js";
+import { InvitationsService } from "./invitations.service.js";
+import { ListUsersQuery, UpdateUserRequest, UsersService } from "./users.service.js";
 
 const Id = z.uuid();
 const TokenBody = z.object({ token: z.string().min(20).max(200) });
@@ -35,7 +35,12 @@ export class UsersController {
 
   @Patch(":id")
   @Requires("users.manage")
-  update(@CurrentPrincipal() p: Principal, @Param("id") id: string, @Body() body: unknown, @ReqCtx() ctx: RequestCtx) {
+  update(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @Body() body: unknown,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     return this.users.update(p, Id.parse(id), UpdateUserRequest.parse(body), ctx);
   }
@@ -64,7 +69,11 @@ export class UsersController {
 
   @Delete("invitations/:id")
   @Requires("users.invite")
-  async cancel(@CurrentPrincipal() p: Principal, @Param("id") id: string, @ReqCtx() ctx: RequestCtx) {
+  async cancel(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     await this.users.revokeInvitation(p, Id.parse(id), ctx);
     return { ok: true };

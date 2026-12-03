@@ -139,12 +139,16 @@ describe.skipIf(!hasDocker)("database foundation (fresh DB)", () => {
       call app.make_append_only('append_probe');
       insert into append_probe values ('${newId()}', 'original');
     `);
-    await expect(admin.query("update append_probe set v = 'changed'")).rejects.toThrow(/append-only/);
+    await expect(admin.query("update append_probe set v = 'changed'")).rejects.toThrow(
+      /append-only/,
+    );
     await expect(admin.query("delete from append_probe")).rejects.toThrow(/append-only/);
     const app = new pg.Client({ connectionString: appUrl });
     await app.connect();
     try {
-      await expect(app.query("update append_probe set v = 'x'")).rejects.toThrow(/permission denied|append-only/);
+      await expect(app.query("update append_probe set v = 'x'")).rejects.toThrow(
+        /permission denied|append-only/,
+      );
     } finally {
       await app.end();
     }

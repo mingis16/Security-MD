@@ -3,16 +3,16 @@ import { type Db, newId, schema } from "@guardops/db";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { GuardActivateRequest } from "@guardops/shared";
-import { AuditService } from "../audit/audit.service";
-import { AppProblem } from "../common/problem.filter";
-import { DB } from "../infra/infra.module";
-import { TenantDb } from "../tenancy/tenant-db.service";
-import { AFTER_SUCCESS, afterFailure, isLocked } from "./credentials";
-import { hashSecret, verifySecret } from "./crypto/passwords";
-import { DataCrypto, randomDigits } from "./crypto/secrets";
-import type { RequestCtx, TenantPrincipal } from "./principal";
-import { type IssuedSession, SessionsService } from "./sessions.service";
-import { ENV, type Env } from "../config/env";
+import { AuditService } from "../audit/audit.service.js";
+import { AppProblem } from "../common/problem.filter.js";
+import { DB } from "../infra/infra.module.js";
+import { TenantDb } from "../tenancy/tenant-db.service.js";
+import { AFTER_SUCCESS, afterFailure, isLocked } from "./credentials.js";
+import { hashSecret, verifySecret } from "./crypto/passwords.js";
+import { DataCrypto, randomDigits } from "./crypto/secrets.js";
+import type { RequestCtx, TenantPrincipal } from "./principal.js";
+import { type IssuedSession, SessionsService } from "./sessions.service.js";
+import { ENV, type Env } from "../config/env.js";
 
 export const ACTIVATION_TTL_HOURS = 72;
 
@@ -97,13 +97,19 @@ export class GuardAuthService {
     throw new AppProblem("INTERNAL");
   }
 
-  async activate(input: z.infer<typeof GuardActivateRequest>, ctx: RequestCtx): Promise<GuardSession> {
+  async activate(
+    input: z.infer<typeof GuardActivateRequest>,
+    ctx: RequestCtx,
+  ): Promise<GuardSession> {
     const keyHash = this.crypto.lookupHash("activation", input.code);
     const [lookup] = await this.db
       .select()
       .from(schema.authLookups)
-      .where(and(eq(schema.authLookups.kind, "activation"), eq(schema.authLookups.keyHash, keyHash)));
-    if (!lookup || !lookup.expiresAt || lookup.expiresAt < new Date()) throw new AppProblem("CODE_INVALID");
+      .where(
+        and(eq(schema.authLookups.kind, "activation"), eq(schema.authLookups.keyHash, keyHash)),
+      );
+    if (!lookup || !lookup.expiresAt || lookup.expiresAt < new Date())
+      throw new AppProblem("CODE_INVALID");
     const tenantId = lookup.tenantId;
     const pinHash = await hashSecret(input.pin);
 
@@ -116,7 +122,8 @@ export class GuardAuthService {
       if (!row || row.u.role !== "GUARD" || row.u.status !== "active" || row.u.deletedAt) {
         throw new AppProblem("CODE_INVALID");
       }
-      if (row.status === "suspended" || row.status === "archived") throw new AppProblem("TENANT_SUSPENDED");
+      if (row.status === "suspended" || row.status === "archived")
+        throw new AppProblem("TENANT_SUSPENDED");
       const u = row.u;
 
       // New phone ⇒ the old one is revoked, with its sessions (spec §9.3).
@@ -144,7 +151,9 @@ export class GuardAuthService {
         .where(eq(schema.users.id, u.id));
       await tx
         .delete(schema.authLookups)
-        .where(and(eq(schema.authLookups.kind, "activation"), eq(schema.authLookups.keyHash, keyHash)));
+        .where(
+          and(eq(schema.authLookups.kind, "activation"), eq(schema.authLookups.keyHash, keyHash)),
+        );
       const session = await this.sessions.create(tx, {
         tenantId,
         userId: u.id,
@@ -159,7 +168,12 @@ export class GuardAuthService {
         action: "guard.device_activated",
         targetType: "user",
         targetId: u.id,
-        data: { deviceId, platform: input.device.platform, model: input.device.model, replaced: old.map((d) => d.id) },
+        data: {
+          deviceId,
+          platform: input.device.platform,
+          model: input.device.model,
+          replaced: old.map((d) => d.id),
+        },
         ctx,
       });
       return {
@@ -171,7 +185,12 @@ export class GuardAuthService {
     });
   }
 
-  async pinLogin(tenantId: string, deviceId: string, pin: string, ctx: RequestCtx): Promise<GuardSession> {
+  async pinLogin(
+    tenantId: string,
+    deviceId: string,
+    pin: string,
+    ctx: RequestCtx,
+  ): Promise<GuardSession> {
     const found = await this.tenantDb.run(tenantId, async (tx) => {
       const [row] = await tx
         .select({ d: schema.devices, u: schema.users, status: schema.tenants.status })
@@ -182,11 +201,18 @@ export class GuardAuthService {
       return row ?? null;
     });
     // Unknown/revoked device: the phone must be activated again with a new code.
-    if (!found || found.d.revokedAt || found.u.role !== "GUARD" || found.u.deletedAt || !found.u.pinHash) {
+    if (
+      !found ||
+      found.d.revokedAt ||
+      found.u.role !== "GUARD" ||
+      found.u.deletedAt ||
+      !found.u.pinHash
+    ) {
       throw new AppProblem("UNAUTHENTICATED");
     }
     const { u } = found;
-    if (found.status === "suspended" || found.status === "archived") throw new AppProblem("TENANT_SUSPENDED");
+    if (found.status === "suspended" || found.status === "archived")
+      throw new AppProblem("TENANT_SUSPENDED");
     if (isLocked(u)) throw new AppProblem("ACCOUNT_LOCKED");
 
     const ok = await verifySecret(u.pinHash!, pin);
@@ -211,8 +237,14 @@ export class GuardAuthService {
     }
 
     return this.tenantDb.run(tenantId, async (tx) => {
-      await tx.update(schema.users).set({ ...AFTER_SUCCESS, lastLoginAt: new Date() }).where(eq(schema.users.id, u.id));
-      await tx.update(schema.devices).set({ lastSeenAt: new Date() }).where(eq(schema.devices.id, deviceId));
+      await tx
+        .update(schema.users)
+        .set({ ...AFTER_SUCCESS, lastLoginAt: new Date() })
+        .where(eq(schema.users.id, u.id));
+      await tx
+        .update(schema.devices)
+        .set({ lastSeenAt: new Date() })
+        .where(eq(schema.devices.id, deviceId));
       const session = await this.sessions.create(tx, {
         tenantId,
         userId: u.id,

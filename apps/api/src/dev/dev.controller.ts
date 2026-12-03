@@ -1,8 +1,9 @@
 import { Body, Controller, Get, Inject, NotFoundException, Post } from "@nestjs/common";
 import { ApiExcludeController } from "@nestjs/swagger";
 import { z } from "zod";
-import { ENV, type Env } from "../config/env";
-import { AppProblem } from "../common/problem.filter";
+import { ENV, type Env } from "../config/env.js";
+import { AppProblem } from "../common/problem.filter.js";
+import { Public } from "../auth/principal.js";
 
 const EchoBody = z.object({ name: z.string().min(2), phone: z.string().min(6) });
 
@@ -10,6 +11,7 @@ const EchoBody = z.object({ name: z.string().min(2), phone: z.string().min(6) })
  * Development-only endpoints that demonstrate the error format. Disabled (404) in production.
  */
 @ApiExcludeController()
+@Public()
 @Controller("v1/dev")
 export class DevController {
   constructor(@Inject(ENV) private readonly env: Env) {}

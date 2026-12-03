@@ -1,8 +1,8 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { Logger } from "nestjs-pino";
-import { loadWorkerEnv } from "./config/env";
-import { WorkerModule } from "./worker.module";
+import { loadWorkerEnv } from "./config/env.js";
+import { WorkerModule } from "./worker.module.js";
 
 async function main() {
   loadWorkerEnv(); // fail fast with a readable message

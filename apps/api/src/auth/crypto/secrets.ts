@@ -41,7 +41,10 @@ export class DataCrypto {
     if (v !== "v1" || !iv || !ct || !tag) throw new Error("Unknown ciphertext format");
     const decipher = createDecipheriv("aes-256-gcm", this.encKey, Buffer.from(iv, "base64url"));
     decipher.setAuthTag(Buffer.from(tag, "base64url"));
-    return Buffer.concat([decipher.update(Buffer.from(ct, "base64url")), decipher.final()]).toString("utf8");
+    return Buffer.concat([
+      decipher.update(Buffer.from(ct, "base64url")),
+      decipher.final(),
+    ]).toString("utf8");
   }
 
   /** Keyed hash for auth_lookups. `kind` separates the email and activation-code namespaces. */
@@ -73,7 +76,10 @@ export function randomDigits(n = 8): string {
  * Compound tokens carry the ids needed to find their row without a cross-tenant search:
  * `<tenantId>.<rowId>.<secret>` (refresh tokens, invitations). Only sha256(secret) is stored.
  */
-export function makeCompoundToken(scope: string, rowId: string): { token: string; secretHash: Buffer } {
+export function makeCompoundToken(
+  scope: string,
+  rowId: string,
+): { token: string; secretHash: Buffer } {
   const secret = randomToken(32);
   return { token: `${scope}.${rowId}.${secret}`, secretHash: sha256(secret) };
 }
@@ -81,7 +87,9 @@ export function makeCompoundToken(scope: string, rowId: string): { token: string
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const COMPOUND_RE = new RegExp(`^(${UUID}|p)\\.(${UUID})\\.([A-Za-z0-9_-]{40,64})$`);
 
-export function parseCompoundToken(token: string): { scope: string; rowId: string; secretHash: Buffer } | null {
+export function parseCompoundToken(
+  token: string,
+): { scope: string; rowId: string; secretHash: Buffer } | null {
   const m = COMPOUND_RE.exec(token);
   if (!m) return null;
   return { scope: m[1]!, rowId: m[2]!, secretHash: sha256(m[3]!) };

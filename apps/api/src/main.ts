@@ -1,7 +1,7 @@
 import "reflect-metadata";
-import "./telemetry";
-import { createApp } from "./bootstrap";
-import { loadEnv } from "./config/env";
+import "./telemetry.js";
+import { createApp } from "./bootstrap.js";
+import { loadEnv } from "./config/env.js";
 
 async function main() {
   const env = loadEnv();

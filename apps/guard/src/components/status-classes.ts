@@ -5,13 +5,22 @@ import type { StatusKind } from "@guardops/ui-tokens";
  * can never override them.
  */
 export const SOLID: Record<StatusKind, { bg: string; text: string }> = {
-  ok: { bg: "bg-status-ok dark:bg-status-dark-ok", text: "text-status-ok-on dark:text-status-dark-ok-on" },
-  warn: { bg: "bg-status-warn dark:bg-status-dark-warn", text: "text-status-warn-on dark:text-status-dark-warn-on" },
+  ok: {
+    bg: "bg-status-ok dark:bg-status-dark-ok",
+    text: "text-status-ok-on dark:text-status-dark-ok-on",
+  },
+  warn: {
+    bg: "bg-status-warn dark:bg-status-dark-warn",
+    text: "text-status-warn-on dark:text-status-dark-warn-on",
+  },
   danger: {
     bg: "bg-status-danger dark:bg-status-dark-danger",
     text: "text-status-danger-on dark:text-status-dark-danger-on",
   },
-  idle: { bg: "bg-status-idle dark:bg-status-dark-idle", text: "text-status-idle-on dark:text-status-dark-idle-on" },
+  idle: {
+    bg: "bg-status-idle dark:bg-status-dark-idle",
+    text: "text-status-idle-on dark:text-status-dark-idle-on",
+  },
 };
 
 export const SOFT: Record<StatusKind, { bg: string; text: string; border: string }> = {

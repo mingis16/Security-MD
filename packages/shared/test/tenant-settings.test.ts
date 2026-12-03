@@ -27,7 +27,11 @@ describe("TenantSettings defaults (the Recommended choices)", () => {
       alertAfterMissed: 2,
       lowMovementCheck: false,
     });
-    expect(s.shiftRules).toMatchObject({ absentAfterMinutes: 120, leaveSiteGraceMinutes: 5, maxHoursPerDay: 16 });
+    expect(s.shiftRules).toMatchObject({
+      absentAfterMinutes: 120,
+      leaveSiteGraceMinutes: 5,
+      maxHoursPerDay: 16,
+    });
     expect(s.pay).toMatchObject({
       dailyRateMethod: "FIXED_DAYS",
       fixedDays: 30,
@@ -53,19 +57,23 @@ describe("TenantSettings defaults (the Recommended choices)", () => {
   });
 
   it("never stores money as a float", () => {
-    expect(TenantSettings.safeParse({ pay: { absence: { extraPenaltyMinor: "12.5" } } }).success).toBe(false);
+    expect(
+      TenantSettings.safeParse({ pay: { absence: { extraPenaltyMinor: "12.5" } } }).success,
+    ).toBe(false);
     expect(TenantSettings.safeParse({ pay: { overtimeMultiplierBp: 1.5 } }).success).toBe(false);
   });
 });
 
 describe("patrol settings rules (§10.1)", () => {
   it("early + grace must be shorter than the interval", () => {
-    expect(PatrolSettings.safeParse({ intervalMinutes: 15, earlyWindowMinutes: 5, graceMinutes: 10 }).success).toBe(
-      false,
-    );
-    expect(PatrolSettings.safeParse({ intervalMinutes: 20, earlyWindowMinutes: 5, graceMinutes: 10 }).success).toBe(
-      true,
-    );
+    expect(
+      PatrolSettings.safeParse({ intervalMinutes: 15, earlyWindowMinutes: 5, graceMinutes: 10 })
+        .success,
+    ).toBe(false);
+    expect(
+      PatrolSettings.safeParse({ intervalMinutes: 20, earlyWindowMinutes: 5, graceMinutes: 10 })
+        .success,
+    ).toBe(true);
   });
 
   it.each([
@@ -81,8 +89,12 @@ describe("patrol settings rules (§10.1)", () => {
   it("the wizard's interval floor keeps the default early+grace valid", () => {
     const rules = WIZARD_STEP_SCHEMAS.rules;
     const base = { shiftRules: {}, patrols: { enabled: true } };
-    expect(rules.safeParse({ ...base, patrols: { enabled: true, intervalMinutes: 15 } }).success).toBe(false);
-    expect(rules.safeParse({ ...base, patrols: { enabled: true, intervalMinutes: 20 } }).success).toBe(true);
+    expect(
+      rules.safeParse({ ...base, patrols: { enabled: true, intervalMinutes: 15 } }).success,
+    ).toBe(false);
+    expect(
+      rules.safeParse({ ...base, patrols: { enabled: true, intervalMinutes: 20 } }).success,
+    ).toBe(true);
   });
 });
 
@@ -102,8 +114,12 @@ describe("company profile", () => {
 
   it("rejects unknown time zones and currencies", () => {
     const base = { name: "Test Security", country: "SL", locale: "en-SL" };
-    expect(CompanyProfile.safeParse({ ...base, timezone: "Mars/Base", currency: "SLE" }).success).toBe(false);
-    expect(CompanyProfile.safeParse({ ...base, timezone: "Africa/Freetown", currency: "ZZZ1" }).success).toBe(false);
+    expect(
+      CompanyProfile.safeParse({ ...base, timezone: "Mars/Base", currency: "SLE" }).success,
+    ).toBe(false);
+    expect(
+      CompanyProfile.safeParse({ ...base, timezone: "Africa/Freetown", currency: "ZZZ1" }).success,
+    ).toBe(false);
   });
 });
 

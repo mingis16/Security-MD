@@ -35,7 +35,10 @@ export interface NavItem {
 }
 
 /** Sidebar groups exactly as spec §5.3. */
-export const NAV_GROUPS: { group: "operations" | "manage" | "moneyReports" | null; items: NavItem[] }[] = [
+export const NAV_GROUPS: {
+  group: "operations" | "manage" | "moneyReports" | null;
+  items: NavItem[];
+}[] = [
   {
     group: "operations",
     items: [

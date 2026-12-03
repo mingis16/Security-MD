@@ -25,7 +25,11 @@ export function PatrolCard({
 }) {
   const { t } = useTranslation();
   const button = {
-    notYet: { status: "idle", icon: Clock, label: t("patrol.notTimeYet", { minutes: minutesToNext }) },
+    notYet: {
+      status: "idle",
+      icon: Clock,
+      label: t("patrol.notTimeYet", { minutes: minutesToNext }),
+    },
     outside: { status: "idle", icon: MapPin, label: t("patrol.goBack") },
     due: { status: "ok", icon: Check, label: t("actions.patrolDone") },
     late: { status: "warn", icon: TriangleAlert, label: t("actions.patrolLate") },

@@ -39,7 +39,8 @@ describe("permission matrix (§6)", () => {
   it("platform roles have no tenant permissions, and tenant roles no platform ones", () => {
     expect(ROLE_PERMISSIONS.SUPER_ADMIN.every((p) => p.startsWith("platform."))).toBe(true);
     expect(ROLE_PERMISSIONS.PLATFORM_SUPPORT.every((p) => p.startsWith("platform."))).toBe(true);
-    for (const r of TENANT_ROLES) expect(ROLE_PERMISSIONS[r].some((p) => p.startsWith("platform."))).toBe(false);
+    for (const r of TENANT_ROLES)
+      expect(ROLE_PERMISSIONS[r].some((p) => p.startsWith("platform."))).toBe(false);
   });
 
   it("platform support cannot change tenants", () => {
@@ -77,7 +78,13 @@ describe("who can give which role", () => {
   });
 
   it("roles without users.invite can't give any role", () => {
-    for (const actor of ["OPS_MANAGER", "SUPERVISOR", "PAYROLL", "GUARD", "CLIENT_VIEWER"] as const) {
+    for (const actor of [
+      "OPS_MANAGER",
+      "SUPERVISOR",
+      "PAYROLL",
+      "GUARD",
+      "CLIENT_VIEWER",
+    ] as const) {
       expect(canAssignRole(actor, "SUPERVISOR")).toBe(false);
     }
   });

@@ -14,5 +14,8 @@ export function resolveLocale(input: string | undefined): LanguageCode {
 
 export async function loadMessages(locale: LanguageCode): Promise<AdminMessages> {
   // Only English exists in Phase 0; other locales fall back to it key-by-key later.
-  return (messagesByLocale as Partial<Record<LanguageCode, AdminMessages>>)[locale] ?? messagesByLocale.en;
+  return (
+    (messagesByLocale as Partial<Record<LanguageCode, AdminMessages>>)[locale] ??
+    messagesByLocale.en
+  );
 }

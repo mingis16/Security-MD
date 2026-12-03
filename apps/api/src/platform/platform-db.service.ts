@@ -1,8 +1,8 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { type Db, newId, schema, type Tx } from "@guardops/db";
-import type { RequestCtx } from "../auth/principal";
-import { redact } from "../audit/audit.service";
-import { PLATFORM_DB } from "../infra/infra.module";
+import type { RequestCtx } from "../auth/principal.js";
+import { redact } from "../audit/audit.service.js";
+import { PLATFORM_DB } from "../infra/infra.module.js";
 
 export interface PlatformActor {
   type: "platform" | "system";
@@ -35,7 +35,10 @@ export class PlatformDb {
     return this.db.transaction(async (tx) => {
       const result = await fn(tx);
       await this.audit(tx, audit);
-      this.logger.log({ action: audit.action, actor: audit.actor.id, tenant: audit.targetTenantId }, "platform access");
+      this.logger.log(
+        { action: audit.action, actor: audit.actor.id, tenant: audit.targetTenantId },
+        "platform access",
+      );
       return result;
     });
   }

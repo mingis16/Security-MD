@@ -9,10 +9,10 @@ import {
 } from "@guardops/shared";
 import { eq } from "drizzle-orm";
 import type { z } from "zod";
-import { AuditService, diff } from "../audit/audit.service";
-import type { RequestCtx, TenantPrincipal } from "../auth/principal";
-import { AppProblem } from "../common/problem.filter";
-import { TenantDb } from "../tenancy/tenant-db.service";
+import { AuditService, diff } from "../audit/audit.service.js";
+import type { RequestCtx, TenantPrincipal } from "../auth/principal.js";
+import { AppProblem } from "../common/problem.filter.js";
+import { TenantDb } from "../tenancy/tenant-db.service.js";
 
 type TenantRow = typeof schema.tenants.$inferSelect;
 
@@ -26,7 +26,10 @@ export function companyView(t: TenantRow) {
     timezone: t.timezone,
     currency: t.currency,
     locale: t.locale,
-    branding: { primaryColor: t.branding?.primaryColor ?? null, logoKey: t.branding?.logoKey ?? null },
+    branding: {
+      primaryColor: t.branding?.primaryColor ?? null,
+      logoKey: t.branding?.logoKey ?? null,
+    },
     settings: TenantSettings.parse(t.settings ?? {}),
     onboarding: {
       step: t.onboardingStep,
@@ -54,7 +57,9 @@ export class CompanyService {
   }
 
   get(p: TenantPrincipal) {
-    return this.tenantDb.run(p.tenantId, async (tx) => companyView(await this.load(tx, p.tenantId)));
+    return this.tenantDb.run(p.tenantId, async (tx) =>
+      companyView(await this.load(tx, p.tenantId)),
+    );
   }
 
   private async save(
@@ -65,7 +70,11 @@ export class CompanyService {
     before: TenantRow,
     patch: Partial<typeof schema.tenants.$inferInsert>,
   ) {
-    const [after] = await tx.update(schema.tenants).set(patch).where(eq(schema.tenants.id, p.tenantId)).returning();
+    const [after] = await tx
+      .update(schema.tenants)
+      .set(patch)
+      .where(eq(schema.tenants.id, p.tenantId))
+      .returning();
     const beforeView = companyView(before);
     const afterView = companyView(after!);
     await this.audit.record(tx, {
@@ -76,8 +85,18 @@ export class CompanyService {
       targetId: p.tenantId,
       data: {
         changes: diff(
-          { ...beforeView, ...beforeView.settings, settings: undefined, onboarding: beforeView.onboarding.step },
-          { ...afterView, ...afterView.settings, settings: undefined, onboarding: afterView.onboarding.step },
+          {
+            ...beforeView,
+            ...beforeView.settings,
+            settings: undefined,
+            onboarding: beforeView.onboarding.step,
+          },
+          {
+            ...afterView,
+            ...afterView.settings,
+            settings: undefined,
+            onboarding: afterView.onboarding.step,
+          },
         ),
       },
       ctx,
@@ -134,10 +153,16 @@ export class CompanyService {
           break;
         }
         case "workType":
-          patch.settings = TenantSettings.parse({ ...current, ...WIZARD_STEP_SCHEMAS.workType.parse(body) });
+          patch.settings = TenantSettings.parse({
+            ...current,
+            ...WIZARD_STEP_SCHEMAS.workType.parse(body),
+          });
           break;
         case "strictness":
-          patch.settings = TenantSettings.parse({ ...current, ...WIZARD_STEP_SCHEMAS.strictness.parse(body) });
+          patch.settings = TenantSettings.parse({
+            ...current,
+            ...WIZARD_STEP_SCHEMAS.strictness.parse(body),
+          });
           break;
         case "rules": {
           const r = WIZARD_STEP_SCHEMAS.rules.parse(body);
@@ -149,7 +174,10 @@ export class CompanyService {
           break;
         }
         case "pay":
-          patch.settings = TenantSettings.parse({ ...current, pay: WIZARD_STEP_SCHEMAS.pay.parse(body).pay });
+          patch.settings = TenantSettings.parse({
+            ...current,
+            pay: WIZARD_STEP_SCHEMAS.pay.parse(body).pay,
+          });
           break;
         case "done":
           if (before.onboardingStep < ONBOARDING_STEPS.indexOf("done")) {
@@ -158,7 +186,14 @@ export class CompanyService {
           patch.onboardingCompletedAt = before.onboardingCompletedAt ?? new Date();
           break;
       }
-      return this.save(tx, p, ctx, step === "done" ? "company.onboarding_completed" : `company.onboarding.${step}`, before, patch);
+      return this.save(
+        tx,
+        p,
+        ctx,
+        step === "done" ? "company.onboarding_completed" : `company.onboarding.${step}`,
+        before,
+        patch,
+      );
     });
   }
 }

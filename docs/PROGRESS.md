@@ -49,14 +49,14 @@
 
 ## Stubs (STUB-labelled, visible in UI/logs)
 
-| Stub | Where | Real work in |
-|---|---|---|
-| Demo seed | `pnpm db:seed` → `packages/db/scripts/seed.ts` | Phase 6 |
-| Simulator | `pnpm simulate` → `tools/simulator` | Phase 6 |
-| Telemetry exporters (OTel/Sentry) | `apps/api/src/telemetry.ts` logs STUB if env set | Phase 10 |
-| Admin Home numbers ("—") + banner | `(agency)/home` | Phases 3–7 |
-| Client portal / platform console pages | placeholders with STUB banner | Phases 8 / 1+9 |
-| Guard kit screen (no server calls) | `apps/guard/app/index.tsx` | Phase 3 |
+| Stub                                   | Where                                            | Real work in   |
+| -------------------------------------- | ------------------------------------------------ | -------------- |
+| Demo seed                              | `pnpm db:seed` → `packages/db/scripts/seed.ts`   | Phase 6        |
+| Simulator                              | `pnpm simulate` → `tools/simulator`              | Phase 6        |
+| Telemetry exporters (OTel/Sentry)      | `apps/api/src/telemetry.ts` logs STUB if env set | Phase 10       |
+| Admin Home numbers ("—") + banner      | `(agency)/home`                                  | Phases 3–7     |
+| Client portal / platform console pages | placeholders with STUB banner                    | Phases 8 / 1+9 |
+| Guard kit screen (no server calls)     | `apps/guard/app/index.tsx`                       | Phase 3        |
 
 ## Known issues / environment
 

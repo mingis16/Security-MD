@@ -8,7 +8,7 @@
  * - SUPERVISOR and CLIENT_VIEWER are additionally scoped to their sites in queries (Phase 2+).
  */
 import { z } from "zod";
-import { type Role, PLATFORM_ROLES, TENANT_ROLES } from "./enums";
+import type { PLATFORM_ROLES, Role, TENANT_ROLES } from "./enums";
 
 export const TENANT_PERMISSIONS = [
   "company.read",
@@ -95,13 +95,25 @@ export function can(role: Role, permission: Permission): boolean {
 }
 
 /** §16: TOTP MFA is required for owner, admin, payroll and platform roles. */
-export const MFA_REQUIRED_ROLES: readonly Role[] = ["OWNER", "ADMIN", "PAYROLL", "SUPER_ADMIN", "PLATFORM_SUPPORT"];
+export const MFA_REQUIRED_ROLES: readonly Role[] = [
+  "OWNER",
+  "ADMIN",
+  "PAYROLL",
+  "SUPER_ADMIN",
+  "PLATFORM_SUPPORT",
+];
 export function mfaRequired(role: Role): boolean {
   return MFA_REQUIRED_ROLES.includes(role);
 }
 
 /** Roles that sign in to the agency admin web app (guards use the phone app; client viewers the portal). */
-export const ADMIN_WEB_ROLES: readonly TenantRole[] = ["OWNER", "ADMIN", "OPS_MANAGER", "SUPERVISOR", "PAYROLL"];
+export const ADMIN_WEB_ROLES: readonly TenantRole[] = [
+  "OWNER",
+  "ADMIN",
+  "OPS_MANAGER",
+  "SUPERVISOR",
+  "PAYROLL",
+];
 
 /** Roles a web user can be invited as. Guards are added as staff (Phase 2) and get an activation code. */
 export const INVITABLE_ROLES = [

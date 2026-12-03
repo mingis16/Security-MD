@@ -148,7 +148,10 @@ export const CompanyProfile = z.object({
   timezone: z.string().refine(isTimeZone, "Pick a time zone"),
   currency: z.string().refine(isCurrency, "Pick a currency"),
   /** BCP 47 locale for number/date formatting, e.g. "en-SL". */
-  locale: z.string().regex(/^[a-z]{2,3}(-[A-Z]{2})?$/).default("en"),
+  locale: z
+    .string()
+    .regex(/^[a-z]{2,3}(-[A-Z]{2})?$/)
+    .default("en"),
   branding: z
     .object({
       primaryColor: HexColor.nullable().default(null),
@@ -164,23 +167,60 @@ export type CompanyProfile = z.infer<typeof CompanyProfile>;
  * Choosing a country pre-fills its time zone and currency; both stay editable.
  */
 export const COUNTRY_PRESETS = [
-  { code: "SL", name: "Sierra Leone", timezone: "Africa/Freetown", currency: "SLE", locale: "en-SL" },
+  {
+    code: "SL",
+    name: "Sierra Leone",
+    timezone: "Africa/Freetown",
+    currency: "SLE",
+    locale: "en-SL",
+  },
   { code: "LR", name: "Liberia", timezone: "Africa/Monrovia", currency: "LRD", locale: "en-LR" },
   { code: "GN", name: "Guinea", timezone: "Africa/Conakry", currency: "GNF", locale: "fr-GN" },
   { code: "GH", name: "Ghana", timezone: "Africa/Accra", currency: "GHS", locale: "en-GH" },
   { code: "NG", name: "Nigeria", timezone: "Africa/Lagos", currency: "NGN", locale: "en-NG" },
   { code: "GM", name: "The Gambia", timezone: "Africa/Banjul", currency: "GMD", locale: "en-GM" },
   { code: "SN", name: "Senegal", timezone: "Africa/Dakar", currency: "XOF", locale: "fr-SN" },
-  { code: "CI", name: "Côte d'Ivoire", timezone: "Africa/Abidjan", currency: "XOF", locale: "fr-CI" },
+  {
+    code: "CI",
+    name: "Côte d'Ivoire",
+    timezone: "Africa/Abidjan",
+    currency: "XOF",
+    locale: "fr-CI",
+  },
   { code: "KE", name: "Kenya", timezone: "Africa/Nairobi", currency: "KES", locale: "en-KE" },
-  { code: "ZA", name: "South Africa", timezone: "Africa/Johannesburg", currency: "ZAR", locale: "en-ZA" },
-  { code: "GB", name: "United Kingdom", timezone: "Europe/London", currency: "GBP", locale: "en-GB" },
-  { code: "US", name: "United States", timezone: "America/New_York", currency: "USD", locale: "en-US" },
+  {
+    code: "ZA",
+    name: "South Africa",
+    timezone: "Africa/Johannesburg",
+    currency: "ZAR",
+    locale: "en-ZA",
+  },
+  {
+    code: "GB",
+    name: "United Kingdom",
+    timezone: "Europe/London",
+    currency: "GBP",
+    locale: "en-GB",
+  },
+  {
+    code: "US",
+    name: "United States",
+    timezone: "America/New_York",
+    currency: "USD",
+    locale: "en-US",
+  },
 ] as const;
 
 // ── Onboarding wizard (spec §12.5): one schema per step ─────────────────────────────────────────────
 
-export const ONBOARDING_STEPS = ["company", "workType", "strictness", "rules", "pay", "done"] as const;
+export const ONBOARDING_STEPS = [
+  "company",
+  "workType",
+  "strictness",
+  "rules",
+  "pay",
+  "done",
+] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
 export const WizardCompany = CompanyProfile;

@@ -3,8 +3,14 @@ import { ApiTags } from "@nestjs/swagger";
 import { schema } from "@guardops/db";
 import { and, desc, eq, like, lt, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { assertTenant, CurrentPrincipal, ForKind, type Principal, Requires } from "../auth/principal";
-import { TenantDb } from "../tenancy/tenant-db.service";
+import {
+  assertTenant,
+  CurrentPrincipal,
+  ForKind,
+  type Principal,
+  Requires,
+} from "../auth/principal.js";
+import { TenantDb } from "../tenancy/tenant-db.service.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 

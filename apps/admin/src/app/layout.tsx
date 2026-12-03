@@ -8,7 +8,10 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: process.env.NEXT_PUBLIC_APP_NAME ?? "GuardOps", template: `%s · ${process.env.NEXT_PUBLIC_APP_NAME ?? "GuardOps"}` },
+  title: {
+    default: process.env.NEXT_PUBLIC_APP_NAME ?? "GuardOps",
+    template: `%s · ${process.env.NEXT_PUBLIC_APP_NAME ?? "GuardOps"}`,
+  },
 };
 
 export const viewport: Viewport = {

@@ -19,7 +19,9 @@ function NavLinks({ onNavigate, alertCount }: { onNavigate?: () => void; alertCo
       {NAV_GROUPS.map(({ group, items }, i) => (
         <div key={group ?? `g${i}`} className="flex flex-col gap-1">
           {group ? (
-            <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t(group)}</p>
+            <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              {t(group)}
+            </p>
           ) : null}
           {items.map(({ key, href, icon: Icon }) => {
             const active = pathname === href || pathname.startsWith(`${href}/`);
@@ -67,7 +69,13 @@ function ThemeToggle() {
 }
 
 /** Agency admin layout (§5.3): grouped icon+label sidebar on desktop; top bar + bottom nav on phones. */
-export function AppShell({ children, alertCount = 0 }: { children: React.ReactNode; alertCount?: number }) {
+export function AppShell({
+  children,
+  alertCount = 0,
+}: {
+  children: React.ReactNode;
+  alertCount?: number;
+}) {
   const t = useTranslations();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -77,7 +85,10 @@ export function AppShell({ children, alertCount = 0 }: { children: React.ReactNo
     <div className="min-h-dvh lg:grid lg:grid-cols-[256px_1fr]">
       {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-dvh flex-col gap-6 overflow-y-auto border-r bg-card p-4 lg:flex">
-        <Link href="/home" className="flex items-center gap-2 px-3 py-2 text-lg font-bold [&_svg]:size-6">
+        <Link
+          href="/home"
+          className="flex items-center gap-2 px-3 py-2 text-lg font-bold [&_svg]:size-6"
+        >
           <Shield className="text-primary" aria-hidden />
           {APP_NAME}
         </Link>
@@ -87,11 +98,19 @@ export function AppShell({ children, alertCount = 0 }: { children: React.ReactNo
       {/* Mobile drawer */}
       {open ? (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true">
-          <button aria-label="Close" className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
+          <button
+            aria-label="Close"
+            className="absolute inset-0 bg-black/40"
+            onClick={() => setOpen(false)}
+          />
           <div className="absolute inset-y-0 left-0 w-72 overflow-y-auto bg-card p-4 shadow-xl">
             <div className="mb-4 flex items-center justify-between">
               <span className="text-lg font-bold">{APP_NAME}</span>
-              <button aria-label="Close" onClick={() => setOpen(false)} className="size-10 [&_svg]:mx-auto">
+              <button
+                aria-label="Close"
+                onClick={() => setOpen(false)}
+                className="size-10 [&_svg]:mx-auto"
+              >
                 <X aria-hidden />
               </button>
             </div>

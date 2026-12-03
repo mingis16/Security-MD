@@ -24,8 +24,14 @@ export const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType
 export const inet = customType<{ data: string; driverData: string }>({ dataType: () => "inet" });
 
 const tz = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
-const createdAt = () => tz("created_at").notNull().default(sql`now()`);
-const updatedAt = () => tz("updated_at").notNull().default(sql`now()`);
+const createdAt = () =>
+  tz("created_at")
+    .notNull()
+    .default(sql`now()`);
+const updatedAt = () =>
+  tz("updated_at")
+    .notNull()
+    .default(sql`now()`);
 
 // ── tenancy ──────────────────────────────────────────────────────────────────────────────────────
 
@@ -43,7 +49,9 @@ export const tenants = pgTable("tenants", {
   timezone: text("timezone").notNull(),
   currency: char("currency", { length: 3 }).notNull(),
   locale: text("locale").notNull().default("en"),
-  branding: jsonb("branding").$type<{ primaryColor: string | null; logoKey: string | null }>().notNull(),
+  branding: jsonb("branding")
+    .$type<{ primaryColor: string | null; logoKey: string | null }>()
+    .notNull(),
   settings: jsonb("settings").$type<Record<string, unknown>>().notNull(),
   onboardingStep: smallint("onboarding_step").notNull().default(0),
   onboardingCompletedAt: tz("onboarding_completed_at"),
@@ -58,7 +66,9 @@ export const users = pgTable("users", {
   role: text("role", {
     enum: ["OWNER", "ADMIN", "OPS_MANAGER", "SUPERVISOR", "PAYROLL", "GUARD", "CLIENT_VIEWER"],
   }).notNull(),
-  status: text("status", { enum: ["active", "disabled"] }).notNull().default("active"),
+  status: text("status", { enum: ["active", "disabled"] })
+    .notNull()
+    .default("active"),
   fullName: text("full_name").notNull(),
   email: text("email"),
   phone: text("phone"),
@@ -105,7 +115,9 @@ export const devices = pgTable("devices", {
   attestationStatus: text("attestation_status", { enum: ["unchecked", "passed", "failed"] })
     .notNull()
     .default("unchecked"),
-  boundAt: tz("bound_at").notNull().default(sql`now()`),
+  boundAt: tz("bound_at")
+    .notNull()
+    .default(sql`now()`),
   revokedAt: tz("revoked_at"),
   lastSeenAt: tz("last_seen_at"),
   createdAt: createdAt(),
@@ -123,7 +135,9 @@ export const sessions = pgTable("sessions", {
   rotatedAt: tz("rotated_at"),
   userAgent: text("user_agent"),
   ip: inet("ip"),
-  lastUsedAt: tz("last_used_at").notNull().default(sql`now()`),
+  lastUsedAt: tz("last_used_at")
+    .notNull()
+    .default(sql`now()`),
   expiresAt: tz("expires_at").notNull(),
   revokedAt: tz("revoked_at"),
   revokedReason: text("revoked_reason"),
@@ -173,7 +187,9 @@ export const platformUsers = pgTable("platform_users", {
   email: text("email").notNull(),
   fullName: text("full_name").notNull(),
   role: text("role", { enum: ["SUPER_ADMIN", "PLATFORM_SUPPORT"] }).notNull(),
-  status: text("status", { enum: ["active", "disabled"] }).notNull().default("active"),
+  status: text("status", { enum: ["active", "disabled"] })
+    .notNull()
+    .default("active"),
   passwordHash: text("password_hash").notNull(),
   mfaSecretEnc: text("mfa_secret_enc"),
   mfaEnabledAt: tz("mfa_enabled_at"),
@@ -193,7 +209,9 @@ export const platformSessions = pgTable("platform_sessions", {
   rotatedAt: tz("rotated_at"),
   userAgent: text("user_agent"),
   ip: inet("ip"),
-  lastUsedAt: tz("last_used_at").notNull().default(sql`now()`),
+  lastUsedAt: tz("last_used_at")
+    .notNull()
+    .default(sql`now()`),
   expiresAt: tz("expires_at").notNull(),
   revokedAt: tz("revoked_at"),
   revokedReason: text("revoked_reason"),

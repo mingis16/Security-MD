@@ -56,7 +56,11 @@ export interface FieldProps {
   hint?: string;
   help?: string;
   error?: string;
-  children: (ids: { inputId: string; describedBy: string | undefined; invalid: boolean }) => React.ReactNode;
+  children: (ids: {
+    inputId: string;
+    describedBy: string | undefined;
+    invalid: boolean;
+  }) => React.ReactNode;
   className?: string;
 }
 
@@ -81,7 +85,10 @@ export function Field({ label, hint, help, error, children, className }: FieldPr
         </p>
       ) : null}
       {error ? (
-        <p id={errorId} className="flex items-center gap-1.5 text-sm font-medium text-status-danger-fg [&_svg]:size-4">
+        <p
+          id={errorId}
+          className="flex items-center gap-1.5 text-sm font-medium text-status-danger-fg [&_svg]:size-4"
+        >
           <CircleAlert aria-hidden />
           {error}
         </p>

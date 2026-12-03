@@ -1,7 +1,7 @@
 import { InjectQueue } from "@nestjs/bullmq";
 import { Injectable, Logger, type OnApplicationBootstrap } from "@nestjs/common";
 import type { Queue } from "bullmq";
-import { QUEUES } from "../queues";
+import { QUEUES } from "../queues.js";
 
 /**
  * Registers repeatable jobs. BullMQ job schedulers are idempotent by id, so N worker replicas

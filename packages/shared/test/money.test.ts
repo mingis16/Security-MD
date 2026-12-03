@@ -40,7 +40,9 @@ describe("money (integer minor units)", () => {
   it("formats without float conversion, even for huge amounts", () => {
     expect(formatMoney(money(10000n, "SLE"), "en")).toMatch(/SLE\s?100\.00/);
     expect(formatMoney(money(-3500n, "USD"), "en")).toMatch(/-USD\s?35\.00/);
-    expect(formatMoney(money(900719925474099301n, "USD"), "en")).toMatch(/9,007,199,254,740,993\.01/);
+    expect(formatMoney(money(900719925474099301n, "USD"), "en")).toMatch(
+      /9,007,199,254,740,993\.01/,
+    );
   });
 
   it("validates currency codes", () => {

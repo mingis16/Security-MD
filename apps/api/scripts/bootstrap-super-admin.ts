@@ -12,8 +12,8 @@ import { parseArgs } from "node:util";
 import { createDb, newId, schema } from "@guardops/db";
 import { Email } from "@guardops/shared";
 import { eq } from "drizzle-orm";
-import { hashSecret } from "../src/auth/crypto/passwords";
-import { randomToken } from "../src/auth/crypto/secrets";
+import { hashSecret } from "../src/auth/crypto/passwords.js";
+import { randomToken } from "../src/auth/crypto/secrets.js";
 
 async function main() {
   const { values } = parseArgs({
@@ -23,7 +23,9 @@ async function main() {
   const email = Email.safeParse(values.email ?? "");
   const name = (values.name ?? "").trim();
   if (!email.success || name.length < 2) {
-    console.error('Usage: pnpm --filter @guardops/api platform:bootstrap -- --email you@example.com --name "Your Name"');
+    console.error(
+      'Usage: pnpm --filter @guardops/api platform:bootstrap -- --email you@example.com --name "Your Name"',
+    );
     process.exit(2);
   }
   const url = process.env.DATABASE_PLATFORM_URL;
@@ -32,7 +34,11 @@ async function main() {
     process.exit(2);
   }
 
-  const { db, pool } = createDb({ connectionString: url, max: 1, applicationName: "guardops-bootstrap" });
+  const { db, pool } = createDb({
+    connectionString: url,
+    max: 1,
+    applicationName: "guardops-bootstrap",
+  });
   try {
     const password = randomToken(15); // 20 characters, ~120 bits
     const passwordHash = await hashSecret(password);
@@ -43,7 +49,8 @@ async function main() {
         .from(schema.platformUsers)
         .where(eq(schema.platformUsers.role, "SUPER_ADMIN"))
         .limit(1);
-      if (existing.length > 0) throw new Error("A super admin already exists. Add more staff from the platform console.");
+      if (existing.length > 0)
+        throw new Error("A super admin already exists. Add more staff from the platform console.");
       await tx.insert(schema.platformUsers).values({
         id,
         email: email.data,

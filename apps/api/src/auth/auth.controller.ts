@@ -1,4 +1,15 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Req, Res } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Req,
+  Res,
+} from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import {
   GuardActivateRequest,
@@ -9,11 +20,11 @@ import {
 } from "@guardops/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { AppProblem } from "../common/problem.filter";
-import { ENV, type Env } from "../config/env";
-import { type LoginResult, AuthService } from "./auth.service";
-import { clearSessionCookies, cookieNames, setSessionCookies } from "./cookies";
-import { GuardAuthService } from "./guard-auth.service";
+import { AppProblem } from "../common/problem.filter.js";
+import { ENV, type Env } from "../config/env.js";
+import { type LoginResult, AuthService } from "./auth.service.js";
+import { clearSessionCookies, cookieNames, setSessionCookies } from "./cookies.js";
+import { GuardAuthService } from "./guard-auth.service.js";
 import {
   AllowWhenSuspended,
   assertTenant,
@@ -23,9 +34,9 @@ import {
   Public,
   ReqCtx,
   type RequestCtx,
-} from "./principal";
-import { RateLimitService } from "./rate-limit.service";
-import { SessionsService } from "./sessions.service";
+} from "./principal.js";
+import { RateLimitService } from "./rate-limit.service.js";
+import { SessionsService } from "./sessions.service.js";
 
 const MfaSetupRequest = z.object({ mfaToken: z.string().min(10) });
 const SessionIdParam = z.uuid();
@@ -52,7 +63,11 @@ export class AuthController {
   @Public()
   @Post("login")
   @HttpCode(200)
-  async login(@Body() body: unknown, @ReqCtx() ctx: RequestCtx, @Res({ passthrough: true }) reply: FastifyReply) {
+  async login(
+    @Body() body: unknown,
+    @ReqCtx() ctx: RequestCtx,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
     await this.limiter.hit("login", ctx.ip, 20);
     const { email, password } = LoginRequest.parse(body);
     await this.limiter.hit("login-email", email, 10);
@@ -70,7 +85,11 @@ export class AuthController {
   @Public()
   @Post("mfa/confirm")
   @HttpCode(200)
-  async mfaConfirm(@Body() body: unknown, @ReqCtx() ctx: RequestCtx, @Res({ passthrough: true }) reply: FastifyReply) {
+  async mfaConfirm(
+    @Body() body: unknown,
+    @ReqCtx() ctx: RequestCtx,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
     await this.limiter.hit("mfa", ctx.ip, 20);
     const { mfaToken, code } = MfaVerifyRequest.parse(body);
     return this.respond(reply, await this.auth.mfaConfirm(mfaToken, code, ctx));
@@ -79,7 +98,11 @@ export class AuthController {
   @Public()
   @Post("mfa/verify")
   @HttpCode(200)
-  async mfaVerify(@Body() body: unknown, @ReqCtx() ctx: RequestCtx, @Res({ passthrough: true }) reply: FastifyReply) {
+  async mfaVerify(
+    @Body() body: unknown,
+    @ReqCtx() ctx: RequestCtx,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
     await this.limiter.hit("mfa", ctx.ip, 20);
     const { mfaToken, code } = MfaVerifyRequest.parse(body);
     return this.respond(reply, await this.auth.mfaVerify(mfaToken, code, ctx));
@@ -141,7 +164,11 @@ export class AuthController {
   @Delete("sessions/:id")
   @ForKind("tenant")
   @AllowWhenSuspended()
-  async revokeSession(@CurrentPrincipal() p: Principal, @Param("id") id: string, @ReqCtx() ctx: RequestCtx) {
+  async revokeSession(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     await this.auth.revokeSession(p, SessionIdParam.parse(id), ctx);
     return { ok: true };
@@ -172,6 +199,11 @@ export class AuthController {
     await this.limiter.hit("pin", ctx.ip, 30);
     const { tenantId, deviceId, pin } = GuardPinLoginRequest.parse(body);
     const s = await this.guardAuth.pinLogin(tenantId, deviceId, pin, ctx);
-    return { accessToken: s.accessToken, refreshToken: s.refreshToken, expiresIn: 900, user: s.user };
+    return {
+      accessToken: s.accessToken,
+      refreshToken: s.refreshToken,
+      expiresIn: 900,
+      user: s.user,
+    };
   }
 }

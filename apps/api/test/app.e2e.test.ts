@@ -2,9 +2,9 @@ import "reflect-metadata";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createApp } from "../src/bootstrap";
-import { TokensService } from "../src/auth/tokens.service";
-import { PG_POOL, PLATFORM_PG_POOL, REDIS } from "../src/infra/infra.module";
+import { createApp } from "../src/bootstrap.js";
+import { TokensService } from "../src/auth/tokens.service.js";
+import { PG_POOL, PLATFORM_PG_POOL, REDIS } from "../src/infra/infra.module.js";
 
 /**
  * API e2e (Supertest). Postgres/Redis are replaced with in-memory fakes so these run anywhere;
@@ -49,7 +49,9 @@ describe("API foundation", () => {
   });
 
   it("echoes a sane incoming X-Request-Id", async () => {
-    const res = await request(app.getHttpServer()).get("/health").set("x-request-id", "lb-req-12345678");
+    const res = await request(app.getHttpServer())
+      .get("/health")
+      .set("x-request-id", "lb-req-12345678");
     expect(res.headers["x-request-id"]).toBe("lb-req-12345678");
   });
 
@@ -64,9 +66,16 @@ describe("API foundation", () => {
   });
 
   it("validation errors are problem+json with plain-words field errors", async () => {
-    const res = await request(app.getHttpServer()).post("/v1/dev/echo").send({ name: "A" }).expect(400);
+    const res = await request(app.getHttpServer())
+      .post("/v1/dev/echo")
+      .send({ name: "A" })
+      .expect(400);
     expect(res.headers["content-type"]).toContain("application/problem+json");
-    expect(res.body).toMatchObject({ code: "VALIDATION_FAILED", status: 400, requestId: expect.any(String) });
+    expect(res.body).toMatchObject({
+      code: "VALIDATION_FAILED",
+      status: 400,
+      requestId: expect.any(String),
+    });
     expect(res.body.errors).toContainEqual(
       expect.objectContaining({ path: "phone", message: "Please fill this in" }),
     );
@@ -80,7 +89,10 @@ describe("API foundation", () => {
 
   it("domain problems map to their status", async () => {
     const res = await request(app.getHttpServer()).get("/v1/dev/suspended").expect(403);
-    expect(res.body).toMatchObject({ code: "TENANT_SUSPENDED", title: "Your company account is paused" });
+    expect(res.body).toMatchObject({
+      code: "TENANT_SUSPENDED",
+      title: "Your company account is paused",
+    });
   });
 
   it("unknown routes are problem+json 404", async () => {
@@ -118,19 +130,22 @@ describe("API foundation", () => {
     });
 
     it("rejects forged or garbage tokens", async () => {
-      await request(app.getHttpServer()).get("/v1/company").set("authorization", "Bearer nope.nope.nope").expect(401);
+      await request(app.getHttpServer())
+        .get("/v1/company")
+        .set("authorization", "Bearer nope.nope.nope")
+        .expect(401);
     });
 
     it("cookie sign-ins must send the CSRF header on writes", async () => {
       const res = await request(app.getHttpServer())
         .post("/v1/users/invitations")
-        .set("cookie", [`go_at=${token("OWNER")}`, "go_csrf=abc123abc123"])
+        .set("cookie", `go_at=${token("OWNER")}; go_csrf=abc123abc123`)
         .send({})
         .expect(403);
       expect(res.body.code).toBe("CSRF_FAILED");
       const wrong = await request(app.getHttpServer())
         .post("/v1/users/invitations")
-        .set("cookie", [`go_at=${token("OWNER")}`, "go_csrf=abc123abc123"])
+        .set("cookie", `go_at=${token("OWNER")}; go_csrf=abc123abc123`)
         .set("x-csrf-token", "different")
         .send({})
         .expect(403);
@@ -157,7 +172,10 @@ describe("API foundation", () => {
     });
 
     it("login validates input with plain-words errors", async () => {
-      const res = await request(app.getHttpServer()).post("/v1/auth/login").send({ email: "nope" }).expect(400);
+      const res = await request(app.getHttpServer())
+        .post("/v1/auth/login")
+        .send({ email: "nope" })
+        .expect(400);
       expect(res.body.code).toBe("VALIDATION_FAILED");
     });
   });

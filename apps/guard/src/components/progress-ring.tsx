@@ -3,7 +3,15 @@ import Svg, { Circle } from "react-native-svg";
 import { useTokens } from "../theme";
 
 /** Patrol progress ring "5 of 23" (§10.3). */
-export function ProgressRing({ done, total, size = 96 }: { done: number; total: number; size?: number }) {
+export function ProgressRing({
+  done,
+  total,
+  size = 96,
+}: {
+  done: number;
+  total: number;
+  size?: number;
+}) {
   const tokens = useTokens();
   const stroke = 10;
   const r = (size - stroke) / 2;
@@ -11,8 +19,19 @@ export function ProgressRing({ done, total, size = 96 }: { done: number; total: 
   const pct = total > 0 ? Math.min(done / total, 1) : 0;
   return (
     <View style={{ width: size, height: size }} className="items-center justify-center">
-      <Svg width={size} height={size} style={{ position: "absolute", transform: [{ rotate: "-90deg" }] }}>
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke={tokens.surface.muted} strokeWidth={stroke} fill="none" />
+      <Svg
+        width={size}
+        height={size}
+        style={{ position: "absolute", transform: [{ rotate: "-90deg" }] }}
+      >
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          stroke={tokens.surface.muted}
+          strokeWidth={stroke}
+          fill="none"
+        />
         <Circle
           cx={size / 2}
           cy={size / 2}

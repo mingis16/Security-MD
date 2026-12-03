@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { JwtSigner } from "../src/auth/crypto/jwt";
-import { burnVerifyTime, hashSecret, verifySecret } from "../src/auth/crypto/passwords";
+import { JwtSigner } from "../src/auth/crypto/jwt.js";
+import { burnVerifyTime, hashSecret, verifySecret } from "../src/auth/crypto/passwords.js";
 import {
   DataCrypto,
   makeCompoundToken,
@@ -8,9 +8,16 @@ import {
   randomDigits,
   safeEqual,
   sha256,
-} from "../src/auth/crypto/secrets";
-import { base32Decode, base32Encode, hotp, otpauthUrl, totpStep, verifyTotp } from "../src/auth/crypto/totp";
-import { afterFailure, isLocked, MAX_FAILED_ATTEMPTS } from "../src/auth/credentials";
+} from "../src/auth/crypto/secrets.js";
+import {
+  base32Decode,
+  base32Encode,
+  hotp,
+  otpauthUrl,
+  totpStep,
+  verifyTotp,
+} from "../src/auth/crypto/totp.js";
+import { afterFailure, isLocked, MAX_FAILED_ATTEMPTS } from "../src/auth/credentials.js";
 
 describe("Argon2id password/PIN hashing", () => {
   it("hashes in PHC format and verifies", async () => {
@@ -50,7 +57,9 @@ describe("TOTP (RFC 6238 test vectors, SHA-1)", () => {
   it("base32 round-trips", () => {
     const buf = Buffer.from("hello authenticator");
     expect(base32Decode(base32Encode(buf))).toEqual(buf);
-    expect(base32Encode(Buffer.from("12345678901234567890"))).toBe("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
+    expect(base32Encode(Buffer.from("12345678901234567890"))).toBe(
+      "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    );
   });
 
   it("accepts the current code and ±1 step, refuses replays", () => {
@@ -94,7 +103,9 @@ describe("JWT (HS256 only)", () => {
 
   it("rejects tampered payloads", () => {
     const [h, , s] = jwt.sign({ sub: "u1", rol: "GUARD" }, 60).split(".");
-    const forged = Buffer.from(JSON.stringify({ sub: "u1", rol: "OWNER", iss: "guardops", aud: "guardops-api", exp: 9e9 })).toString("base64url");
+    const forged = Buffer.from(
+      JSON.stringify({ sub: "u1", rol: "OWNER", iss: "guardops", aud: "guardops-api", exp: 9e9 }),
+    ).toString("base64url");
     expect(jwt.verify(`${h}.${forged}.${s}`)).toBeNull();
   });
 
@@ -129,7 +140,9 @@ describe("data crypto", () => {
     const other = new DataCrypto("z".repeat(40));
     expect(c.lookupHash("email", "a@b.co").equals(c.lookupHash("email", "a@b.co"))).toBe(true);
     expect(c.lookupHash("email", "a@b.co").equals(other.lookupHash("email", "a@b.co"))).toBe(false);
-    expect(c.lookupHash("email", "12345678").equals(c.lookupHash("activation", "12345678"))).toBe(false);
+    expect(c.lookupHash("email", "12345678").equals(c.lookupHash("activation", "12345678"))).toBe(
+      false,
+    );
   });
 
   it("compound tokens round-trip and only the hash of the secret is kept", () => {

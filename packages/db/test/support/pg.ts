@@ -69,7 +69,11 @@ export async function startTestDb(): Promise<TestDb> {
 }
 
 /** Runs `fn` on `client` inside a transaction scoped to `tenantId` (or none), always rolled back. */
-export async function asTenant<T>(client: pg.Client, tenantId: string | null, fn: () => Promise<T>): Promise<T> {
+export async function asTenant<T>(
+  client: pg.Client,
+  tenantId: string | null,
+  fn: () => Promise<T>,
+): Promise<T> {
   await client.query("begin");
   try {
     if (tenantId) await client.query("select set_config('app.tenant_id', $1, true)", [tenantId]);

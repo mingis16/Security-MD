@@ -7,7 +7,12 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const MONEY_DIRS = ["money", "payroll"].map((d) => join(__dirname, "..", "src", d));
-const FORBIDDEN = [/\bparseFloat\b/, /\.toFixed\(/, /\bMath\.(round|floor|ceil)\b/, /(?<![\w.])\d*\.\d+(?![\w.])/];
+const FORBIDDEN = [
+  /\bparseFloat\b/,
+  /\.toFixed\(/,
+  /\bMath\.(round|floor|ceil)\b/,
+  /(?<![\w.])\d*\.\d+(?![\w.])/,
+];
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((f) => {

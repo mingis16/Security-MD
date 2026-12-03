@@ -4,6 +4,15 @@
     "paths": { "@/*": ["./src/*"] },
     "types": ["node"]
   },
-  "include": ["next-env.d.ts", "src", "test", "e2e", "messages", ".next/types/**/*.ts", "*.ts", "*.mjs"],
+  "include": [
+    "next-env.d.ts",
+    "src",
+    "test",
+    "e2e",
+    "messages",
+    ".next/types/**/*.ts",
+    "*.ts",
+    "*.mjs"
+  ],
   "exclude": ["node_modules"]
 }

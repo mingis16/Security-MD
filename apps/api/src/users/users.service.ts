@@ -1,14 +1,14 @@
 import { Injectable } from "@nestjs/common";
 import { schema } from "@guardops/db";
-import { canAssignRole, type InviteRequest, type Role, TENANT_ROLES } from "@guardops/shared";
+import { canAssignRole, type InviteRequest, TENANT_ROLES, type TenantRole } from "@guardops/shared";
 import { and, asc, count, desc, eq, gt, ilike, isNull, ne, or, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { AuditService } from "../audit/audit.service";
-import type { RequestCtx, TenantPrincipal } from "../auth/principal";
-import { SessionsService } from "../auth/sessions.service";
-import { AppProblem } from "../common/problem.filter";
-import { TenantDb } from "../tenancy/tenant-db.service";
-import { InvitationsService } from "./invitations.service";
+import { AuditService } from "../audit/audit.service.js";
+import type { RequestCtx, TenantPrincipal } from "../auth/principal.js";
+import { SessionsService } from "../auth/sessions.service.js";
+import { AppProblem } from "../common/problem.filter.js";
+import { TenantDb } from "../tenancy/tenant-db.service.js";
+import { InvitationsService } from "./invitations.service.js";
 
 export const ListUsersQuery = z.object({
   kind: z.enum(["web", "guards", "all"]).default("web"),
@@ -43,7 +43,14 @@ export class UsersService {
     if (query.kind === "guards") conds.push(eq(u.role, "GUARD"));
     if (query.q) {
       const like = `%${escapeLike(query.q)}%`;
-      conds.push(or(ilike(u.fullName, like), ilike(u.email, like), ilike(u.phone, like), ilike(u.badgeNumber, like))!);
+      conds.push(
+        or(
+          ilike(u.fullName, like),
+          ilike(u.email, like),
+          ilike(u.phone, like),
+          ilike(u.badgeNumber, like),
+        )!,
+      );
     }
     const where = and(...conds);
     return this.tenantDb.run(p.tenantId, async (tx) => {
@@ -117,7 +124,13 @@ export class UsersService {
       return { invite, companyName: t?.name ?? "" };
     });
     const emailSent = await this.invitations.sendEmail(invite, companyName);
-    return { id: invite.id, email: invite.email, role: invite.role, expiresAt: invite.expiresAt, emailSent };
+    return {
+      id: invite.id,
+      email: invite.email,
+      role: invite.role,
+      expiresAt: invite.expiresAt,
+      emailSent,
+    };
   }
 
   async resendInvitation(p: TenantPrincipal, id: string, ctx: RequestCtx) {
@@ -182,8 +195,14 @@ export class UsersService {
    * - the company always keeps at least one active OWNER;
    * - switching someone off ends all their sessions immediately at next refresh.
    */
-  async update(p: TenantPrincipal, userId: string, input: z.infer<typeof UpdateUserRequest>, ctx: RequestCtx) {
-    if (userId === p.userId) throw new AppProblem("FORBIDDEN", "You can't change your own account here");
+  async update(
+    p: TenantPrincipal,
+    userId: string,
+    input: z.infer<typeof UpdateUserRequest>,
+    ctx: RequestCtx,
+  ) {
+    if (userId === p.userId)
+      throw new AppProblem("FORBIDDEN", "You can't change your own account here");
     return this.tenantDb.run(p.tenantId, async (tx) => {
       const [target] = await tx.select().from(schema.users).where(eq(schema.users.id, userId));
       if (!target || target.deletedAt) throw new AppProblem("NOT_FOUND");
@@ -202,24 +221,46 @@ export class UsersService {
         const [owners] = await tx
           .select({ n: count() })
           .from(schema.users)
-          .where(and(eq(schema.users.role, "OWNER"), eq(schema.users.status, "active"), isNull(schema.users.deletedAt)));
-        if ((owners?.n ?? 0) <= 1) throw new AppProblem("CONFLICT", "The company needs at least one owner");
+          .where(
+            and(
+              eq(schema.users.role, "OWNER"),
+              eq(schema.users.status, "active"),
+              isNull(schema.users.deletedAt),
+            ),
+          );
+        if ((owners?.n ?? 0) <= 1)
+          throw new AppProblem("CONFLICT", "The company needs at least one owner");
       }
 
-      const patch: { role?: Role; status?: "active" | "disabled" } = {};
+      const patch: { role?: TenantRole; status?: "active" | "disabled" } = {};
       if (input.role && input.role !== target.role) patch.role = input.role;
       if (input.status && input.status !== target.status) patch.status = input.status;
-      if (Object.keys(patch).length === 0) return { id: target.id, role: target.role, status: target.status };
+      if (Object.keys(patch).length === 0)
+        return { id: target.id, role: target.role, status: target.status };
 
-      const [updated] = await tx.update(schema.users).set(patch).where(eq(schema.users.id, userId)).returning();
+      const [updated] = await tx
+        .update(schema.users)
+        .set(patch)
+        .where(eq(schema.users.id, userId))
+        .returning();
       if (patch.status === "disabled" || patch.role) {
         // Role or access changed: make them sign in again so the new rules apply everywhere.
-        await this.sessions.revokeAllForUser(tx, p.tenantId, userId, patch.status ? "disabled" : "role_changed");
+        await this.sessions.revokeAllForUser(
+          tx,
+          p.tenantId,
+          userId,
+          patch.status ? "disabled" : "role_changed",
+        );
       }
       await this.audit.record(tx, {
         tenantId: p.tenantId,
         actor: { type: "user", id: p.userId },
-        action: patch.status === "disabled" ? "user.disabled" : patch.status === "active" ? "user.enabled" : "user.role_changed",
+        action:
+          patch.status === "disabled"
+            ? "user.disabled"
+            : patch.status === "active"
+              ? "user.enabled"
+              : "user.role_changed",
         targetType: "user",
         targetId: userId,
         data: {

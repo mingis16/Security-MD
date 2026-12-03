@@ -10,8 +10,8 @@ import {
   ReqCtx,
   type RequestCtx,
   Requires,
-} from "../auth/principal";
-import { CompanyService } from "./company.service";
+} from "../auth/principal.js";
+import { CompanyService } from "./company.service.js";
 
 const Step = z.enum(ONBOARDING_STEPS);
 

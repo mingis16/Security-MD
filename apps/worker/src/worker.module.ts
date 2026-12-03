@@ -1,10 +1,10 @@
 import { BullModule } from "@nestjs/bullmq";
 import { Module } from "@nestjs/common";
 import { LoggerModule } from "nestjs-pino";
-import { loadWorkerEnv } from "./config/env";
-import { QUEUES } from "./queues";
-import { HeartbeatProcessor } from "./system/heartbeat.processor";
-import { SystemScheduler } from "./system/system.scheduler";
+import { loadWorkerEnv } from "./config/env.js";
+import { QUEUES } from "./queues.js";
+import { HeartbeatProcessor } from "./system/heartbeat.processor.js";
+import { SystemScheduler } from "./system/system.scheduler.js";
 
 const env = () => loadWorkerEnv();
 

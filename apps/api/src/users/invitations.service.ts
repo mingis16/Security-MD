@@ -2,15 +2,15 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import { newId, schema, type Tx } from "@guardops/db";
 import type { InvitableRole } from "@guardops/shared";
 import { and, eq, isNull } from "drizzle-orm";
-import { AuditService } from "../audit/audit.service";
-import { AuthService } from "../auth/auth.service";
-import { hashSecret } from "../auth/crypto/passwords";
-import { makeCompoundToken, parseCompoundToken, safeEqual } from "../auth/crypto/secrets";
-import type { RequestCtx } from "../auth/principal";
-import { AppProblem } from "../common/problem.filter";
-import { ENV, type Env } from "../config/env";
-import { Mailer } from "../mail/mailer";
-import { TenantDb } from "../tenancy/tenant-db.service";
+import { AuditService } from "../audit/audit.service.js";
+import { AuthService } from "../auth/auth.service.js";
+import { hashSecret } from "../auth/crypto/passwords.js";
+import { makeCompoundToken, parseCompoundToken, safeEqual } from "../auth/crypto/secrets.js";
+import type { RequestCtx } from "../auth/principal.js";
+import { AppProblem } from "../common/problem.filter.js";
+import { ENV, type Env } from "../config/env.js";
+import { Mailer } from "../mail/mailer.js";
+import { TenantDb } from "../tenancy/tenant-db.service.js";
 
 export const INVITE_TTL_DAYS = 7;
 
@@ -59,7 +59,14 @@ export class InvitationsService {
   /** Works inside either a tenant transaction or the platform (cross-tenant) transaction. */
   async createInTx(
     tx: Tx,
-    a: { tenantId: string; email: string; fullName: string; role: InvitableRole; invitedBy: string | null; byPlatform: boolean },
+    a: {
+      tenantId: string;
+      email: string;
+      fullName: string;
+      role: InvitableRole;
+      invitedBy: string | null;
+      byPlatform: boolean;
+    },
   ): Promise<CreatedInvite> {
     const id = newId();
     const { token, secretHash } = makeCompoundToken(a.tenantId, id);
@@ -109,7 +116,11 @@ export class InvitationsService {
       "If you did not expect this email, you can ignore it.",
     ].join("\n");
     try {
-      await this.mailer.send({ to: inv.email, subject: `${companyName} invited you to ${app}`, text });
+      await this.mailer.send({
+        to: inv.email,
+        subject: `${companyName} invited you to ${app}`,
+        text,
+      });
       return true;
     } catch (err) {
       this.logger.error({ err: (err as Error).message, inviteId: inv.id }, "invite email failed");
@@ -123,7 +134,11 @@ export class InvitationsService {
     const tenantId = parsed.scope;
     const found = await this.tenantDb.run(tenantId, async (tx) => {
       const [row] = await tx
-        .select({ i: schema.invitations, companyName: schema.tenants.name, status: schema.tenants.status })
+        .select({
+          i: schema.invitations,
+          companyName: schema.tenants.name,
+          status: schema.tenants.status,
+        })
         .from(schema.invitations)
         .innerJoin(schema.tenants, eq(schema.tenants.id, schema.invitations.tenantId))
         .where(eq(schema.invitations.id, parsed.rowId));
@@ -148,7 +163,12 @@ export class InvitationsService {
   }
 
   /** The invited person picks their name and password; the account is created and the link is used up. */
-  async accept(token: string, fullName: string, password: string, ctx: RequestCtx): Promise<{ email: string }> {
+  async accept(
+    token: string,
+    fullName: string,
+    password: string,
+    ctx: RequestCtx,
+  ): Promise<{ email: string }> {
     const { tenantId, i } = await this.findOpen(token);
     await this.assertEmailFree(i.email);
     const passwordHash = await hashSecret(password);

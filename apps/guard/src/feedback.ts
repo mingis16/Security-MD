@@ -10,9 +10,11 @@ export const feedback = {
     if (Platform.OS !== "web") void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
   },
   success() {
-    if (Platform.OS !== "web") void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    if (Platform.OS !== "web")
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   },
   error() {
-    if (Platform.OS !== "web") void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    if (Platform.OS !== "web")
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
   },
 };

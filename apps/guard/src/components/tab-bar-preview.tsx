@@ -20,7 +20,11 @@ export function TabBarPreview() {
         const active = i === 0;
         return (
           <View key={key} className="h-20 flex-1 items-center justify-center gap-1">
-            <Icon color={active ? tokens.brand.primary : tokens.surface.mutedForeground} size={30} strokeWidth={2.25} />
+            <Icon
+              color={active ? tokens.brand.primary : tokens.surface.mutedForeground}
+              size={30}
+              strokeWidth={2.25}
+            />
             <Text
               className={`text-base font-semibold ${active ? "text-navy-700 dark:text-navy-400" : "text-slate-600 dark:text-slate-400"}`}
             >

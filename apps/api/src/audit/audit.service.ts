@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { newId, schema, type Tx } from "@guardops/db";
-import type { RequestCtx } from "../auth/principal";
+import type { RequestCtx } from "../auth/principal.js";
 
 export interface AuditActor {
   type: "user" | "platform" | "system";
@@ -32,10 +32,14 @@ export function redact(value: unknown): unknown {
 }
 
 /** Top-level keys whose values differ — keeps audit rows small but useful ("what changed"). */
-export function diff(before: Record<string, unknown>, after: Record<string, unknown>): Record<string, unknown> {
+export function diff(
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+): Record<string, unknown> {
   const changed: Record<string, { from: unknown; to: unknown }> = {};
   for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
-    if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) changed[key] = { from: before[key], to: after[key] };
+    if (JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+      changed[key] = { from: before[key], to: after[key] };
   }
   return changed;
 }
