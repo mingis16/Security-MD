@@ -28,6 +28,16 @@ pnpm db:migrate
 pnpm dev                 # api http://localhost:4000 · admin http://localhost:3000
 ```
 
+**First platform admin (once per environment)**
+
+```bash
+pnpm --filter @guardops/api platform:bootstrap -- --email you@example.com --name "Your Name"
+```
+
+It prints a one-time password. Sign in at `/platform/login`; MFA setup is required on first sign-in. The script refuses to run if a super admin already exists.
+
+**Where the repo lives:** keep it out of browser-cache folders (`INetCache`) and OneDrive-synced folders. We use `C:\Users\USER\Projects\Security-MD`.
+
 **Local service UIs**
 
 | Service             | URL                                                        |
@@ -65,3 +75,9 @@ The `infra/docker/initdb/01-roles.sh` script creates these in dev. In production
 | `guardops_platform` | Platform console, cross-tenant jobs | `BYPASSRLS`. Every use is audit-logged        |
 
 Extensions are created by a superuser before the first migration: `postgis`, `timescaledb` and `pgcrypto`.
+
+### Auth secrets (production)
+
+- `AUTH_JWT_SECRET` and `AUTH_DATA_KEY`: 32+ random characters each, and different from each other. The API refuses to start in production with the dev values.
+- `AUTH_DATA_KEY` encrypts MFA secrets and keys the sign-in lookup table. **Rotating it logs out everyone and breaks MFA enrolment**, so plan a migration first.
+- Serve the admin app and the API over HTTPS. `COOKIE_SECURE` defaults to on in production; set `COOKIE_DOMAIN` when they live on sibling sub-domains.
