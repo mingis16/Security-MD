@@ -100,3 +100,54 @@ RLS is `FORCE`d, so even the table owner obeys it. Missing tenant context ⇒ `a
 **Decision.** `divRoundHalfUp(n, d)` rounds half away from zero on `bigint` minor units. It's used for every pay division, and the live preview uses the same function.
 
 **Why.** It's exact, it's identical on server, admin and app, and it never uses floats.
+
+---
+
+## Phase 1 (2026-12-02) — built while the founder was away; items marked ⚠️ need founder review
+
+### D-011 · Enums as text + CHECK, not Postgres enum types
+
+**Context.** Roles, statuses and kinds will gain values over time. **Decision.** `text` columns with `CHECK (… IN …)`; the TypeScript source of truth is `packages/shared/src/enums.ts`. **Why.** Adding a value is a one-line migration; Postgres enum types can't drop values and complicate migrations.
+
+### D-012 · ⚠️ One email = one account across the whole platform; global `auth_lookups` table
+
+**Context.** Sign-in starts before we know the company, but RLS hides users until the tenant is set. **Decision.** A global table `auth_lookups` maps an HMAC of the email (or of a guard activation code) to `(tenant_id, user_id)`. It stores no readable emails or codes. Consequence: an email address can belong to only one company. **Why.** Staff type just email + password (no "company code" field — simpler for low-literacy admins), and no cross-tenant role is used in the request path. **Review:** if one person must work for two agencies with one email, we'd add a company picker instead.
+
+### D-013 · ⚠️ Platform staff in separate tables
+
+**Decision.** `platform_users`, `platform_sessions`, `platform_audit_logs` instead of `users.tenant_id = null`. The app DB role has **no** access to them. **Why.** Keeps `tenant_id NOT NULL` + RLS true for every tenant table with no special cases.
+
+### D-014 · ⚠️ Auth details
+
+- Argon2id via Node 24's built-in `crypto.argon2` (m=19 MiB, t=2, p=1, PHC format) — no native add-on.
+- Access tokens: HS256 JWT, 15 min, own ~40-line implementation (the popular library is ESM-only; our API is CommonJS). Only `alg: HS256` is accepted.
+- Refresh tokens: `<tenantId>.<sessionId>.<secret>`, only sha256(secret) stored, rotated on every use. An old token reused after a 60 s grace window revokes the session ("reuse detected"). Idle lifetime: web 7 days, guard phone 60 days.
+- Web: httpOnly cookies + double-submit CSRF header. Phone: Bearer tokens.
+- MFA: TOTP (RFC 6238), required for OWNER, ADMIN, PAYROLL and platform roles; secrets AES-256-GCM encrypted; codes can't be replayed.
+- Lockout: 5 wrong passwords/PINs/codes ⇒ 15 minutes. Plus Redis per-IP rate limits on sign-in endpoints (fail-open if Redis is down).
+- Role changes / switching someone off revoke their sessions; their current access token still works for up to 15 minutes.
+- Secrets: `AUTH_JWT_SECRET`, `AUTH_DATA_KEY` (production refuses dev values).
+
+### D-015 · Guard activation in Phase 1, device keypair in Phase 3
+
+**Decision.** Activation code = 8 digits, valid 72 h, one use; activating revokes the guard's old phone and its sessions. PIN login needs `tenantId + deviceId` saved on the phone at activation. Keypair binding and integrity checks are added in Phase 3.
+
+### D-016 · ⚠️ Companies are created by the platform, not self-signup
+
+**Decision.** The platform console creates a company (trial, default 14 days) and emails an OWNER invitation; the owner runs the wizard. **Why.** Sales-led launch market; avoids spam sign-ups. Self-signup can be added later.
+
+### D-017 · Invitations
+
+Links put the token in the URL fragment (`/invite#…`) so it never reaches server logs or Referer headers; valid 7 days, once. Only an OWNER can invite or change an OWNER; nobody can change their own role; the company always keeps one active owner.
+
+### D-018 · Settings defaults and money in settings
+
+`TenantSettings` (packages/shared) holds the wizard choices with the spec's recommended defaults. Money is minor units as digit strings, multipliers are basis points (10000 = 1.0×) — no floats. Payday default 28. The wizard's patrol interval floor is 20 min so the default early (5) + grace (10) stays valid.
+
+### D-019 · Audit log pagination by id
+
+UUID v7 ids are time-ordered, so pages use `id < cursor` with index `(tenant_id, id DESC)` (timestamps lose microseconds in JS and can skip rows).
+
+### D-020 · Project location
+
+Windows wiped the original folder under `INetCache` on 2026-12-02. The repo now lives at `C:\Users\USER\Projects\Security-MD`. Never keep it under a cache or OneDrive folder.
