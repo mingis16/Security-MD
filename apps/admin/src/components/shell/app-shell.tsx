@@ -72,9 +72,13 @@ function ThemeToggle() {
 export function AppShell({
   children,
   alertCount = 0,
+  headerRight,
+  banner,
 }: {
   children: React.ReactNode;
   alertCount?: number;
+  headerRight?: React.ReactNode;
+  banner?: React.ReactNode;
 }) {
   const t = useTranslations();
   const pathname = usePathname();
@@ -138,8 +142,12 @@ export function AppShell({
             <kbd className="hidden rounded border px-1.5 text-xs sm:inline">Ctrl K</kbd>
           </button>
           <ThemeToggle />
+          {headerRight}
         </header>
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 lg:p-8">{children}</main>
+        <main className="mx-auto w-full max-w-7xl flex-1 p-4 lg:p-8">
+          {banner}
+          {children}
+        </main>
       </div>
 
       {/* Phone bottom navigation (supervisors work from phones) */}

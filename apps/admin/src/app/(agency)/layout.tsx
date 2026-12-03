@@ -1,6 +1,6 @@
-import { AppShell } from "@/components/shell/app-shell";
+import { AgencyFrame } from "@/components/shell/agency-frame";
 
 export default function AgencyLayout({ children }: { children: React.ReactNode }) {
   // Alert count is wired to the Alerts module in Phase 7.
-  return <AppShell alertCount={0}>{children}</AppShell>;
+  return <AgencyFrame>{children}</AgencyFrame>;
 }
