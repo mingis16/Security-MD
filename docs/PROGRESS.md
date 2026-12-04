@@ -159,14 +159,14 @@
 
 ## Verification status (what actually ran)
 
-| Check                                                                                             | Where              | Result                     |
-| ------------------------------------------------------------------------------------------------- | ------------------ | -------------------------- |
-| `pnpm format:check`, `lint`, `typecheck` (all 26 turbo tasks)                                     | dev PC             | ✅                         |
-| Unit tests (shared 94 · api 51 · admin 23 · ui-tokens 14 · guard 6 · worker 3 · db 2)             | dev PC             | ✅                         |
-| `next build` (admin, 26 routes)                                                                   | dev PC             | ✅                         |
-| CI on `phase-2` (lint, typecheck, unit, build, DB + API integration incl. **Phase 2 end to end**) | GitHub CI (Docker) | CI_RESULT                  |
-| Integration tests on the dev PC (needed before merging `phase-1` → `main`, D-021)                 | dev PC             | LOCAL_RESULT               |
-| Manual click-through in a browser                                                                 | —                  | ⏳ founder checklist below |
+| Check                                                                                             | Where              | Result                                                                               |
+| ------------------------------------------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------ |
+| `pnpm format:check`, `lint`, `typecheck` (all 26 turbo tasks)                                     | dev PC             | ✅                                                                                   |
+| Unit tests (shared 94 · api 51 · admin 23 · ui-tokens 14 · guard 6 · worker 3 · db 2)             | dev PC             | ✅                                                                                   |
+| `next build` (admin, 26 routes)                                                                   | dev PC             | ✅                                                                                   |
+| CI on `phase-2` (lint, typecheck, unit, build, DB + API integration incl. **Phase 2 end to end**) | GitHub CI (Docker) | ✅ (run 47297303821, commit 31dec0b)                                                 |
+| Integration tests on the dev PC (needed before merging `phase-1` → `main`, D-021)                 | dev PC             | ⏳ the Postgres/Timescale image (1.5 GB) is still downloading on the slow connection |
+| Manual click-through in a browser                                                                 | —                  | ⏳ founder checklist below                                                           |
 
 ## Stubs (STUB-labelled, visible in UI/logs)
 
