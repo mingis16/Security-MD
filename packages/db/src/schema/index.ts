@@ -11,17 +11,27 @@ import {
   char,
   customType,
   date,
+  integer,
   jsonb,
   pgTable,
   primaryKey,
   smallint,
   text,
+  time,
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
 
 export const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 export const inet = customType<{ data: string; driverData: string }>({ dataType: () => "inet" });
+/**
+ * PostGIS columns. Read them with `ST_AsGeoJSON(col)` and write with `ST_GeomFromGeoJSON(...)` in raw
+ * SQL (see the sites service); selecting the column directly returns hex WKB.
+ */
+export const geometry = (name: string, kind: "Polygon" | "Point") =>
+  customType<{ data: string; driverData: string }>({
+    dataType: () => `geometry(${kind}, 4326)`,
+  })(name);
 
 const tz = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 const createdAt = () =>
@@ -85,6 +95,7 @@ export const users = pgTable("users", {
   referencePhotoKey: text("reference_photo_key"),
   employmentStart: date("employment_start"),
   employmentEnd: date("employment_end"),
+  homeSiteId: uuid("home_site_id"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
   deletedAt: tz("deleted_at"),
@@ -178,6 +189,207 @@ export const auditLogs = pgTable("audit_logs", {
   userAgent: text("user_agent"),
   data: jsonb("data").$type<Record<string, unknown>>().notNull(),
   createdAt: createdAt(),
+});
+
+// ── Phase 2: sites, staff pay, scheduling, imports ────────────────────────────────────────────────
+
+export const clients = pgTable("clients", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  name: text("name").notNull(),
+  contactName: text("contact_name"),
+  contactPhone: text("contact_phone"),
+  contactEmail: text("contact_email"),
+  notes: text("notes"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+  deletedAt: tz("deleted_at"),
+});
+
+export const sites = pgTable("sites", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  clientId: uuid("client_id"),
+  name: text("name").notNull(),
+  address: text("address"),
+  timezone: text("timezone").notNull(),
+  geofence: geometry("geofence", "Polygon").notNull(),
+  center: geometry("center", "Point").notNull(),
+  radiusM: integer("radius_m"),
+  indoor: boolean("indoor").notNull().default(false),
+  accuracyThresholdM: smallint("accuracy_threshold_m"),
+  patrolOverrides: jsonb("patrol_overrides").$type<Record<string, unknown> | null>(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+  deletedAt: tz("deleted_at"),
+});
+
+export const posts = pgTable("posts", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  siteId: uuid("site_id").notNull(),
+  name: text("name").notNull(),
+  instructions: text("instructions"),
+  patrolOverrides: jsonb("patrol_overrides").$type<Record<string, unknown> | null>(),
+  sortOrder: smallint("sort_order").notNull().default(0),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+  deletedAt: tz("deleted_at"),
+});
+
+export const checkpoints = pgTable("checkpoints", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  postId: uuid("post_id").notNull(),
+  label: text("label").notNull(),
+  tagUid: text("tag_uid").notNull(),
+  location: geometry("location", "Point"),
+  routeOrder: smallint("route_order").notNull().default(0),
+  secretEnc: text("secret_enc").notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+  deletedAt: tz("deleted_at"),
+});
+
+export const userSiteScopes = pgTable("user_site_scopes", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  userId: uuid("user_id").notNull(),
+  siteId: uuid("site_id").notNull(),
+  createdBy: uuid("created_by"),
+  createdAt: createdAt(),
+});
+
+export interface AllowanceRow {
+  kind: "transport" | "food" | "risk" | "other";
+  label?: string;
+  /** Minor units as a digit string (JSON has no bigint). */
+  amountMinor: string;
+}
+
+export const staffCompensation = pgTable("staff_compensation", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  userId: uuid("user_id").notNull(),
+  effectiveFrom: date("effective_from").notNull(),
+  amountMinor: bigint("amount_minor", { mode: "bigint" }).notNull(),
+  currency: char("currency", { length: 3 }).notNull(),
+  allowances: jsonb("allowances").$type<AllowanceRow[]>().notNull(),
+  reason: text("reason"),
+  source: text("source", { enum: ["manual", "import"] })
+    .notNull()
+    .default("manual"),
+  createdBy: uuid("created_by"),
+  createdAt: createdAt(),
+});
+
+export const rosterTemplates = pgTable("roster_templates", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  siteId: uuid("site_id").notNull(),
+  postId: uuid("post_id"),
+  name: text("name").notNull(),
+  /** "HH:MM:SS" from Postgres. */
+  startTime: time("start_time").notNull(),
+  durationMinutes: smallint("duration_minutes").notNull(),
+  requiredGuards: smallint("required_guards").notNull().default(1),
+  rule: jsonb("rule").$type<Record<string, unknown>>().notNull(),
+  activeFrom: date("active_from").notNull(),
+  activeUntil: date("active_until"),
+  guardIds: uuid("guard_ids").array().notNull(),
+  generatedUntil: date("generated_until"),
+  createdBy: uuid("created_by"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+  deletedAt: tz("deleted_at"),
+});
+
+export const shifts = pgTable("shifts", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  siteId: uuid("site_id").notNull(),
+  postId: uuid("post_id"),
+  templateId: uuid("template_id"),
+  startAt: tz("start_at").notNull(),
+  endAt: tz("end_at").notNull(),
+  requiredGuards: smallint("required_guards").notNull().default(1),
+  status: text("status", { enum: ["scheduled", "cancelled"] })
+    .notNull()
+    .default("scheduled"),
+  cancelReason: text("cancel_reason"),
+  isOpen: boolean("is_open").notNull().default(false),
+  notes: text("notes"),
+  createdBy: uuid("created_by"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const shiftAssignments = pgTable("shift_assignments", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  shiftId: uuid("shift_id").notNull(),
+  guardId: uuid("guard_id").notNull(),
+  startAt: tz("start_at").notNull(),
+  endAt: tz("end_at").notNull(),
+  status: text("status", {
+    enum: [
+      "scheduled",
+      "confirmed",
+      "on_duty",
+      "completed",
+      "late",
+      "no_show",
+      "replaced",
+      "cancelled",
+      "on_leave",
+    ],
+  })
+    .notNull()
+    .default("scheduled"),
+  source: text("source", { enum: ["manual", "template", "open_shift"] })
+    .notNull()
+    .default("manual"),
+  isSecondary: boolean("is_secondary").notNull().default(false),
+  isOvertime: boolean("is_overtime").notNull().default(false),
+  needsApproval: boolean("needs_approval").notNull().default(false),
+  approvedBy: uuid("approved_by"),
+  approvedAt: tz("approved_at"),
+  replacedBy: uuid("replaced_by"),
+  lateMinutes: integer("late_minutes"),
+  earlyLeaveMinutes: integer("early_leave_minutes"),
+  finalOutcome: text("final_outcome"),
+  createdBy: uuid("created_by"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const importJobs = pgTable("import_jobs", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  kind: text("kind", { enum: ["staff"] })
+    .notNull()
+    .default("staff"),
+  status: text("status", {
+    enum: ["previewed", "queued", "running", "done", "failed", "cancelled"],
+  })
+    .notNull()
+    .default("previewed"),
+  fileName: text("file_name").notNull(),
+  fileKey: text("file_key"),
+  totalRows: integer("total_rows").notNull().default(0),
+  validRows: integer("valid_rows").notNull().default(0),
+  rows: jsonb("rows").$type<unknown[]>().notNull(),
+  errors: jsonb("errors").$type<{ row: number; column: string; message: string }[]>().notNull(),
+  summary: jsonb("summary").$type<Record<string, unknown>>().notNull(),
+  processed: integer("processed").notNull().default(0),
+  createdCount: integer("created_count").notNull().default(0),
+  updatedCount: integer("updated_count").notNull().default(0),
+  failedCount: integer("failed_count").notNull().default(0),
+  createdBy: uuid("created_by"),
+  startedAt: tz("started_at"),
+  finishedAt: tz("finished_at"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
 });
 
 // ── platform (no tenant; the app role has no access) ───────────────────────────────────────────────

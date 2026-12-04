@@ -66,7 +66,117 @@ const FIXTURES: Record<string, Fixture> = {
       params: [id, d.tenantId],
     };
   },
+
+  // ── Phase 2 ── (parents are created in the same statement, so each fixture stands alone)
+  clients: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: "insert into clients (id, tenant_id, name) values ($1, $2, 'Fixture Client')",
+      params: [id, d.tenantId],
+    };
+  },
+  sites: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: `insert into sites ${SITE_COLUMNS} values (${SITE_VALUES("$1", "$2")})`,
+      params: [id, d.tenantId],
+    };
+  },
+  posts: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: `with s as (insert into sites ${SITE_COLUMNS} values (${SITE_VALUES("$3", "$2")}) returning id)
+            insert into posts (id, tenant_id, site_id, name) select $1, $2, s.id, 'Fixture Post' from s`,
+      params: [id, d.tenantId, newId()],
+    };
+  },
+  checkpoints: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: `with s as (insert into sites ${SITE_COLUMNS} values (${SITE_VALUES("$3", "$2")}) returning id),
+                 p as (insert into posts (id, tenant_id, site_id, name) select $4, $2, s.id, 'Fixture Post' from s returning id)
+            insert into checkpoints (id, tenant_id, post_id, label, tag_uid, secret_enc)
+            select $1, $2, p.id, 'Gate', $5, 'enc' from p`,
+      params: [id, d.tenantId, newId(), newId(), tagUid()],
+    };
+  },
+  user_site_scopes: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: `with s as (insert into sites ${SITE_COLUMNS} values (${SITE_VALUES("$3", "$2")}) returning id)
+            insert into user_site_scopes (id, tenant_id, user_id, site_id) select $1, $2, $4, s.id from s`,
+      params: [id, d.tenantId, newId(), d.userId],
+    };
+  },
+  staff_compensation: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: `insert into staff_compensation (id, tenant_id, user_id, effective_from, amount_minor, currency)
+            values ($1, $2, $3, '2026-12-01', 300000, 'SLE')`,
+      params: [id, d.tenantId, d.userId],
+    };
+  },
+  roster_templates: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: `with s as (insert into sites ${SITE_COLUMNS} values (${SITE_VALUES("$3", "$2")}) returning id)
+            insert into roster_templates (id, tenant_id, site_id, name, start_time, duration_minutes, rule, active_from)
+            select $1, $2, s.id, 'Day', '06:00', 720, '{"kind":"daily"}', '2026-12-01' from s`,
+      params: [id, d.tenantId, newId()],
+    };
+  },
+  shifts: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: `with s as (insert into sites ${SITE_COLUMNS} values (${SITE_VALUES("$3", "$2")}) returning id)
+            insert into shifts (id, tenant_id, site_id, start_at, end_at)
+            select $1, $2, s.id, now(), now() + interval '12 hours' from s`,
+      params: [id, d.tenantId, newId()],
+    };
+  },
+  shift_assignments: (d) => {
+    const id = newId();
+    // A fresh guard each time, so the "no overlapping shifts" rule never trips between fixtures.
+    return {
+      id,
+      sql: `with s as (insert into sites ${SITE_COLUMNS} values (${SITE_VALUES("$3", "$2")}) returning id),
+                 sh as (insert into shifts (id, tenant_id, site_id, start_at, end_at)
+                        select $4, $2, s.id, now(), now() + interval '12 hours' from s returning id, start_at, end_at),
+                 g as (insert into users (id, tenant_id, role, full_name) values ($5, $2, 'GUARD', 'Fixture Guard') returning id)
+            insert into shift_assignments (id, tenant_id, shift_id, guard_id, start_at, end_at)
+            select $1, $2, sh.id, g.id, sh.start_at, sh.end_at from sh, g`,
+      params: [id, d.tenantId, newId(), newId(), newId()],
+    };
+  },
+  import_jobs: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: "insert into import_jobs (id, tenant_id, file_name) values ($1, $2, 'staff.csv')",
+      params: [id, d.tenantId],
+    };
+  },
 };
+
+const SITE_COLUMNS = "(id, tenant_id, name, timezone, geofence, center)";
+/** A ~110 m square in Freetown. */
+const SITE_VALUES = (id: string, tenant: string) =>
+  `${id}, ${tenant}, 'Fixture Site', 'Africa/Freetown',
+   ST_GeomFromText('POLYGON((-13.231 8.465, -13.230 8.465, -13.230 8.466, -13.231 8.466, -13.231 8.465))', 4326),
+   ST_SetSRID(ST_MakePoint(-13.2305, 8.4655), 4326)`;
+
+function tagUid(): string {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  return Array.from({ length: 16 }, () => alphabet[Math.floor(Math.random() * 32)]).join("");
+}
 
 describe.skipIf(!hasDocker)("tenant isolation (every table)", () => {
   let db: TestDb;
