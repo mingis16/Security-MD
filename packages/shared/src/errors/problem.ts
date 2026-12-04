@@ -99,10 +99,17 @@ export function makeProblem(
   };
 }
 
+const ZOD_DEFAULT_MESSAGE = /^(Invalid|Too (small|big)|Expected|Unrecognized|Required)\b/;
+
 /** Converts a zod error into plain-words field errors. */
 export function zodToFieldErrors(error: z.ZodError): FieldError[] {
   return error.issues.map((issue) => {
     const path = issue.path.join(".");
+    // Our schemas pass plain-words messages ("Check the phone number"); keep those. zod's own default
+    // messages are technical ("Invalid string: …", "Too small: …") and get replaced below.
+    if (issue.code !== "custom" && !ZOD_DEFAULT_MESSAGE.test(issue.message)) {
+      return { path, messageKey: "errors.field.custom", message: issue.message };
+    }
     switch (issue.code) {
       case "invalid_type":
         return issue.input === undefined
@@ -116,6 +123,9 @@ export function zodToFieldErrors(error: z.ZodError): FieldError[] {
         };
       case "too_big":
         return { path, messageKey: "errors.field.tooLong", message: "This is too long or too big" };
+      case "custom":
+        // Our own refinements already speak plain words ("The boundary lines cross. Draw it again").
+        return { path, messageKey: "errors.field.custom", message: issue.message };
       default:
         return { path, messageKey: "errors.field.invalid", message: "This does not look right" };
     }
