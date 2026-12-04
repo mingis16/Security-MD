@@ -15,6 +15,7 @@ import {
   jsonb,
   pgTable,
   primaryKey,
+  real,
   smallint,
   text,
   time,
@@ -96,6 +97,8 @@ export const users = pgTable("users", {
   employmentStart: date("employment_start"),
   employmentEnd: date("employment_end"),
   homeSiteId: uuid("home_site_id"),
+  photoConsentAt: tz("photo_consent_at"),
+  photoConsentVersion: smallint("photo_consent_version"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
   deletedAt: tz("deleted_at"),
@@ -359,6 +362,87 @@ export const shiftAssignments = pgTable("shift_assignments", {
   earlyLeaveMinutes: integer("early_leave_minutes"),
   finalOutcome: text("final_outcome"),
   createdBy: uuid("created_by"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+// ── attendance (Phase 3) ─────────────────────────────────────────────────────────────────────────
+
+export const attendanceEvents = pgTable("attendance_events", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  guardId: uuid("guard_id").notNull(),
+  deviceId: uuid("device_id").notNull(),
+  assignmentId: uuid("assignment_id"),
+  shiftId: uuid("shift_id"),
+  siteId: uuid("site_id"),
+  type: text("type", {
+    enum: [
+      "CLOCK_IN",
+      "CLOCK_OUT",
+      "ZONE_EXIT",
+      "ZONE_RETURN",
+      "CHECKPOINT_SCAN",
+      "PRESENCE_CHECK",
+      "SOS",
+      "WELLNESS_ACK",
+      "WELLNESS_MISSED",
+      "TRACKING_LOST",
+      "TRACKING_RESUMED",
+    ],
+  }).notNull(),
+  clientTime: tz("client_time"),
+  serverReceivedAt: tz("server_received_at")
+    .notNull()
+    .default(sql`now()`),
+  trustedTime: tz("trusted_time").notNull(),
+  timeSource: text("time_source", {
+    enum: ["server", "monotonic_anchor", "gnss", "unverified"],
+  }).notNull(),
+  bootId: text("boot_id"),
+  elapsedMs: bigint("elapsed_ms", { mode: "number" }),
+  location: geometry("location", "Point"),
+  accuracyM: real("accuracy_m"),
+  fixTime: tz("fix_time"),
+  distanceM: real("distance_m"),
+  isMock: boolean("is_mock").notNull().default(false),
+  integrityVerdict: text("integrity_verdict", { enum: ["unchecked", "passed", "failed"] })
+    .notNull()
+    .default("unchecked"),
+  signatureValid: boolean("signature_valid").notNull(),
+  wasOffline: boolean("was_offline").notNull().default(false),
+  selfieKey: text("selfie_key"),
+  selfieSha256: text("selfie_sha256"),
+  livenessChallenge: text("liveness_challenge"),
+  livenessResult: text("liveness_result", {
+    enum: ["passed", "failed", "not_required", "missing"],
+  }),
+  faceMatchScore: real("face_match_score"),
+  verificationScore: smallint("verification_score").notNull(),
+  verificationReasons: jsonb("verification_reasons").$type<string[]>().notNull(),
+  decision: text("decision", { enum: ["accepted", "flagged", "rejected"] }).notNull(),
+  appVersion: text("app_version"),
+  payload: text("payload").notNull(),
+  signature: text("signature").notNull(),
+  createdAt: createdAt(),
+});
+
+export const deviceTimeAnchors = pgTable("device_time_anchors", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  deviceId: uuid("device_id").notNull(),
+  bootId: text("boot_id").notNull(),
+  elapsedMs: bigint("elapsed_ms", { mode: "number" }).notNull(),
+  serverTime: tz("server_time").notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const jobCursors = pgTable("job_cursors", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  name: text("name").notNull(),
+  position: tz("position").notNull(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

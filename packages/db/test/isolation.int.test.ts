@@ -164,6 +164,37 @@ const FIXTURES: Record<string, Fixture> = {
       params: [id, d.tenantId],
     };
   },
+  // ── Phase 3 ──
+  attendance_events: (d) => {
+    const id = newId();
+    // Its own guard + device in the same statement, so a cross-tenant attempt fails on RLS, not on a lookup.
+    return {
+      id,
+      sql: `with g as (insert into users (id, tenant_id, role, full_name) values ($3, $2, 'GUARD', 'Fixture Guard') returning id),
+                 dv as (insert into devices (id, tenant_id, user_id, platform) select $4, $2, g.id, 'android' from g returning id, user_id)
+            insert into attendance_events (id, tenant_id, guard_id, device_id, type, trusted_time, time_source,
+              signature_valid, verification_score, decision, payload, signature)
+            select $1, $2, dv.user_id, dv.id, 'CLOCK_IN', now(), 'server', true, 100, 'accepted', '{}', 'sig' from dv`,
+      params: [id, d.tenantId, newId(), newId()],
+    };
+  },
+  device_time_anchors: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: `insert into device_time_anchors (id, tenant_id, device_id, boot_id, elapsed_ms, server_time)
+            values ($1, $2, $3, $4, 1000, now())`,
+      params: [id, d.tenantId, d.deviceId, `boot-${id}`],
+    };
+  },
+  job_cursors: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: "insert into job_cursors (id, tenant_id, name, position) values ($1, $2, $3, now())",
+      params: [id, d.tenantId, `fixture.${id.slice(-12)}`],
+    };
+  },
 };
 
 const SITE_COLUMNS = "(id, tenant_id, name, timezone, geofence, center)";
