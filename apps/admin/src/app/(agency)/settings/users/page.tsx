@@ -5,6 +5,7 @@ import { Mail, Power, PowerOff, RotateCw, Send, UserPlus, X } from "lucide-react
 import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { BackToSettings } from "@/components/company/settings-editor";
+import { SiteScopes } from "@/components/users/site-scopes";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/field";
@@ -298,6 +299,9 @@ export default function UsersPage() {
                           {t("users.switchOn")}
                         </Button>
                       )
+                    ) : null}
+                    {canManage && (u.role === "SUPERVISOR" || u.role === "CLIENT_VIEWER") ? (
+                      <SiteScopes userId={u.id} onSaved={setMessage} />
                     ) : null}
                   </li>
                 );

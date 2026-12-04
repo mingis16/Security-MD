@@ -91,3 +91,32 @@ export function errorText(err: unknown, fallback: string, offline: string): stri
   if (err instanceof ApiError) return err.status === 0 ? offline : (err.problem?.title ?? fallback);
   return fallback;
 }
+
+/** Sends a file as the raw request body (spreadsheets, pictures). The name goes in `x-file-name`. */
+export async function apiUpload<T = unknown>(path: string, file: File | Blob, method: "POST" | "PUT" = "POST", retry = true): Promise<T> {
+  const headers: Record<string, string> = { "content-type": file.type || "application/octet-stream" };
+  if (file instanceof File) headers["x-file-name"] = encodeURIComponent(file.name);
+  const csrf = readCookie(COOKIE_CSRF);
+  if (csrf) headers[HEADER_CSRF] = csrf;
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, { method, credentials: "include", headers, body: file });
+  } catch {
+    throw new ApiError(0, null);
+  }
+  if (res.status === 401 && retry && (await refresh("tenant"))) return apiUpload<T>(path, file, method, false);
+  if (!res.ok) throw new ApiError(res.status, (await res.json().catch(() => null)) as ProblemDetails | null);
+  return (await res.json()) as T;
+}
+
+/** A link to a file the API makes (e.g. the import template), fetched with the session cookie. */
+export async function downloadFile(path: string, fileName: string): Promise<void> {
+  const res = await fetch(`${API_URL}${path}`, { credentials: "include" });
+  if (!res.ok) throw new ApiError(res.status, null);
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  URL.revokeObjectURL(url);
+}
