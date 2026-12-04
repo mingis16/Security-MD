@@ -65,7 +65,9 @@ function AddressSearch({ onPick }: { onPick: (p: Position, label: string) => voi
   const t = useTranslations("sites.form");
   const tc = useTranslations("common");
   const [q, setQ] = useState("");
-  const [results, setResults] = useState<{ label: string; lon: number; lat: number }[] | null>(null);
+  const [results, setResults] = useState<{ label: string; lon: number; lat: number }[] | null>(
+    null,
+  );
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -74,9 +76,10 @@ function AddressSearch({ onPick }: { onPick: (p: Position, label: string) => voi
     setBusy(true);
     setNote(null);
     try {
-      const r = await api<{ enabled: boolean; results: { label: string; lon: number; lat: number }[] }>(
-        `/v1/geo/search?q=${encodeURIComponent(q)}`,
-      );
+      const r = await api<{
+        enabled: boolean;
+        results: { label: string; lon: number; lat: number }[];
+      }>(`/v1/geo/search?q=${encodeURIComponent(q)}`);
       if (!r.enabled) setNote(t("searchOff"));
       else if (!r.results.length) setNote(t("searchNone"));
       setResults(r.results);
@@ -102,7 +105,13 @@ function AddressSearch({ onPick }: { onPick: (p: Position, label: string) => voi
             }
           }}
         />
-        <Button type="button" variant="secondary" icon={Search} loading={busy} onClick={() => void search()}>
+        <Button
+          type="button"
+          variant="secondary"
+          icon={Search}
+          loading={busy}
+          onClick={() => void search()}
+        >
           {t("find")}
         </Button>
       </div>
@@ -129,7 +138,17 @@ function AddressSearch({ onPick }: { onPick: (p: Position, label: string) => voi
   );
 }
 
-function PostCard({ post, writable, onChanged, canRemove }: { post: Post; writable: boolean; onChanged: () => void; canRemove: boolean }) {
+function PostCard({
+  post,
+  writable,
+  onChanged,
+  canRemove,
+}: {
+  post: Post;
+  writable: boolean;
+  onChanged: () => void;
+  canRemove: boolean;
+}) {
   const t = useTranslations("sites.posts");
   const tc = useTranslations("common");
   const [name, setName] = useState(post.name);
@@ -160,7 +179,14 @@ function PostCard({ post, writable, onChanged, canRemove }: { post: Post; writab
       <CardContent className="flex flex-col gap-4 pt-6">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t("name")}>
-            {({ inputId }) => <Input id={inputId} value={name} disabled={!writable} onChange={(e) => setName(e.target.value)} />}
+            {({ inputId }) => (
+              <Input
+                id={inputId}
+                value={name}
+                disabled={!writable}
+                onChange={(e) => setName(e.target.value)}
+              />
+            )}
           </Field>
         </div>
         <Field label={t("instructions")} hint={t("instructionsHint")}>
@@ -176,7 +202,12 @@ function PostCard({ post, writable, onChanged, canRemove }: { post: Post; writab
             />
           )}
         </Field>
-        <PatrolOverrideForm value={overrides} onChange={setOverrides} resolved={post.patrol} level="post" />
+        <PatrolOverrideForm
+          value={overrides}
+          onChange={setOverrides}
+          resolved={post.patrol}
+          level="post"
+        />
         {writable ? (
           <div className="flex flex-wrap gap-2">
             <Button
@@ -184,7 +215,11 @@ function PostCard({ post, writable, onChanged, canRemove }: { post: Post; writab
               loading={busy}
               onClick={() =>
                 void run(
-                  () => api(`/v1/posts/${post.id}`, { method: "PUT", body: { name, instructions, patrolOverrides: overrides } }),
+                  () =>
+                    api(`/v1/posts/${post.id}`, {
+                      method: "PUT",
+                      body: { name, instructions, patrolOverrides: overrides },
+                    }),
                   tc("saved"),
                 )
               }
@@ -196,7 +231,8 @@ function PostCard({ post, writable, onChanged, canRemove }: { post: Post; writab
                 variant="ghost"
                 icon={Trash2}
                 onClick={() => {
-                  if (window.confirm(t("confirmRemove", { name: post.name }))) void run(() => api(`/v1/posts/${post.id}`, { method: "DELETE" }));
+                  if (window.confirm(t("confirmRemove", { name: post.name })))
+                    void run(() => api(`/v1/posts/${post.id}`, { method: "DELETE" }));
                 }}
               >
                 {t("remove")}
@@ -210,7 +246,9 @@ function PostCard({ post, writable, onChanged, canRemove }: { post: Post; writab
             <QrCode aria-hidden className="size-5" />
             {t("checkpoints")}
           </h4>
-          {post.checkpoints.length === 0 ? <p className="mb-2 text-sm text-muted-foreground">{t("noCheckpoints")}</p> : null}
+          {post.checkpoints.length === 0 ? (
+            <p className="mb-2 text-sm text-muted-foreground">{t("noCheckpoints")}</p>
+          ) : null}
           <ol className="mb-3 flex flex-col gap-1">
             {post.checkpoints.map((c) => (
               <li key={c.id} className="flex items-center gap-2 text-sm">
@@ -223,7 +261,9 @@ function PostCard({ post, writable, onChanged, canRemove }: { post: Post; writab
                     variant="ghost"
                     icon={Trash2}
                     aria-label={t("removeCheckpoint", { name: c.label })}
-                    onClick={() => void run(() => api(`/v1/checkpoints/${c.id}`, { method: "DELETE" }))}
+                    onClick={() =>
+                      void run(() => api(`/v1/checkpoints/${c.id}`, { method: "DELETE" }))
+                    }
                   />
                 ) : null}
               </li>
@@ -236,12 +276,20 @@ function PostCard({ post, writable, onChanged, canRemove }: { post: Post; writab
                 e.preventDefault();
                 if (!label.trim()) return;
                 void run(async () => {
-                  await api(`/v1/posts/${post.id}/checkpoints`, { method: "POST", body: { label } });
+                  await api(`/v1/posts/${post.id}/checkpoints`, {
+                    method: "POST",
+                    body: { label },
+                  });
                   setLabel("");
                 });
               }}
             >
-              <Input placeholder={t("checkpointPlaceholder")} aria-label={t("checkpointPlaceholder")} value={label} onChange={(e) => setLabel(e.target.value)} />
+              <Input
+                placeholder={t("checkpointPlaceholder")}
+                aria-label={t("checkpointPlaceholder")}
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+              />
               <Button type="submit" variant="secondary" icon={Plus} disabled={!label.trim()}>
                 {t("addCheckpoint")}
               </Button>
@@ -282,10 +330,16 @@ export function SiteEditor({ site, onSaved }: { site: SiteDetail | null; onSaved
   const [newPost, setNewPost] = useState("");
 
   useEffect(() => {
-    api<{ id: string; name: string }[]>("/v1/clients").then(setClients).catch(() => undefined);
+    api<{ id: string; name: string }[]>("/v1/clients")
+      .then(setClients)
+      .catch(() => undefined);
   }, []);
 
-  const onMapChange = useCallback((boundary: GeoPolygon | null, radiusM: number | null) => setD((x) => ({ ...x, boundary, radiusM })), []);
+  const onMapChange = useCallback(
+    (boundary: GeoPolygon | null, radiusM: number | null) =>
+      setD((x) => ({ ...x, boundary, radiusM })),
+    [],
+  );
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -341,7 +395,13 @@ export function SiteEditor({ site, onSaved }: { site: SiteDetail | null; onSaved
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={t("name")} error={fe.name}>
                 {({ inputId, invalid }) => (
-                  <Input id={inputId} aria-invalid={invalid || undefined} disabled={!writable} value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} />
+                  <Input
+                    id={inputId}
+                    aria-invalid={invalid || undefined}
+                    disabled={!writable}
+                    value={d.name}
+                    onChange={(e) => setD({ ...d, name: e.target.value })}
+                  />
                 )}
               </Field>
               <Field label={t("client")} hint={t("clientHint")}>
@@ -364,11 +424,24 @@ export function SiteEditor({ site, onSaved }: { site: SiteDetail | null; onSaved
               </Field>
             </div>
             <Field label={t("address")} error={fe.address}>
-              {({ inputId }) => <Input id={inputId} disabled={!writable} value={d.address} onChange={(e) => setD({ ...d, address: e.target.value })} />}
+              {({ inputId }) => (
+                <Input
+                  id={inputId}
+                  disabled={!writable}
+                  value={d.address}
+                  onChange={(e) => setD({ ...d, address: e.target.value })}
+                />
+              )}
             </Field>
             <div className="flex flex-wrap gap-6">
               <label className="flex items-center gap-2">
-                <input type="checkbox" className="size-5" disabled={!writable} checked={d.indoor} onChange={(e) => setD({ ...d, indoor: e.target.checked })} />
+                <input
+                  type="checkbox"
+                  className="size-5"
+                  disabled={!writable}
+                  checked={d.indoor}
+                  onChange={(e) => setD({ ...d, indoor: e.target.checked })}
+                />
                 {t("indoor")}
               </label>
               <label className="flex items-center gap-2 text-sm">
@@ -381,7 +454,12 @@ export function SiteEditor({ site, onSaved }: { site: SiteDetail | null; onSaved
                   disabled={!writable}
                   className="h-11 w-28 rounded-md border border-input bg-card px-3"
                   value={d.accuracyThresholdM ?? ""}
-                  onChange={(e) => setD({ ...d, accuracyThresholdM: e.target.value ? Number(e.target.value) : null })}
+                  onChange={(e) =>
+                    setD({
+                      ...d,
+                      accuracyThresholdM: e.target.value ? Number(e.target.value) : null,
+                    })
+                  }
                 />
                 {t("metres")}
               </label>
@@ -407,7 +485,11 @@ export function SiteEditor({ site, onSaved }: { site: SiteDetail | null; onSaved
               radiusM={d.radiusM}
               onChange={writable ? onMapChange : undefined}
               focus={focus}
-              points={site?.posts.flatMap((p) => p.checkpoints.filter((c) => c.location).map((c) => ({ id: c.id, label: c.label, position: c.location!.coordinates })))}
+              points={site?.posts.flatMap((p) =>
+                p.checkpoints
+                  .filter((c) => c.location)
+                  .map((c) => ({ id: c.id, label: c.label, position: c.location!.coordinates })),
+              )}
             />
             {fe.boundary ? (
               <p role="alert" className="text-sm font-medium text-status-danger-fg">
@@ -417,7 +499,12 @@ export function SiteEditor({ site, onSaved }: { site: SiteDetail | null; onSaved
           </CardContent>
         </Card>
 
-        <PatrolOverrideForm value={d.patrolOverrides} onChange={(v) => setD({ ...d, patrolOverrides: v })} resolved={site?.patrol ?? null} level="site" />
+        <PatrolOverrideForm
+          value={d.patrolOverrides}
+          onChange={(v) => setD({ ...d, patrolOverrides: v })}
+          resolved={site?.patrol ?? null}
+          level="site"
+        />
 
         <FormSuccess message={message} />
         <FormError message={error} />
@@ -446,7 +533,13 @@ export function SiteEditor({ site, onSaved }: { site: SiteDetail | null; onSaved
             </Link>
           </div>
           {site.posts.map((p) => (
-            <PostCard key={p.id} post={p} writable={writable} onChanged={() => onSaved?.()} canRemove={site.posts.length > 1} />
+            <PostCard
+              key={p.id}
+              post={p}
+              writable={writable}
+              onChanged={() => onSaved?.()}
+              canRemove={site.posts.length > 1}
+            />
           ))}
           {writable ? (
             <form
@@ -461,8 +554,18 @@ export function SiteEditor({ site, onSaved }: { site: SiteDetail | null; onSaved
                   .catch((err) => setError(errorText(err, tc("error"), tc("offline"))));
               }}
             >
-              <Input placeholder={tp("newPlaceholder")} aria-label={tp("newPlaceholder")} value={newPost} onChange={(e) => setNewPost(e.target.value)} />
-              <Button type="submit" variant="secondary" icon={Plus} disabled={newPost.trim().length < 2}>
+              <Input
+                placeholder={tp("newPlaceholder")}
+                aria-label={tp("newPlaceholder")}
+                value={newPost}
+                onChange={(e) => setNewPost(e.target.value)}
+              />
+              <Button
+                type="submit"
+                variant="secondary"
+                icon={Plus}
+                disabled={newPost.trim().length < 2}
+              >
                 {tp("add")}
               </Button>
             </form>

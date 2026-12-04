@@ -70,7 +70,13 @@ export default function SitesPage() {
       <FormError message={error} />
       <div className="relative mb-4 max-w-sm">
         <Search aria-hidden className="absolute left-3 top-3 size-5 text-muted-foreground" />
-        <Input className="pl-10" placeholder={t("search")} aria-label={t("search")} value={q} onChange={(e) => setQ(e.target.value)} />
+        <Input
+          className="pl-10"
+          placeholder={t("search")}
+          aria-label={t("search")}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
       </div>
       {!sites ? (
         <div className="flex flex-col gap-2">
@@ -90,17 +96,26 @@ export default function SitesPage() {
           <ul className="divide-y">
             {sites.map((s) => (
               <li key={s.id}>
-                <Link href={`/sites/${s.id}`} className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-muted">
+                <Link
+                  href={`/sites/${s.id}`}
+                  className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-muted"
+                >
                   <MapPin aria-hidden className="size-5 text-muted-foreground" />
                   <div className="min-w-48 flex-1">
                     <p className="font-semibold">{s.name}</p>
-                    <p className="text-sm text-muted-foreground">{[s.clientName, s.address].filter(Boolean).join(" · ")}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {[s.clientName, s.address].filter(Boolean).join(" · ")}
+                    </p>
                   </div>
-                  <span className="text-sm text-muted-foreground">{t("postCount", { count: s.postCount })}</span>
+                  <span className="text-sm text-muted-foreground">
+                    {t("postCount", { count: s.postCount })}
+                  </span>
                 </Link>
               </li>
             ))}
-            {sites.length === 0 ? <li className="px-4 py-6 text-center text-muted-foreground">{t("noMatch")}</li> : null}
+            {sites.length === 0 ? (
+              <li className="px-4 py-6 text-center text-muted-foreground">{t("noMatch")}</li>
+            ) : null}
           </ul>
         </Card>
       )}

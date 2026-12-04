@@ -11,7 +11,13 @@ import { api, errorText } from "@/lib/api";
  * Which sites a supervisor or client viewer may see (DECISIONS D-026). With no sites ticked they see
  * nothing — the safe default.
  */
-export function SiteScopes({ userId, onSaved }: { userId: string; onSaved: (message: string) => void }) {
+export function SiteScopes({
+  userId,
+  onSaved,
+}: {
+  userId: string;
+  onSaved: (message: string) => void;
+}) {
   const t = useTranslations("users.sites");
   const tc = useTranslations("common");
   const [open, setOpen] = useState(false);
@@ -22,7 +28,10 @@ export function SiteScopes({ userId, onSaved }: { userId: string; onSaved: (mess
 
   useEffect(() => {
     if (!open) return;
-    Promise.all([api<{ id: string; name: string }[]>("/v1/sites"), api<string[]>(`/v1/users/${userId}/sites`)])
+    Promise.all([
+      api<{ id: string; name: string }[]>("/v1/sites"),
+      api<string[]>(`/v1/users/${userId}/sites`),
+    ])
       .then(([s, c]) => {
         setSites(s);
         setChosen(c);
@@ -46,7 +55,13 @@ export function SiteScopes({ userId, onSaved }: { userId: string; onSaved: (mess
 
   return (
     <>
-      <Button size="sm" variant="secondary" icon={MapPin} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <Button
+        size="sm"
+        variant="secondary"
+        icon={MapPin}
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
         {t("button")}
       </Button>
       {open ? (
@@ -63,7 +78,11 @@ export function SiteScopes({ userId, onSaved }: { userId: string; onSaved: (mess
                       type="checkbox"
                       className="size-5"
                       checked={chosen.includes(s.id)}
-                      onChange={(e) => setChosen(e.target.checked ? [...chosen, s.id] : chosen.filter((x) => x !== s.id))}
+                      onChange={(e) =>
+                        setChosen(
+                          e.target.checked ? [...chosen, s.id] : chosen.filter((x) => x !== s.id),
+                        )
+                      }
                     />
                     {s.name}
                   </label>

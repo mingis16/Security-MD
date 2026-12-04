@@ -4,6 +4,7 @@ import { Save } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { CompanyForm, type CompanyDraft } from "@/components/company/company-forms";
+import { LogoUpload } from "@/components/company/logo-upload";
 import { BackToSettings } from "@/components/company/settings-editor";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -66,6 +67,9 @@ export default function CompanySettingsPage() {
           )
         }
       />
+      <Card className="mb-4 p-5 sm:p-6">
+        <LogoUpload readOnly={readOnly} />
+      </Card>
       <Card className="p-5 sm:p-6">
         <fieldset disabled={readOnly} className="contents">
           <CompanyForm

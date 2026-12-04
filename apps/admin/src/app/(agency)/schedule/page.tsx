@@ -1,7 +1,21 @@
 "use client";
 
 import { addDays, localDateOf, startOfWeek } from "@guardops/shared";
-import { CalendarDays, ChevronLeft, ChevronRight, CircleAlert, Clock, Megaphone, Pencil, Plus, RefreshCw, Search, Trash2, UserCheck, X } from "lucide-react";
+import {
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  CircleAlert,
+  Clock,
+  Megaphone,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+  UserCheck,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
@@ -56,7 +70,9 @@ interface Warning {
   message: string;
 }
 
-type Outcome = { status: "needs_confirmation"; warnings: Warning[] } | { status: "assigned"; needsApproval: boolean; warnings: Warning[] };
+type Outcome =
+  | { status: "needs_confirmation"; warnings: Warning[] }
+  | { status: "assigned"; needsApproval: boolean; warnings: Warning[] };
 
 /** What a confirmation prompt will do when the person says yes. */
 interface Pending {
@@ -93,7 +109,8 @@ export default function SchedulePage() {
     api<{ id: string; name: string }[]>("/v1/sites")
       .then((s) => {
         setSites(s);
-        const saved = typeof window !== "undefined" ? window.localStorage.getItem("schedule.siteId") : null;
+        const saved =
+          typeof window !== "undefined" ? window.localStorage.getItem("schedule.siteId") : null;
         setSiteId((cur) => cur || (s.find((x) => x.id === saved) ?? s[0])?.id || "");
       })
       .catch((err) => setError(errorText(err, tc("error"), tc("offline"))));
@@ -122,7 +139,9 @@ export default function SchedulePage() {
   useEffect(() => {
     if (!siteId) return;
     const id = setTimeout(() => {
-      api<GuardOption[]>(`/v1/schedule/guards?siteId=${siteId}&start=${start}${guardQuery ? `&q=${encodeURIComponent(guardQuery)}` : ""}`)
+      api<GuardOption[]>(
+        `/v1/schedule/guards?siteId=${siteId}&start=${start}${guardQuery ? `&q=${encodeURIComponent(guardQuery)}` : ""}`,
+      )
         .then(setGuards)
         .catch(() => undefined);
     }, 250);
@@ -143,7 +162,8 @@ export default function SchedulePage() {
       setMessage(out.needsApproval ? t("needsApprovalSaved") : okMessage);
       await load();
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409 && err.problem?.errors?.length) setBlocked(err.problem.errors.map((e) => e.message));
+      if (err instanceof ApiError && err.status === 409 && err.problem?.errors?.length)
+        setBlocked(err.problem.errors.map((e) => e.message));
       else setError(errorText(err, tc("error"), tc("offline")));
     }
   }
@@ -154,20 +174,44 @@ export default function SchedulePage() {
     setPending(null);
     try {
       const out = await p.retry();
-      setMessage(out.status === "assigned" && out.needsApproval ? t("needsApprovalSaved") : t("assigned"));
+      setMessage(
+        out.status === "assigned" && out.needsApproval ? t("needsApprovalSaved") : t("assigned"),
+      );
       await load();
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409 && err.problem?.errors?.length) setBlocked(err.problem.errors.map((e) => e.message));
+      if (err instanceof ApiError && err.status === 409 && err.problem?.errors?.length)
+        setBlocked(err.problem.errors.map((e) => e.message));
       else setError(errorText(err, tc("error"), tc("offline")));
     }
   }
 
   const assign = (shiftId: string, guardId: string) =>
-    attempt((confirm) => api<Outcome>(`/v1/shifts/${shiftId}/assignments`, { method: "POST", body: { guardId, confirm } }), t("assigned"));
+    attempt(
+      (confirm) =>
+        api<Outcome>(`/v1/shifts/${shiftId}/assignments`, {
+          method: "POST",
+          body: { guardId, confirm },
+        }),
+      t("assigned"),
+    );
   const move = (assignmentId: string, shiftId: string) =>
-    attempt((confirm) => api<Outcome>(`/v1/assignments/${assignmentId}/move`, { method: "POST", body: { shiftId, confirm } }), t("moved"));
+    attempt(
+      (confirm) =>
+        api<Outcome>(`/v1/assignments/${assignmentId}/move`, {
+          method: "POST",
+          body: { shiftId, confirm },
+        }),
+      t("moved"),
+    );
   const secondShift = (assignmentId: string) =>
-    attempt((confirm) => api<Outcome>(`/v1/assignments/${assignmentId}/second-shift`, { method: "POST", body: { confirm } }), t("secondShiftSaved"));
+    attempt(
+      (confirm) =>
+        api<Outcome>(`/v1/assignments/${assignmentId}/second-shift`, {
+          method: "POST",
+          body: { confirm },
+        }),
+      t("secondShiftSaved"),
+    );
 
   async function simple(fn: () => Promise<unknown>, ok: string) {
     setError(null);
@@ -189,14 +233,26 @@ export default function SchedulePage() {
     else if (assignmentId) void move(assignmentId, shift.id);
   }
 
-  const time = (iso: string) => format.dateTime(new Date(iso), { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: week?.site.timezone });
+  const time = (iso: string) =>
+    format.dateTime(new Date(iso), {
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      timeZone: week?.site.timezone,
+    });
   const today = localDateOf(new Date(), week?.site.timezone ?? companyTz);
 
   if (sites && sites.length === 0) {
     return (
       <div className="max-w-4xl">
         <PageHeader title={t("title")} />
-        <EmptyState icon={CalendarDays} title={t("noSitesTitle")} body={t("noSitesBody")} actionLabel={t("addSite")} onAction={() => (window.location.href = "/sites/new")} />
+        <EmptyState
+          icon={CalendarDays}
+          title={t("noSitesTitle")}
+          body={t("noSitesBody")}
+          actionLabel={t("addSite")}
+          onAction={() => (window.location.href = "/sites/new")}
+        />
       </div>
     );
   }
@@ -218,20 +274,41 @@ export default function SchedulePage() {
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <select aria-label={t("site")} className="h-11 min-w-56 rounded-md border border-input bg-card px-3" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
+        <select
+          aria-label={t("site")}
+          className="h-11 min-w-56 rounded-md border border-input bg-card px-3"
+          value={siteId}
+          onChange={(e) => setSiteId(e.target.value)}
+        >
           {(sites ?? []).map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}
             </option>
           ))}
         </select>
-        <Button variant="secondary" size="icon" icon={ChevronLeft} aria-label={t("prevWeek")} onClick={() => setStart(addDays(start, -7))} />
+        <Button
+          variant="secondary"
+          size="icon"
+          icon={ChevronLeft}
+          aria-label={t("prevWeek")}
+          onClick={() => setStart(addDays(start, -7))}
+        />
         <Button variant="secondary" onClick={() => setStart(startOfWeek(today))}>
           {t("thisWeek")}
         </Button>
-        <Button variant="secondary" size="icon" icon={ChevronRight} aria-label={t("nextWeek")} onClick={() => setStart(addDays(start, 7))} />
+        <Button
+          variant="secondary"
+          size="icon"
+          icon={ChevronRight}
+          aria-label={t("nextWeek")}
+          onClick={() => setStart(addDays(start, 7))}
+        />
         <span className="ml-2 font-semibold">
-          {format.dateTimeRange(new Date(`${start}T12:00:00Z`), new Date(`${addDays(start, 6)}T12:00:00Z`), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}
+          {format.dateTimeRange(
+            new Date(`${start}T12:00:00Z`),
+            new Date(`${addDays(start, 6)}T12:00:00Z`),
+            { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" },
+          )}
         </span>
       </div>
 
@@ -239,7 +316,10 @@ export default function SchedulePage() {
         <FormSuccess message={message} />
         <FormError message={error} />
         {blocked ? (
-          <div role="alert" className="flex items-start gap-2 rounded-md border border-status-danger-border bg-status-danger-bg p-3 text-status-danger-fg">
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-md border border-status-danger-border bg-status-danger-bg p-3 text-status-danger-fg"
+          >
             <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
             <div className="flex-1">
               <p className="font-semibold">{t("blockedTitle")}</p>
@@ -249,7 +329,13 @@ export default function SchedulePage() {
                 ))}
               </ul>
             </div>
-            <Button size="icon" variant="ghost" icon={X} aria-label={tc("cancel")} onClick={() => setBlocked(null)} />
+            <Button
+              size="icon"
+              variant="ghost"
+              icon={X}
+              aria-label={tc("cancel")}
+              onClick={() => setBlocked(null)}
+            />
           </div>
         ) : null}
       </div>
@@ -257,7 +343,9 @@ export default function SchedulePage() {
       {editing ? (
         <Card className="mb-6">
           <CardHeader>
-            <CardTitle>{editing === "new" ? t("newPattern") : t("editPattern", { name: editing.name })}</CardTitle>
+            <CardTitle>
+              {editing === "new" ? t("newPattern") : t("editPattern", { name: editing.name })}
+            </CardTitle>
           </CardHeader>
           <CardContent>
             <PatternForm
@@ -288,8 +376,16 @@ export default function SchedulePage() {
                   <tr>
                     <th className="w-32 border-b p-2 text-left">{t("post")}</th>
                     {week.days.map((d) => (
-                      <th key={d} className={`border-b border-l p-2 text-left ${d === today ? "bg-muted" : ""}`}>
-                        {format.dateTime(new Date(`${d}T12:00:00Z`), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}
+                      <th
+                        key={d}
+                        className={`border-b border-l p-2 text-left ${d === today ? "bg-muted" : ""}`}
+                      >
+                        {format.dateTime(new Date(`${d}T12:00:00Z`), {
+                          weekday: "short",
+                          day: "numeric",
+                          month: "short",
+                          timeZone: "UTC",
+                        })}
                       </th>
                     ))}
                   </tr>
@@ -301,9 +397,14 @@ export default function SchedulePage() {
                         {post.name}
                       </th>
                       {week.days.map((d) => {
-                        const cell = week.shifts.filter((s) => s.date === d && (s.postId ?? "") === post.id);
+                        const cell = week.shifts.filter(
+                          (s) => s.date === d && (s.postId ?? "") === post.id,
+                        );
                         return (
-                          <td key={d} className={`border-b border-l p-1.5 ${d === today ? "bg-muted/50" : ""}`}>
+                          <td
+                            key={d}
+                            className={`border-b border-l p-1.5 ${d === today ? "bg-muted/50" : ""}`}
+                          >
                             <div className="flex flex-col gap-1.5">
                               {cell.map((s) => {
                                 const short = s.filled < s.requiredGuards;
@@ -313,14 +414,25 @@ export default function SchedulePage() {
                                     onDragOver={writable ? (e) => e.preventDefault() : undefined}
                                     onDrop={writable ? (e) => onDrop(e, s) : undefined}
                                     className={`rounded-md border p-1.5 ${short ? "border-status-warn-border bg-status-warn-bg" : "bg-card"}`}
-                                    aria-label={t("shiftLabel", { from: time(s.startAt), to: time(s.endAt), filled: s.filled, required: s.requiredGuards })}
+                                    aria-label={t("shiftLabel", {
+                                      from: time(s.startAt),
+                                      to: time(s.endAt),
+                                      filled: s.filled,
+                                      required: s.requiredGuards,
+                                    })}
                                   >
                                     <div className="mb-1 flex items-center justify-between gap-1">
                                       <span className="flex items-center gap-1 font-semibold">
                                         <Clock aria-hidden className="size-3.5" />
                                         {time(s.startAt)}–{time(s.endAt)}
                                       </span>
-                                      <span className={short ? "font-semibold text-status-warn-fg" : "text-muted-foreground"}>
+                                      <span
+                                        className={
+                                          short
+                                            ? "font-semibold text-status-warn-fg"
+                                            : "text-muted-foreground"
+                                        }
+                                      >
                                         {s.filled}/{s.requiredGuards}
                                       </span>
                                     </div>
@@ -335,32 +447,64 @@ export default function SchedulePage() {
                                         <li
                                           key={a.id}
                                           draggable={writable}
-                                          onDragStart={(e) => e.dataTransfer.setData(DRAG_ASSIGNMENT, a.id)}
+                                          onDragStart={(e) =>
+                                            e.dataTransfer.setData(DRAG_ASSIGNMENT, a.id)
+                                          }
                                           className="group flex items-center gap-1 rounded bg-muted px-1.5 py-1"
                                         >
-                                          <span className="min-w-0 flex-1 truncate" title={`${a.guardName} · ${a.badgeNumber}`}>
+                                          <span
+                                            className="min-w-0 flex-1 truncate"
+                                            title={`${a.guardName} · ${a.badgeNumber}`}
+                                          >
                                             {a.guardName}
                                           </span>
-                                          {a.isSecondary ? <span className="text-xs text-muted-foreground">{t("second")}</span> : null}
+                                          {a.isSecondary ? (
+                                            <span className="text-xs text-muted-foreground">
+                                              {t("second")}
+                                            </span>
+                                          ) : null}
                                           {a.needsApproval && !a.approvedAt ? (
                                             <button
                                               type="button"
                                               className="text-xs font-semibold text-status-warn-fg underline"
-                                              onClick={() => void simple(() => api(`/v1/assignments/${a.id}/approve`, { method: "POST" }), t("approved"))}
+                                              onClick={() =>
+                                                void simple(
+                                                  () =>
+                                                    api(`/v1/assignments/${a.id}/approve`, {
+                                                      method: "POST",
+                                                    }),
+                                                  t("approved"),
+                                                )
+                                              }
                                             >
                                               {t("approve")}
                                             </button>
                                           ) : null}
                                           {writable ? (
                                             <span className="hidden gap-0.5 group-focus-within:flex group-hover:flex">
-                                              <button type="button" title={t("addSecond")} aria-label={t("addSecondFor", { name: a.guardName })} onClick={() => void secondShift(a.id)}>
+                                              <button
+                                                type="button"
+                                                title={t("addSecond")}
+                                                aria-label={t("addSecondFor", {
+                                                  name: a.guardName,
+                                                })}
+                                                onClick={() => void secondShift(a.id)}
+                                              >
                                                 <Plus aria-hidden className="size-4" />
                                               </button>
                                               <button
                                                 type="button"
                                                 title={t("remove")}
                                                 aria-label={t("removeFor", { name: a.guardName })}
-                                                onClick={() => void simple(() => api(`/v1/assignments/${a.id}`, { method: "DELETE" }), t("removed"))}
+                                                onClick={() =>
+                                                  void simple(
+                                                    () =>
+                                                      api(`/v1/assignments/${a.id}`, {
+                                                        method: "DELETE",
+                                                      }),
+                                                    t("removed"),
+                                                  )
+                                                }
                                               >
                                                 <X aria-hidden className="size-4" />
                                               </button>
@@ -372,12 +516,35 @@ export default function SchedulePage() {
                                     {writable ? (
                                       <div className="mt-1 flex gap-2 text-xs">
                                         {short && !s.isOpen ? (
-                                          <button type="button" className="text-muted-foreground underline" onClick={() => void simple(() => api(`/v1/shifts/${s.id}`, { method: "PUT", body: { isOpen: true } }), t("offered"))}>
+                                          <button
+                                            type="button"
+                                            className="text-muted-foreground underline"
+                                            onClick={() =>
+                                              void simple(
+                                                () =>
+                                                  api(`/v1/shifts/${s.id}`, {
+                                                    method: "PUT",
+                                                    body: { isOpen: true },
+                                                  }),
+                                                t("offered"),
+                                              )
+                                            }
+                                          >
                                             {t("offer")}
                                           </button>
                                         ) : null}
                                         {!s.templateId ? (
-                                          <button type="button" className="text-muted-foreground underline" onClick={() => void simple(() => api(`/v1/shifts/${s.id}`, { method: "DELETE" }), t("cancelled"))}>
+                                          <button
+                                            type="button"
+                                            className="text-muted-foreground underline"
+                                            onClick={() =>
+                                              void simple(
+                                                () =>
+                                                  api(`/v1/shifts/${s.id}`, { method: "DELETE" }),
+                                                t("cancelled"),
+                                              )
+                                            }
+                                          >
                                             {t("cancelShift")}
                                           </button>
                                         ) : null}
@@ -420,19 +587,38 @@ export default function SchedulePage() {
                       <div className="min-w-48 flex-1">
                         <p className="font-semibold">{p.name}</p>
                         <p className="text-muted-foreground">
-                          {t("patternSummary", { start: p.startTime, hours: p.durationMinutes / 60, guards: p.requiredGuards })} · {t(`rule.${p.rule.kind}`)} · {t("people", { count: p.guardIds.length })}
+                          {t("patternSummary", {
+                            start: p.startTime,
+                            hours: p.durationMinutes / 60,
+                            guards: p.requiredGuards,
+                          })}{" "}
+                          · {t(`rule.${p.rule.kind}`)} · {t("people", { count: p.guardIds.length })}
                         </p>
                       </div>
                       {writable ? (
                         <>
-                          <Button size="sm" variant="ghost" icon={Pencil} onClick={() => setEditing(p)}>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            icon={Pencil}
+                            onClick={() => setEditing(p)}
+                          >
                             {t("edit")}
                           </Button>
                           <Button
                             size="sm"
                             variant="ghost"
                             icon={RefreshCw}
-                            onClick={() => void simple(() => api(`/v1/roster-templates/${p.id}/generate`, { method: "POST", body: { weeks: 4 } }), t("regenerated"))}
+                            onClick={() =>
+                              void simple(
+                                () =>
+                                  api(`/v1/roster-templates/${p.id}/generate`, {
+                                    method: "POST",
+                                    body: { weeks: 4 },
+                                  }),
+                                t("regenerated"),
+                              )
+                            }
                           >
                             {t("regenerate")}
                           </Button>
@@ -441,7 +627,11 @@ export default function SchedulePage() {
                             variant="ghost"
                             icon={Trash2}
                             onClick={() => {
-                              if (window.confirm(t("confirmRemovePattern", { name: p.name }))) void simple(() => api(`/v1/roster-templates/${p.id}`, { method: "DELETE" }), t("patternRemoved"));
+                              if (window.confirm(t("confirmRemovePattern", { name: p.name })))
+                                void simple(
+                                  () => api(`/v1/roster-templates/${p.id}`, { method: "DELETE" }),
+                                  t("patternRemoved"),
+                                );
                             }}
                           >
                             {t("remove")}
@@ -465,8 +655,17 @@ export default function SchedulePage() {
               <CardContent className="flex flex-col gap-2">
                 <p className="text-sm text-muted-foreground">{t("dragHint")}</p>
                 <div className="relative">
-                  <Search aria-hidden className="absolute left-3 top-3 size-5 text-muted-foreground" />
-                  <Input className="pl-10" placeholder={t("findGuard")} aria-label={t("findGuard")} value={guardQuery} onChange={(e) => setGuardQuery(e.target.value)} />
+                  <Search
+                    aria-hidden
+                    className="absolute left-3 top-3 size-5 text-muted-foreground"
+                  />
+                  <Input
+                    className="pl-10"
+                    placeholder={t("findGuard")}
+                    aria-label={t("findGuard")}
+                    value={guardQuery}
+                    onChange={(e) => setGuardQuery(e.target.value)}
+                  />
                 </div>
                 <ul className="flex max-h-[60vh] flex-col gap-1 overflow-y-auto">
                   {guards.map((g) => (
@@ -478,12 +677,17 @@ export default function SchedulePage() {
                     >
                       <UserCheck aria-hidden className="size-4 text-muted-foreground" />
                       <span className="min-w-0 flex-1 truncate">{g.fullName}</span>
-                      <span className="text-xs text-muted-foreground">{t("hoursShort", { h: g.hoursThisWeek })}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {t("hoursShort", { h: g.hoursThisWeek })}
+                      </span>
                     </li>
                   ))}
                   {guards.length === 0 ? (
                     <li className="text-sm text-muted-foreground">
-                      {t("noGuards")} <Link href="/staff" className="underline">{t("goStaff")}</Link>
+                      {t("noGuards")}{" "}
+                      <Link href="/staff" className="underline">
+                        {t("goStaff")}
+                      </Link>
                     </li>
                   ) : null}
                 </ul>
@@ -495,7 +699,12 @@ export default function SchedulePage() {
 
       {pending ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" className="w-full max-w-md rounded-lg bg-card p-6 shadow-xl">
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="confirm-title"
+            className="w-full max-w-md rounded-lg bg-card p-6 shadow-xl"
+          >
             <h2 id="confirm-title" className="mb-3 text-lg font-bold">
               {t("confirmTitle")}
             </h2>
@@ -535,7 +744,19 @@ export default function SchedulePage() {
   );
 }
 
-function OneOffShift({ siteId, date, postId, onClose, onSaved }: { siteId: string; date: string; postId: string; onClose: () => void; onSaved: () => void }) {
+function OneOffShift({
+  siteId,
+  date,
+  postId,
+  onClose,
+  onSaved,
+}: {
+  siteId: string;
+  date: string;
+  postId: string;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const t = useTranslations("schedule");
   const tc = useTranslations("common");
   const [startTime, setStartTime] = useState("06:00");
@@ -548,7 +769,18 @@ function OneOffShift({ siteId, date, postId, onClose, onSaved }: { siteId: strin
     e.preventDefault();
     setError(null);
     try {
-      await api("/v1/shifts", { method: "POST", body: { siteId, postId: postId || null, date, startTime, durationMinutes: hours * 60, requiredGuards: required, isOpen } });
+      await api("/v1/shifts", {
+        method: "POST",
+        body: {
+          siteId,
+          postId: postId || null,
+          date,
+          startTime,
+          durationMinutes: hours * 60,
+          requiredGuards: required,
+          isOpen,
+        },
+      });
       onSaved();
     } catch (err) {
       setError(errorText(err, tc("error"), tc("offline")));
@@ -556,25 +788,57 @@ function OneOffShift({ siteId, date, postId, onClose, onSaved }: { siteId: strin
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <form role="dialog" aria-modal="true" aria-labelledby="oneoff-title" onSubmit={save} onClick={(e) => e.stopPropagation()} className="flex w-full max-w-sm flex-col gap-3 rounded-lg bg-card p-6 shadow-xl">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      onClick={onClose}
+    >
+      <form
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="oneoff-title"
+        onSubmit={save}
+        onClick={(e) => e.stopPropagation()}
+        className="flex w-full max-w-sm flex-col gap-3 rounded-lg bg-card p-6 shadow-xl"
+      >
         <h2 id="oneoff-title" className="text-lg font-bold">
           {t("oneOffTitle", { date })}
         </h2>
         <label className="flex flex-col gap-1 text-sm font-semibold">
           {t("pattern.start")}
-          <Input type="time" step={900} value={startTime} onChange={(e) => setStartTime(e.target.value)} />
+          <Input
+            type="time"
+            step={900}
+            value={startTime}
+            onChange={(e) => setStartTime(e.target.value)}
+          />
         </label>
         <label className="flex flex-col gap-1 text-sm font-semibold">
           {t("pattern.hours")}
-          <Input type="number" min={1} max={24} value={hours} onChange={(e) => setHours(Number(e.target.value))} />
+          <Input
+            type="number"
+            min={1}
+            max={24}
+            value={hours}
+            onChange={(e) => setHours(Number(e.target.value))}
+          />
         </label>
         <label className="flex flex-col gap-1 text-sm font-semibold">
           {t("pattern.guardsNeeded")}
-          <Input type="number" min={1} max={20} value={required} onChange={(e) => setRequired(Number(e.target.value))} />
+          <Input
+            type="number"
+            min={1}
+            max={20}
+            value={required}
+            onChange={(e) => setRequired(Number(e.target.value))}
+          />
         </label>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="size-5" checked={isOpen} onChange={(e) => setIsOpen(e.target.checked)} />
+          <input
+            type="checkbox"
+            className="size-5"
+            checked={isOpen}
+            onChange={(e) => setIsOpen(e.target.checked)}
+          />
           {t("offerNow")}
         </label>
         <FormError message={error} />

@@ -241,9 +241,7 @@ export function CompanyForm({
           </div>
         )}
       </Field>
-      <p className="text-sm text-muted-foreground" data-stub>
-        {t("logo")}
-      </p>
+      <p className="text-sm text-muted-foreground">{t("logo")}</p>
     </div>
   );
 }

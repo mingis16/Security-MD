@@ -13,7 +13,14 @@ import { api, errorText } from "@/lib/api";
 interface Posters {
   siteName: string;
   companyName: string;
-  items: { id: string; label: string; postName: string; routeOrder: number; tagUid: string; qrSvg: string }[];
+  items: {
+    id: string;
+    label: string;
+    postName: string;
+    routeOrder: number;
+    tagUid: string;
+    qrSvg: string;
+  }[];
 }
 
 /** Printable QR posters, one per A4 page (spec §12.2). The QR holds only a random tag id. */
@@ -33,7 +40,10 @@ export default function PostersPage() {
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-center gap-3 print:hidden">
-        <Link href={`/sites/${id}`} className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground [&_svg]:size-4">
+        <Link
+          href={`/sites/${id}`}
+          className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground [&_svg]:size-4"
+        >
           <ArrowLeft aria-hidden />
           {data?.siteName ?? t("back")}
         </Link>
@@ -44,7 +54,9 @@ export default function PostersPage() {
       </div>
       <FormError message={error} />
       {!data ? <Skeleton className="h-96 w-full" /> : null}
-      {data && data.items.length === 0 ? <p className="text-muted-foreground">{t("none")}</p> : null}
+      {data && data.items.length === 0 ? (
+        <p className="text-muted-foreground">{t("none")}</p>
+      ) : null}
       <div className="flex flex-col gap-8 print:gap-0">
         {data?.items.map((p) => (
           <article
@@ -56,7 +68,10 @@ export default function PostersPage() {
             <p className="text-lg">
               {data.siteName} · {p.postName} · {t("stop", { n: p.routeOrder })}
             </p>
-            <div className="w-[120mm] max-w-full [&_svg]:h-auto [&_svg]:w-full" dangerouslySetInnerHTML={{ __html: p.qrSvg }} />
+            <div
+              className="w-[120mm] max-w-full [&_svg]:h-auto [&_svg]:w-full"
+              dangerouslySetInnerHTML={{ __html: p.qrSvg }}
+            />
             <p className="text-lg font-medium">{t("scan")}</p>
             <code className="text-sm">{p.tagUid}</code>
           </article>

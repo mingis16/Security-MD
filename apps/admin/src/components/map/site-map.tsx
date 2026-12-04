@@ -10,7 +10,8 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { Button } from "@/components/ui/button";
 
 /** OSM-based tiles; set NEXT_PUBLIC_MAP_STYLE_URL to use another provider (DECISIONS D-027). */
-export const MAP_STYLE_URL = process.env.NEXT_PUBLIC_MAP_STYLE_URL ?? "https://tiles.openfreemap.org/styles/liberty";
+export const MAP_STYLE_URL =
+  process.env.NEXT_PUBLIC_MAP_STYLE_URL ?? "https://tiles.openfreemap.org/styles/liberty";
 /** Freetown — where the map opens when nothing is drawn yet and no address was found. */
 const DEFAULT_CENTER: Position = [-13.2317, 8.4657];
 
@@ -68,11 +69,47 @@ export function SiteMap({ boundary, radiusM, onChange, focus, points, className 
           m!.addSource("boundary", { type: "geojson", data: emptyFc });
           m!.addSource("draft", { type: "geojson", data: emptyFc });
           m!.addSource("points", { type: "geojson", data: emptyFc });
-          m!.addLayer({ id: "boundary-fill", type: "fill", source: "boundary", paint: { "fill-color": "#0f766e", "fill-opacity": 0.2 } });
-          m!.addLayer({ id: "boundary-line", type: "line", source: "boundary", paint: { "line-color": "#0f766e", "line-width": 3 } });
-          m!.addLayer({ id: "draft-line", type: "line", source: "draft", paint: { "line-color": "#b45309", "line-width": 2, "line-dasharray": [2, 1] } });
-          m!.addLayer({ id: "draft-dots", type: "circle", source: "draft", filter: ["==", "$type", "Point"], paint: { "circle-radius": 6, "circle-color": "#b45309", "circle-stroke-color": "#fff", "circle-stroke-width": 2 } });
-          m!.addLayer({ id: "points", type: "circle", source: "points", paint: { "circle-radius": 7, "circle-color": "#1d4ed8", "circle-stroke-color": "#fff", "circle-stroke-width": 2 } });
+          m!.addLayer({
+            id: "boundary-fill",
+            type: "fill",
+            source: "boundary",
+            paint: { "fill-color": "#0f766e", "fill-opacity": 0.2 },
+          });
+          m!.addLayer({
+            id: "boundary-line",
+            type: "line",
+            source: "boundary",
+            paint: { "line-color": "#0f766e", "line-width": 3 },
+          });
+          m!.addLayer({
+            id: "draft-line",
+            type: "line",
+            source: "draft",
+            paint: { "line-color": "#b45309", "line-width": 2, "line-dasharray": [2, 1] },
+          });
+          m!.addLayer({
+            id: "draft-dots",
+            type: "circle",
+            source: "draft",
+            filter: ["==", "$type", "Point"],
+            paint: {
+              "circle-radius": 6,
+              "circle-color": "#b45309",
+              "circle-stroke-color": "#fff",
+              "circle-stroke-width": 2,
+            },
+          });
+          m!.addLayer({
+            id: "points",
+            type: "circle",
+            source: "points",
+            paint: {
+              "circle-radius": 7,
+              "circle-color": "#1d4ed8",
+              "circle-stroke-color": "#fff",
+              "circle-stroke-width": 2,
+            },
+          });
           setReady(true);
         });
         m.on("error", (e) => {
@@ -117,16 +154,32 @@ export function SiteMap({ boundary, radiusM, onChange, focus, points, className 
 
   useEffect(() => {
     if (!ready) return;
-    const features: Feature[] = draft.map((p) => ({ type: "Feature", geometry: { type: "Point", coordinates: p }, properties: {} }));
-    if (draft.length > 1) features.push({ type: "Feature", geometry: { type: "LineString", coordinates: draft }, properties: {} });
-    (map.current?.getSource("draft") as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features });
+    const features: Feature[] = draft.map((p) => ({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: p },
+      properties: {},
+    }));
+    if (draft.length > 1)
+      features.push({
+        type: "Feature",
+        geometry: { type: "LineString", coordinates: draft },
+        properties: {},
+      });
+    (map.current?.getSource("draft") as GeoJSONSource | undefined)?.setData({
+      type: "FeatureCollection",
+      features,
+    });
   }, [ready, draft]);
 
   useEffect(() => {
     if (!ready) return;
     (map.current?.getSource("points") as GeoJSONSource | undefined)?.setData({
       type: "FeatureCollection",
-      features: (points ?? []).map((p) => ({ type: "Feature", geometry: { type: "Point", coordinates: p.position }, properties: { label: p.label } })),
+      features: (points ?? []).map((p) => ({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: p.position },
+        properties: { label: p.label },
+      })),
     });
   }, [ready, points]);
 
@@ -149,7 +202,11 @@ export function SiteMap({ boundary, radiusM, onChange, focus, points, className 
   return (
     <div className={className}>
       {onChange ? (
-        <div className="mb-2 flex flex-wrap items-center gap-2" role="toolbar" aria-label={t("tools")}>
+        <div
+          className="mb-2 flex flex-wrap items-center gap-2"
+          role="toolbar"
+          aria-label={t("tools")}
+        >
           <Button
             type="button"
             size="sm"
@@ -173,10 +230,23 @@ export function SiteMap({ boundary, radiusM, onChange, focus, points, className 
           </Button>
           {mode === "shape" ? (
             <>
-              <Button type="button" size="sm" variant="ghost" icon={Undo2} disabled={!draft.length} onClick={() => setDraft((d) => d.slice(0, -1))}>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                icon={Undo2}
+                disabled={!draft.length}
+                onClick={() => setDraft((d) => d.slice(0, -1))}
+              >
                 {t("undo")}
               </Button>
-              <Button type="button" size="sm" icon={Check} disabled={draft.length < 3} onClick={finishShape}>
+              <Button
+                type="button"
+                size="sm"
+                icon={Check}
+                disabled={draft.length < 3}
+                onClick={finishShape}
+              >
                 {t("finish")}
               </Button>
             </>
@@ -213,9 +283,22 @@ export function SiteMap({ boundary, radiusM, onChange, focus, points, className 
         </label>
       ) : null}
       <p className="mb-2 text-sm text-muted-foreground" aria-live="polite">
-        {mode === "shape" ? t("shapeHelp", { count: draft.length }) : mode === "circle" ? t("circleHelp") : boundary ? "" : onChange ? t("startHelp") : ""}
+        {mode === "shape"
+          ? t("shapeHelp", { count: draft.length })
+          : mode === "circle"
+            ? t("circleHelp")
+            : boundary
+              ? ""
+              : onChange
+                ? t("startHelp")
+                : ""}
       </p>
-      <div ref={el} className="h-96 w-full overflow-hidden rounded-lg border bg-muted" role="application" aria-label={t("label")} />
+      <div
+        ref={el}
+        className="h-96 w-full overflow-hidden rounded-lg border bg-muted"
+        role="application"
+        aria-label={t("label")}
+      />
       {failed ? <p className="mt-2 text-sm text-status-warn-fg">{t("failed")}</p> : null}
     </div>
   );

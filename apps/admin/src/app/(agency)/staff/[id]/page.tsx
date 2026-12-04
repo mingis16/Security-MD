@@ -30,7 +30,12 @@ interface Guard {
   employmentStart: string | null;
   employmentEnd: string | null;
   lastLoginAt: string | null;
-  device: { model: string | null; platform: string; boundAt: string; lastSeenAt: string | null } | null;
+  device: {
+    model: string | null;
+    platform: string;
+    boundAt: string;
+    lastSeenAt: string | null;
+  } | null;
 }
 
 interface Pay {
@@ -40,11 +45,32 @@ interface Pay {
   scheduledWorkDays: number;
   current: { amountMinor: string; effectiveFrom: string } | null;
   upcoming: { amountMinor: string; effectiveFrom: string } | null;
-  dailyWage: { amountMinor: string | null; divisor?: number; estimate?: boolean; reason?: string } | null;
-  history: { id: string; amountMinor: string; effectiveFrom: string; reason: string | null; source: "manual" | "import"; createdAt: string; createdBy: string | null }[];
+  dailyWage: {
+    amountMinor: string | null;
+    divisor?: number;
+    estimate?: boolean;
+    reason?: string;
+  } | null;
+  history: {
+    id: string;
+    amountMinor: string;
+    effectiveFrom: string;
+    reason: string | null;
+    source: "manual" | "import";
+    createdAt: string;
+    createdBy: string | null;
+  }[];
 }
 
-function Details({ guard, sites, onSaved }: { guard: Guard; sites: { id: string; name: string }[]; onSaved: () => void }) {
+function Details({
+  guard,
+  sites,
+  onSaved,
+}: {
+  guard: Guard;
+  sites: { id: string; name: string }[];
+  onSaved: () => void;
+}) {
   const t = useTranslations("staff");
   const tc = useTranslations("common");
   const tq = useTranslations("staff.quickAdd");
@@ -63,7 +89,8 @@ function Details({ guard, sites, onSaved }: { guard: Guard; sites: { id: string;
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [fe, setFe] = useState<Record<string, string>>({});
-  const set = (k: keyof typeof d) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setD({ ...d, [k]: e.target.value });
+  const set = (k: keyof typeof d) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setD({ ...d, [k]: e.target.value });
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -89,17 +116,45 @@ function Details({ guard, sites, onSaved }: { guard: Guard; sites: { id: string;
         <form onSubmit={save} className="flex flex-col gap-4" noValidate>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t("name")} error={fe.fullName}>
-              {({ inputId }) => <Input id={inputId} disabled={!writable} value={d.fullName} onChange={set("fullName")} />}
+              {({ inputId }) => (
+                <Input
+                  id={inputId}
+                  disabled={!writable}
+                  value={d.fullName}
+                  onChange={set("fullName")}
+                />
+              )}
             </Field>
             <Field label={t("badge")} error={fe.badgeNumber}>
-              {({ inputId }) => <Input id={inputId} disabled={!writable} value={d.badgeNumber} onChange={set("badgeNumber")} />}
+              {({ inputId }) => (
+                <Input
+                  id={inputId}
+                  disabled={!writable}
+                  value={d.badgeNumber}
+                  onChange={set("badgeNumber")}
+                />
+              )}
             </Field>
             <Field label={t("phone")} error={fe.phone}>
-              {({ inputId }) => <Input id={inputId} type="tel" disabled={!writable} value={d.phone} onChange={set("phone")} />}
+              {({ inputId }) => (
+                <Input
+                  id={inputId}
+                  type="tel"
+                  disabled={!writable}
+                  value={d.phone}
+                  onChange={set("phone")}
+                />
+              )}
             </Field>
             <Field label={t("homeSite")} error={fe.homeSiteId}>
               {({ inputId }) => (
-                <select id={inputId} disabled={!writable} className="h-11 rounded-md border border-input bg-card px-3" value={d.homeSiteId} onChange={set("homeSiteId")}>
+                <select
+                  id={inputId}
+                  disabled={!writable}
+                  className="h-11 rounded-md border border-input bg-card px-3"
+                  value={d.homeSiteId}
+                  onChange={set("homeSiteId")}
+                >
                   <option value="">{tq("noSite")}</option>
                   {sites.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -110,14 +165,36 @@ function Details({ guard, sites, onSaved }: { guard: Guard; sites: { id: string;
               )}
             </Field>
             <Field label={t("startDate")} error={fe.employmentStart}>
-              {({ inputId }) => <Input id={inputId} type="date" disabled={!writable} value={d.employmentStart} onChange={set("employmentStart")} />}
+              {({ inputId }) => (
+                <Input
+                  id={inputId}
+                  type="date"
+                  disabled={!writable}
+                  value={d.employmentStart}
+                  onChange={set("employmentStart")}
+                />
+              )}
             </Field>
             <Field label={t("endDate")} error={fe.employmentEnd}>
-              {({ inputId }) => <Input id={inputId} type="date" disabled={!writable} value={d.employmentEnd} onChange={set("employmentEnd")} />}
+              {({ inputId }) => (
+                <Input
+                  id={inputId}
+                  type="date"
+                  disabled={!writable}
+                  value={d.employmentEnd}
+                  onChange={set("employmentEnd")}
+                />
+              )}
             </Field>
             <Field label={tq("language")}>
               {({ inputId }) => (
-                <select id={inputId} disabled={!writable} className="h-11 rounded-md border border-input bg-card px-3" value={d.preferredLanguage} onChange={set("preferredLanguage")}>
+                <select
+                  id={inputId}
+                  disabled={!writable}
+                  className="h-11 rounded-md border border-input bg-card px-3"
+                  value={d.preferredLanguage}
+                  onChange={set("preferredLanguage")}
+                >
                   {STAFF_LANGUAGES.map((l) => (
                     <option key={l} value={l}>
                       {tq(`lang.${l}`)}
@@ -175,7 +252,10 @@ function PayTab({ guardId }: { guardId: string }) {
     setMessage(null);
     setFe({});
     try {
-      await api(`/v1/staff/${guardId}/pay`, { method: "POST", body: { monthlySalary: salary, effectiveFrom: from, reason: reason || undefined } });
+      await api(`/v1/staff/${guardId}/pay`, {
+        method: "POST",
+        body: { monthlySalary: salary, effectiveFrom: from, reason: reason || undefined },
+      });
       setMessage(t("saved"));
       setSalary("");
       setReason("");
@@ -202,12 +282,23 @@ function PayTab({ guardId }: { guardId: string }) {
           {pay.current ? (
             <>
               <p className="text-3xl font-bold tabular-nums">{m(pay.current.amountMinor)}</p>
-              <p className="text-sm text-muted-foreground">{t("since", { date: format.dateTime(new Date(pay.current.effectiveFrom), { dateStyle: "medium" }) })}</p>
+              <p className="text-sm text-muted-foreground">
+                {t("since", {
+                  date: format.dateTime(new Date(pay.current.effectiveFrom), {
+                    dateStyle: "medium",
+                  }),
+                })}
+              </p>
               {pay.dailyWage?.amountMinor ? (
                 <p className="rounded-md bg-muted px-3 py-2 text-sm">
-                  <span className="font-semibold">{t("dailyThisMonth", { amount: m(pay.dailyWage.amountMinor) })}</span>{" "}
+                  <span className="font-semibold">
+                    {t("dailyThisMonth", { amount: m(pay.dailyWage.amountMinor) })}
+                  </span>{" "}
                   <span className="text-muted-foreground">
-                    {t(pay.dailyWage.estimate ? "divisorEstimate" : "divisor", { salary: m(pay.current.amountMinor), days: pay.dailyWage.divisor ?? 0 })}
+                    {t(pay.dailyWage.estimate ? "divisorEstimate" : "divisor", {
+                      salary: m(pay.current.amountMinor),
+                      days: pay.dailyWage.divisor ?? 0,
+                    })}
                   </span>
                 </p>
               ) : pay.dailyWage?.reason ? (
@@ -218,7 +309,15 @@ function PayTab({ guardId }: { guardId: string }) {
             <p className="text-muted-foreground">{t("none")}</p>
           )}
           {pay.upcoming ? (
-            <StatusChip status="warn" label={t("upcoming", { amount: m(pay.upcoming.amountMinor), date: format.dateTime(new Date(pay.upcoming.effectiveFrom), { dateStyle: "medium" }) })} />
+            <StatusChip
+              status="warn"
+              label={t("upcoming", {
+                amount: m(pay.upcoming.amountMinor),
+                date: format.dateTime(new Date(pay.upcoming.effectiveFrom), {
+                  dateStyle: "medium",
+                }),
+              })}
+            />
           ) : null}
         </CardContent>
       </Card>
@@ -232,24 +331,61 @@ function PayTab({ guardId }: { guardId: string }) {
             <form onSubmit={save} className="flex flex-col gap-4" noValidate>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label={t("monthly", { currency: pay.currency })} error={fe.monthlySalary}>
-                  {({ inputId, invalid }) => <Input id={inputId} inputMode="decimal" aria-invalid={invalid || undefined} value={salary} onChange={(e) => setSalary(e.target.value)} />}
+                  {({ inputId, invalid }) => (
+                    <Input
+                      id={inputId}
+                      inputMode="decimal"
+                      aria-invalid={invalid || undefined}
+                      value={salary}
+                      onChange={(e) => setSalary(e.target.value)}
+                    />
+                  )}
                 </Field>
-                <Field label={t("from")} hint={from < today ? t("backdated") : undefined} error={fe.effectiveFrom}>
-                  {({ inputId, describedBy }) => <Input id={inputId} type="date" aria-describedby={describedBy} value={from} onChange={(e) => setFrom(e.target.value)} />}
+                <Field
+                  label={t("from")}
+                  hint={from < today ? t("backdated") : undefined}
+                  error={fe.effectiveFrom}
+                >
+                  {({ inputId, describedBy }) => (
+                    <Input
+                      id={inputId}
+                      type="date"
+                      aria-describedby={describedBy}
+                      value={from}
+                      onChange={(e) => setFrom(e.target.value)}
+                    />
+                  )}
                 </Field>
               </div>
-              <WagePreview salaryText={salary} pay={company.settings.pay} currency={pay.currency} locale={company.locale} scheduledWorkDays={pay.scheduledWorkDays} />
+              <WagePreview
+                salaryText={salary}
+                pay={company.settings.pay}
+                currency={pay.currency}
+                locale={company.locale}
+                scheduledWorkDays={pay.scheduledWorkDays}
+              />
               {pay.current ? (
                 <Field label={t("reason")} hint={t("reasonHint")} error={fe.reason}>
                   {({ inputId, invalid, describedBy }) => (
-                    <Input id={inputId} aria-describedby={describedBy} aria-invalid={invalid || undefined} value={reason} onChange={(e) => setReason(e.target.value)} />
+                    <Input
+                      id={inputId}
+                      aria-describedby={describedBy}
+                      aria-invalid={invalid || undefined}
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                    />
                   )}
                 </Field>
               ) : null}
               <FormSuccess message={message} />
               <FormError message={error} />
               <div>
-                <Button type="submit" icon={Save} loading={busy} disabled={!salary.trim() || (Boolean(pay.current) && !reason.trim())}>
+                <Button
+                  type="submit"
+                  icon={Save}
+                  loading={busy}
+                  disabled={!salary.trim() || (Boolean(pay.current) && !reason.trim())}
+                >
                   {t("save")}
                 </Button>
               </div>
@@ -270,10 +406,17 @@ function PayTab({ guardId }: { guardId: string }) {
               {pay.history.map((h) => (
                 <li key={h.id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
                   <span className="w-32 font-semibold tabular-nums">{m(h.amountMinor)}</span>
-                  <span className="w-36">{t("fromDate", { date: format.dateTime(new Date(h.effectiveFrom), { dateStyle: "medium" }) })}</span>
-                  <span className="flex-1 text-muted-foreground">{h.reason ?? (h.source === "import" ? t("fromImport") : "")}</span>
+                  <span className="w-36">
+                    {t("fromDate", {
+                      date: format.dateTime(new Date(h.effectiveFrom), { dateStyle: "medium" }),
+                    })}
+                  </span>
+                  <span className="flex-1 text-muted-foreground">
+                    {h.reason ?? (h.source === "import" ? t("fromImport") : "")}
+                  </span>
                   <span className="text-muted-foreground">
-                    {h.createdBy ?? t("system")} · {format.dateTime(new Date(h.createdAt), { dateStyle: "medium" })}
+                    {h.createdBy ?? t("system")} ·{" "}
+                    {format.dateTime(new Date(h.createdAt), { dateStyle: "medium" })}
                   </span>
                 </li>
               ))}
@@ -310,7 +453,9 @@ export default function GuardPage() {
   }, [id, tc]);
   useEffect(load, [load]);
   useEffect(() => {
-    api<{ id: string; name: string }[]>("/v1/sites").then(setSites).catch(() => undefined);
+    api<{ id: string; name: string }[]>("/v1/sites")
+      .then(setSites)
+      .catch(() => undefined);
   }, []);
 
   async function act(fn: () => Promise<unknown>, ok: string) {
@@ -329,7 +474,10 @@ export default function GuardPage() {
 
   return (
     <div className="max-w-4xl">
-      <Link href="/staff" className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground [&_svg]:size-4">
+      <Link
+        href="/staff"
+        className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground [&_svg]:size-4"
+      >
         <ArrowLeft aria-hidden />
         {t("title")}
       </Link>
@@ -352,13 +500,33 @@ export default function GuardPage() {
                       icon={PowerOff}
                       onClick={() => {
                         if (window.confirm(t("confirmOff", { name: guard.fullName })))
-                          void act(() => api(`/v1/staff/${guard.id}/status`, { method: "POST", body: { status: "disabled" } }), t("switchedOff"));
+                          void act(
+                            () =>
+                              api(`/v1/staff/${guard.id}/status`, {
+                                method: "POST",
+                                body: { status: "disabled" },
+                              }),
+                            t("switchedOff"),
+                          );
                       }}
                     >
                       {t("switchOff")}
                     </Button>
                   ) : (
-                    <Button variant="secondary" icon={Power} onClick={() => void act(() => api(`/v1/staff/${guard.id}/status`, { method: "POST", body: { status: "active" } }), t("switchedOn"))}>
+                    <Button
+                      variant="secondary"
+                      icon={Power}
+                      onClick={() =>
+                        void act(
+                          () =>
+                            api(`/v1/staff/${guard.id}/status`, {
+                              method: "POST",
+                              body: { status: "active" },
+                            }),
+                          t("switchedOn"),
+                        )
+                      }
+                    >
                       {t("switchOn")}
                     </Button>
                   )}
@@ -383,18 +551,33 @@ export default function GuardPage() {
             <FormError message={error} />
           </div>
           <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
-            <StatusChip status={guard.status === "active" ? "ok" : "idle"} label={guard.status === "active" ? t("statusActive") : t("statusDisabled")} />
+            <StatusChip
+              status={guard.status === "active" ? "ok" : "idle"}
+              label={guard.status === "active" ? t("statusActive") : t("statusDisabled")}
+            />
             <span className="flex items-center gap-1 text-muted-foreground">
               <Smartphone aria-hidden className="size-4" />
-              {guard.device ? t("phoneLinked", { model: guard.device.model ?? guard.device.platform }) : t("noPhone")}
+              {guard.device
+                ? t("phoneLinked", { model: guard.device.model ?? guard.device.platform })
+                : t("noPhone")}
             </span>
             {guard.device && can("staff.activation") ? (
-              <Button size="sm" variant="ghost" onClick={() => void act(() => api(`/v1/staff/${guard.id}/device-reset`, { method: "POST" }), t("phoneReset"))}>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() =>
+                  void act(
+                    () => api(`/v1/staff/${guard.id}/device-reset`, { method: "POST" }),
+                    t("phoneReset"),
+                  )
+                }
+              >
                 {t("resetPhone")}
               </Button>
             ) : null}
             <span className="text-muted-foreground">
-              {t("lastSeen")}: {guard.lastLoginAt ? format.relativeTime(new Date(guard.lastLoginAt)) : t("never")}
+              {t("lastSeen")}:{" "}
+              {guard.lastLoginAt ? format.relativeTime(new Date(guard.lastLoginAt)) : t("never")}
             </span>
           </div>
           <div role="tablist" className="mb-4 flex gap-1 border-b">
@@ -417,7 +600,11 @@ export default function GuardPage() {
               </button>
             ))}
           </div>
-          {tab === "details" ? <Details key={version} guard={guard} sites={sites} onSaved={load} /> : <PayTab guardId={guard.id} />}
+          {tab === "details" ? (
+            <Details key={version} guard={guard} sites={sites} onSaved={load} />
+          ) : (
+            <PayTab guardId={guard.id} />
+          )}
         </>
       )}
     </div>

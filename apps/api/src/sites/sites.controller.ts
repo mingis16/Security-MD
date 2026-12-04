@@ -22,7 +22,9 @@ const SiteQuery = z.object({
   q: z.string().trim().max(100).optional(),
   clientId: z.uuid().optional(),
 });
-const CheckpointUpdate = CheckpointInput.extend({ routeOrder: z.number().int().min(0).max(500).optional() });
+const CheckpointUpdate = CheckpointInput.extend({
+  routeOrder: z.number().int().min(0).max(500).optional(),
+});
 
 @ApiTags("sites")
 @ForKind("tenant")
@@ -46,14 +48,23 @@ export class ClientsController {
 
   @Put(":id")
   @Requires("sites.write")
-  update(@CurrentPrincipal() p: Principal, @Param("id") id: string, @Body() body: unknown, @ReqCtx() ctx: RequestCtx) {
+  update(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @Body() body: unknown,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     return this.sites.updateClient(p, Id.parse(id), ClientInput.parse(body), ctx);
   }
 
   @Delete(":id")
   @Requires("sites.write")
-  async remove(@CurrentPrincipal() p: Principal, @Param("id") id: string, @ReqCtx() ctx: RequestCtx) {
+  async remove(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     await this.sites.removeClient(p, Id.parse(id), ctx);
     return { ok: true };
@@ -62,7 +73,11 @@ export class ClientsController {
   @Post(":id/restore")
   @HttpCode(200)
   @Requires("sites.write")
-  async restore(@CurrentPrincipal() p: Principal, @Param("id") id: string, @ReqCtx() ctx: RequestCtx) {
+  async restore(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     await this.sites.restoreClient(p, Id.parse(id), ctx);
     return { ok: true };
@@ -98,7 +113,12 @@ export class SitesController {
 
   @Put(":id")
   @Requires("sites.write")
-  update(@CurrentPrincipal() p: Principal, @Param("id") id: string, @Body() body: unknown, @ReqCtx() ctx: RequestCtx) {
+  update(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @Body() body: unknown,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     return this.sites.updateSite(p, Id.parse(id), SiteInput.parse(body), ctx);
   }
@@ -113,7 +133,11 @@ export class SitesController {
   @Post(":id/restore")
   @HttpCode(200)
   @Requires("sites.write")
-  async restore(@CurrentPrincipal() p: Principal, @Param("id") id: string, @ReqCtx() ctx: RequestCtx) {
+  async restore(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     await this.sites.restoreSite(p, Id.parse(id), ctx);
     return { ok: true };
@@ -121,7 +145,12 @@ export class SitesController {
 
   @Post(":id/posts")
   @Requires("sites.write")
-  createPost(@CurrentPrincipal() p: Principal, @Param("id") id: string, @Body() body: unknown, @ReqCtx() ctx: RequestCtx) {
+  createPost(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @Body() body: unknown,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     return this.sites.createPost(p, Id.parse(id), PostInput.parse(body), ctx);
   }
@@ -143,14 +172,23 @@ export class PostsController {
 
   @Put(":id")
   @Requires("sites.write")
-  update(@CurrentPrincipal() p: Principal, @Param("id") id: string, @Body() body: unknown, @ReqCtx() ctx: RequestCtx) {
+  update(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @Body() body: unknown,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     return this.sites.updatePost(p, Id.parse(id), PostInput.parse(body), ctx);
   }
 
   @Delete(":id")
   @Requires("sites.write")
-  async remove(@CurrentPrincipal() p: Principal, @Param("id") id: string, @ReqCtx() ctx: RequestCtx) {
+  async remove(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     await this.sites.removePost(p, Id.parse(id), ctx);
     return { ok: true };
@@ -158,7 +196,12 @@ export class PostsController {
 
   @Post(":id/checkpoints")
   @Requires("sites.write")
-  createCheckpoint(@CurrentPrincipal() p: Principal, @Param("id") id: string, @Body() body: unknown, @ReqCtx() ctx: RequestCtx) {
+  createCheckpoint(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @Body() body: unknown,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     return this.sites.createCheckpoint(p, Id.parse(id), CheckpointInput.parse(body), ctx);
   }
@@ -172,7 +215,12 @@ export class CheckpointsController {
 
   @Put(":id")
   @Requires("sites.write")
-  async update(@CurrentPrincipal() p: Principal, @Param("id") id: string, @Body() body: unknown, @ReqCtx() ctx: RequestCtx) {
+  async update(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @Body() body: unknown,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     await this.sites.updateCheckpoint(p, Id.parse(id), CheckpointUpdate.parse(body), ctx);
     return { ok: true };
@@ -180,7 +228,11 @@ export class CheckpointsController {
 
   @Delete(":id")
   @Requires("sites.write")
-  async remove(@CurrentPrincipal() p: Principal, @Param("id") id: string, @ReqCtx() ctx: RequestCtx) {
+  async remove(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     await this.sites.removeCheckpoint(p, Id.parse(id), ctx);
     return { ok: true };

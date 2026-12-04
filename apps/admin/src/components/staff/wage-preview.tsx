@@ -14,7 +14,10 @@ export function dailyWagePreview(
   currency: string,
   today: Date,
   scheduledWorkDays?: number,
-): { ok: true; daily: bigint; divisor: number; estimate: boolean; salary: bigint } | { ok: false; message: string } | null {
+):
+  | { ok: true; daily: bigint; divisor: number; estimate: boolean; salary: bigint }
+  | { ok: false; message: string }
+  | null {
   if (!salaryText.trim()) return null;
   const s = parseSalary(salaryText, currency);
   if (!s.ok) return { ok: false, message: s.message };
@@ -28,7 +31,13 @@ export function dailyWagePreview(
     scheduledWorkDays: scheduledWorkDays && scheduledWorkDays > 0 ? scheduledWorkDays : 26,
   });
   if (!w.ok) return null;
-  return { ok: true, daily: w.amountMinor, divisor: w.divisor, estimate: w.estimate, salary: s.minor };
+  return {
+    ok: true,
+    daily: w.amountMinor,
+    divisor: w.divisor,
+    estimate: w.estimate,
+    salary: s.minor,
+  };
 }
 
 export function WagePreview({
@@ -50,9 +59,14 @@ export function WagePreview({
   if (!r.ok) return <p className="text-sm font-medium text-status-danger-fg">{r.message}</p>;
   return (
     <p className="rounded-md bg-muted px-3 py-2 text-sm" aria-live="polite">
-      <span className="font-semibold">{t("dailyThisMonth", { amount: showMoney(r.daily, currency, locale) })}</span>{" "}
+      <span className="font-semibold">
+        {t("dailyThisMonth", { amount: showMoney(r.daily, currency, locale) })}
+      </span>{" "}
       <span className="text-muted-foreground">
-        {t(r.estimate ? "divisorEstimate" : "divisor", { salary: showMoney(r.salary, currency, locale), days: r.divisor })}
+        {t(r.estimate ? "divisorEstimate" : "divisor", {
+          salary: showMoney(r.salary, currency, locale),
+          days: r.divisor,
+        })}
       </span>
     </p>
   );

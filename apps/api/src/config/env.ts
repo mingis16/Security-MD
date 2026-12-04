@@ -78,7 +78,11 @@ export const EnvSchema = z
     COOKIE_SECURE: env.COOKIE_SECURE ?? env.NODE_ENV === "production",
     STORAGE_PROVIDER:
       env.STORAGE_PROVIDER ??
-      (env.S3_ENDPOINT && env.NODE_ENV !== "test" ? "s3" : env.NODE_ENV === "production" ? "none" : "memory"),
+      (env.S3_ENDPOINT && env.NODE_ENV !== "test"
+        ? "s3"
+        : env.NODE_ENV === "production"
+          ? "none"
+          : "memory"),
     QUEUE_PROVIDER: env.QUEUE_PROVIDER ?? (env.NODE_ENV === "test" ? "memory" : "bull"),
   }))
   .superRefine((env, ctx) => {
@@ -103,12 +107,20 @@ export const EnvSchema = z
     if (env.STORAGE_PROVIDER === "s3") {
       for (const key of ["S3_ENDPOINT", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"] as const) {
         if (!env[key]) {
-          ctx.addIssue({ code: "custom", path: [key], message: "is required when STORAGE_PROVIDER=s3" });
+          ctx.addIssue({
+            code: "custom",
+            path: [key],
+            message: "is required when STORAGE_PROVIDER=s3",
+          });
         }
       }
     }
     if (env.NODE_ENV === "production" && env.STORAGE_PROVIDER === "memory") {
-      ctx.addIssue({ code: "custom", path: ["STORAGE_PROVIDER"], message: "memory is for tests only" });
+      ctx.addIssue({
+        code: "custom",
+        path: ["STORAGE_PROVIDER"],
+        message: "memory is for tests only",
+      });
     }
     if (env.MAIL_PROVIDER === "smtp" && !env.SMTP_HOST) {
       ctx.addIssue({

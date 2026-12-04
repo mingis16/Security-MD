@@ -28,7 +28,16 @@ export function dockerAvailable(): boolean {
   }
 }
 
-const MIGRATIONS = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "packages", "db", "migrations");
+const MIGRATIONS = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "..",
+  "..",
+  "packages",
+  "db",
+  "migrations",
+);
 
 /** A browser-like cookie jar per person, so each actor has their own session + CSRF token. */
 export class Actor {
@@ -40,7 +49,8 @@ export class Actor {
       const eq = pair!.indexOf("=");
       const name = pair!.slice(0, eq).trim();
       const value = pair!.slice(eq + 1).trim();
-      const expired = !value || attrs.some((a) => /max-age=0/i.test(a) || /expires=thu, 01 jan 1970/i.test(a));
+      const expired =
+        !value || attrs.some((a) => /max-age=0/i.test(a) || /expires=thu, 01 jan 1970/i.test(a));
       if (expired) this.jar.delete(name);
       else this.jar.set(name, value);
     }
@@ -54,7 +64,8 @@ export class Actor {
   }
 }
 
-export const totp = (secret: string, offset = 0) => hotp(base32Decode(secret), totpStep(Date.now()) + offset);
+export const totp = (secret: string, offset = 0) =>
+  hotp(base32Decode(secret), totpStep(Date.now()) + offset);
 
 export interface Stack {
   app: NestFastifyApplication;
@@ -136,20 +147,48 @@ export async function startStack(): Promise<Stack> {
 export function client(stack: Stack) {
   const { http } = stack;
   const get = (a: Actor, url: string) => request(http).get(url).set("cookie", a.cookie);
-  const send = (a: Actor, method: "post" | "put" | "patch" | "delete", url: string, body?: object) =>
-    request(http)[method](url).set("cookie", a.cookie).set("x-csrf-token", a.csrf).send(body ?? {});
-  const upload = (a: Actor, method: "post" | "put", url: string, contentType: string, body: Buffer, fileName?: string) => {
-    const r = request(http)[method](url).set("cookie", a.cookie).set("x-csrf-token", a.csrf).set("content-type", contentType);
+  const send = (
+    a: Actor,
+    method: "post" | "put" | "patch" | "delete",
+    url: string,
+    body?: object,
+  ) =>
+    request(http)
+      [method](url)
+      .set("cookie", a.cookie)
+      .set("x-csrf-token", a.csrf)
+      .send(body ?? {});
+  const upload = (
+    a: Actor,
+    method: "post" | "put",
+    url: string,
+    contentType: string,
+    body: Buffer,
+    fileName?: string,
+  ) => {
+    const r = request(http)
+      [method](url)
+      .set("cookie", a.cookie)
+      .set("x-csrf-token", a.csrf)
+      .set("content-type", contentType);
     if (fileName) r.set("x-file-name", encodeURIComponent(fileName));
     return r.send(body);
   };
 
   /** Full web sign-in including MFA (set up on first sign-in). Returns the TOTP secret. */
-  async function webLogin(a: Actor, base: "/v1/auth" | "/v1/platform/auth", email: string, password: string) {
+  async function webLogin(
+    a: Actor,
+    base: "/v1/auth" | "/v1/platform/auth",
+    email: string,
+    password: string,
+  ) {
     const r = await request(http).post(`${base}/login`).send({ email, password }).expect(200);
     if (r.body.next === "done") return a.absorb(r) && "";
     expect(r.body.next).toBe("mfa_setup");
-    const s = await request(http).post(`${base}/mfa/setup`).send({ mfaToken: r.body.mfaToken }).expect(200);
+    const s = await request(http)
+      .post(`${base}/mfa/setup`)
+      .send({ mfaToken: r.body.mfaToken })
+      .expect(200);
     const c = await request(http)
       .post(`${base}/mfa/confirm`)
       .send({ mfaToken: r.body.mfaToken, code: totp(s.body.secret) })

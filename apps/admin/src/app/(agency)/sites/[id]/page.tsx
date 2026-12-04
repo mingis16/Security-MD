@@ -16,7 +16,10 @@ export default function SitePage() {
   const tc = useTranslations("common");
   const { id } = useParams<{ id: string }>();
   const [created, setCreated] = useState(false);
-  useEffect(() => setCreated(new URLSearchParams(window.location.search).get("created") === "1"), []);
+  useEffect(
+    () => setCreated(new URLSearchParams(window.location.search).get("created") === "1"),
+    [],
+  );
   const [site, setSite] = useState<SiteDetail | null>(null);
   const [version, setVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +36,10 @@ export default function SitePage() {
 
   return (
     <div className="max-w-4xl">
-      <Link href="/sites" className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground [&_svg]:size-4">
+      <Link
+        href="/sites"
+        className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground [&_svg]:size-4"
+      >
         <ArrowLeft aria-hidden />
         {t("title")}
       </Link>
@@ -43,7 +49,11 @@ export default function SitePage() {
         <FormError message={error} />
       </div>
       {/* Re-mount after each load so the forms show what was saved. */}
-      {site ? <SiteEditor key={version} site={site} onSaved={load} /> : <Skeleton className="h-96 w-full" />}
+      {site ? (
+        <SiteEditor key={version} site={site} onSaved={load} />
+      ) : (
+        <Skeleton className="h-96 w-full" />
+      )}
     </div>
   );
 }

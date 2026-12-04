@@ -16,7 +16,11 @@ export class RosterProcessor extends WorkerHost {
 
   async process(_job: Job): Promise<TopUpResult> {
     const r = await topUpRosters(this.dbs.platform, this.dbs.app);
-    if (r.failedTenants.length) this.logger.error({ failedTenants: r.failedTenants }, "roster top-up failed for some companies");
+    if (r.failedTenants.length)
+      this.logger.error(
+        { failedTenants: r.failedTenants },
+        "roster top-up failed for some companies",
+      );
     this.logger.log(r, "roster top-up done");
     return r;
   }

@@ -55,7 +55,12 @@ export class RosterTemplatesController {
 
   @Put(":id")
   @Requires("schedule.write")
-  update(@CurrentPrincipal() p: Principal, @Param("id") id: string, @Body() body: unknown, @ReqCtx() ctx: RequestCtx) {
+  update(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @Body() body: unknown,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     return this.schedule.updateTemplate(p, Id.parse(id), RosterTemplateInput.parse(body), ctx);
   }
@@ -70,7 +75,12 @@ export class RosterTemplatesController {
   @Post(":id/generate")
   @HttpCode(200)
   @Requires("schedule.write")
-  generate(@CurrentPrincipal() p: Principal, @Param("id") id: string, @Body() body: unknown, @ReqCtx() ctx: RequestCtx) {
+  generate(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @Body() body: unknown,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     return this.schedule.regenerate(p, Id.parse(id), GenerateBody.parse(body ?? {}).weeks, ctx);
   }
@@ -115,14 +125,23 @@ export class ShiftsController {
 
   @Put(":id")
   @Requires("schedule.write")
-  update(@CurrentPrincipal() p: Principal, @Param("id") id: string, @Body() body: unknown, @ReqCtx() ctx: RequestCtx) {
+  update(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @Body() body: unknown,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     return this.schedule.updateShift(p, Id.parse(id), ShiftPatch.parse(body), ctx);
   }
 
   @Delete(":id")
   @Requires("schedule.write")
-  async cancel(@CurrentPrincipal() p: Principal, @Param("id") id: string, @ReqCtx() ctx: RequestCtx) {
+  async cancel(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     await this.schedule.cancelShift(p, Id.parse(id), ctx);
     return { ok: true };
@@ -135,7 +154,12 @@ export class ShiftsController {
   @Post(":id/assignments")
   @HttpCode(200)
   @Requires("schedule.write")
-  assign(@CurrentPrincipal() p: Principal, @Param("id") id: string, @Body() body: unknown, @ReqCtx() ctx: RequestCtx) {
+  assign(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @Body() body: unknown,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     const b = AssignBody.parse(body);
     return this.schedule.assign(p, Id.parse(id), b.guardId, b.confirm, ctx);
@@ -150,7 +174,11 @@ export class AssignmentsController {
 
   @Delete(":id")
   @Requires("schedule.write")
-  async remove(@CurrentPrincipal() p: Principal, @Param("id") id: string, @ReqCtx() ctx: RequestCtx) {
+  async remove(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     await this.schedule.unassign(p, Id.parse(id), ctx);
     return { ok: true };
@@ -159,7 +187,12 @@ export class AssignmentsController {
   @Post(":id/move")
   @HttpCode(200)
   @Requires("schedule.write")
-  move(@CurrentPrincipal() p: Principal, @Param("id") id: string, @Body() body: unknown, @ReqCtx() ctx: RequestCtx) {
+  move(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @Body() body: unknown,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     const b = MoveBody.parse(body);
     return this.schedule.move(p, Id.parse(id), b.shiftId, b.confirm, ctx);
@@ -168,7 +201,12 @@ export class AssignmentsController {
   @Post(":id/second-shift")
   @HttpCode(200)
   @Requires("schedule.write")
-  secondShift(@CurrentPrincipal() p: Principal, @Param("id") id: string, @Body() body: unknown, @ReqCtx() ctx: RequestCtx) {
+  secondShift(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @Body() body: unknown,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     const b = SecondShiftBody.parse(body ?? {});
     return this.schedule.secondShift(p, Id.parse(id), b.durationMinutes, b.confirm, ctx);

@@ -63,6 +63,9 @@ tools/simulator     guard simulator (Phase 6)
 - **pnpm 12** reads settings from `pnpm-workspace.yaml`, not `.npmrc`: `nodeLinker: hoisted` (React Native needs a flat `node_modules`) and `allowBuilds` (approved install scripts).
 - **API and worker are ES modules** (`"type": "module"`, TS `NodeNext`), so relative imports end in `.js`. NestJS injection needs real (non-type) imports for injected classes; ESLint is configured for decorator metadata.
 - **Auth in code:** every API route needs sign-in unless marked `@Public()`. Use `@Requires(...permissions)` (matrix in `packages/shared/src/permissions.ts`) and `@ForKind("tenant" | "platform")`. Tenant data goes through `TenantDb.run(tenantId, tx => …)` and is audited with `AuditService.record(tx, …)` in the same transaction. Cross-tenant access goes only through `PlatformDb.run(auditInfo, tx => …)`.
+- **Site scoping (Phase 2):** SUPERVISOR and CLIENT_VIEWER see only their sites. Every list or read of sites, shifts or staff must go through `SiteScope` (`siteCondition`, `assertSite`, `staffCondition`); `null` from `siteIds()` means "not scoped" and `[]` means "sees nothing" (D-026).
+- **Files** go through the `Storage` interface with keys from `tenantKey(tenantId, …)`. Never accept a storage key from the browser.
+- **Roster maths** (`expandRoster`, `checkConflicts`, `resolvePatrolSettings`, `payroll.dailyWage`) live in `packages/shared` and are used by both the API and the UI, so previews match what is saved.
 - **New tenant table checklist:** `tenant_id uuid not null`, `call app.enable_tenant_rls(...)`, indexes lead with `tenant_id`, and a fixture in `packages/db/test/isolation.int.test.ts` (the suite fails without one).
 
 ## Environment notes

@@ -4,7 +4,9 @@ import { parseCsv, parseXlsx, readSheet, XLSX_TYPE } from "../src/staff/spreadsh
 
 describe("parseCsv", () => {
   it("reads quoted fields, escaped quotes and CRLF", () => {
-    const rows = parseCsv('Full name,Badge number\r\n"Kamara, Ibrahim",G-1\r\n"Say ""hi""",G-2\r\n');
+    const rows = parseCsv(
+      'Full name,Badge number\r\n"Kamara, Ibrahim",G-1\r\n"Say ""hi""",G-2\r\n',
+    );
     expect(rows).toEqual([
       ["Full name", "Badge number"],
       ["Kamara, Ibrahim", "G-1"],
@@ -47,7 +49,12 @@ describe("parseXlsx", () => {
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet("Staff");
     ws.addRow(["Full name", "Badge number", "Start date", "Monthly salary"]);
-    ws.addRow(["Fatmata", "G-10", new Date(Date.UTC(2026, 10, 3)), { formula: "1000+500", result: 1500 }]);
+    ws.addRow([
+      "Fatmata",
+      "G-10",
+      new Date(Date.UTC(2026, 10, 3)),
+      { formula: "1000+500", result: 1500 },
+    ]);
     const buf = Buffer.from(await wb.xlsx.writeBuffer());
     const rows = await parseXlsx(buf);
     expect(rows).toEqual([

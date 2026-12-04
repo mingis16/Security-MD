@@ -33,16 +33,29 @@ export class ImportsService {
     private readonly queue: JobQueue,
   ) {}
 
-  async upload(p: TenantPrincipal, fileName: string, contentType: string, body: Buffer, ctx: RequestCtx) {
+  async upload(
+    p: TenantPrincipal,
+    fileName: string,
+    contentType: string,
+    body: Buffer,
+    ctx: RequestCtx,
+  ) {
     if (body.length === 0) throw new AppProblem("VALIDATION_FAILED", "The file is empty");
-    if (body.length > MAX_IMPORT_BYTES) throw new AppProblem("VALIDATION_FAILED", "The file is too big (most: 5 MB)");
+    if (body.length > MAX_IMPORT_BYTES)
+      throw new AppProblem("VALIDATION_FAILED", "The file is too big (most: 5 MB)");
     const sheet = await readSheet(fileName, contentType, body);
     if (!sheet) {
-      throw new AppProblem("VALIDATION_FAILED", "We can't read this file. Save it as .xlsx or .csv and try again");
+      throw new AppProblem(
+        "VALIDATION_FAILED",
+        "We can't read this file. Save it as .xlsx or .csv and try again",
+      );
     }
     if (sheet.length < 2) throw new AppProblem("VALIDATION_FAILED", "The file has no staff rows");
     if (sheet.length - 1 > MAX_IMPORT_ROWS) {
-      throw new AppProblem("VALIDATION_FAILED", `The file has too many rows (most: ${MAX_IMPORT_ROWS})`);
+      throw new AppProblem(
+        "VALIDATION_FAILED",
+        `The file has too many rows (most: ${MAX_IMPORT_ROWS})`,
+      );
     }
 
     const { columns, missing, unknown } = mapImportHeaders(sheet[0]!);
@@ -71,13 +84,21 @@ export class ImportsService {
         }
         const dupBadge = seenBadge.get(r.value.badgeNumber);
         if (dupBadge) {
-          errors.push({ row: rowNo, column: "Badge number", message: `Same badge number as row ${dupBadge}` });
+          errors.push({
+            row: rowNo,
+            column: "Badge number",
+            message: `Same badge number as row ${dupBadge}`,
+          });
           return;
         }
         if (r.value.phone) {
           const dupPhone = seenPhone.get(r.value.phone);
           if (dupPhone) {
-            errors.push({ row: rowNo, column: "Phone", message: `Same phone number as row ${dupPhone}` });
+            errors.push({
+              row: rowNo,
+              column: "Phone",
+              message: `Same phone number as row ${dupPhone}`,
+            });
             return;
           }
           seenPhone.set(r.value.phone, rowNo);
@@ -120,12 +141,20 @@ export class ImportsService {
         }
         const owner = r.phone ? phoneOwner.get(r.phone) : undefined;
         if (owner !== undefined && owner !== r.badgeNumber) {
-          errors.push({ row: r.row, column: "Phone", message: "This phone number is already used by someone else" });
+          errors.push({
+            row: r.row,
+            column: "Phone",
+            message: "This phone number is already used by someone else",
+          });
           continue;
         }
         const role = existingRole.get(r.badgeNumber);
         if (role && role !== "GUARD") {
-          errors.push({ row: r.row, column: "Badge number", message: "This badge number belongs to someone who is not a guard" });
+          errors.push({
+            row: r.row,
+            column: "Badge number",
+            message: "This badge number belongs to someone who is not a guard",
+          });
           continue;
         }
         valid.push(r);
@@ -145,7 +174,11 @@ export class ImportsService {
       };
 
       const id = newId();
-      const key = tenantKey(p.tenantId, "imports", `${id}${fileName.toLowerCase().endsWith(".xlsx") ? ".xlsx" : ".csv"}`);
+      const key = tenantKey(
+        p.tenantId,
+        "imports",
+        `${id}${fileName.toLowerCase().endsWith(".xlsx") ? ".xlsx" : ".csv"}`,
+      );
       await this.storage.put(key, body, contentType || "application/octet-stream");
       await tx.insert(schema.importJobs).values({
         id,
@@ -238,11 +271,7 @@ export class ImportsService {
 
   async list(p: TenantPrincipal) {
     const rows = await this.tenantDb.run(p.tenantId, (tx) =>
-      tx
-        .select()
-        .from(schema.importJobs)
-        .orderBy(desc(schema.importJobs.createdAt))
-        .limit(20),
+      tx.select().from(schema.importJobs).orderBy(desc(schema.importJobs.createdAt)).limit(20),
     );
     return rows.map((j) => ({ ...this.view(j), errors: [], sample: [] }));
   }
@@ -258,7 +287,10 @@ export class ImportsService {
     });
     if (!j) throw new AppProblem("NOT_FOUND");
     const q = (s: string | number) => `"${String(s).replace(/"/g, '""')}"`;
-    return ["Row,Column,Problem", ...j.errors.map((e) => [q(e.row), q(e.column), q(e.message)].join(","))].join("\n");
+    return [
+      "Row,Column,Problem",
+      ...j.errors.map((e) => [q(e.row), q(e.column), q(e.message)].join(",")),
+    ].join("\n");
   }
 
   /** Start the import. The worker does the work; the page polls `get` for progress. */

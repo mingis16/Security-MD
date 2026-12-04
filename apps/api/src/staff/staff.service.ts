@@ -12,7 +12,21 @@ import {
   type StaffInput,
   TenantSettings,
 } from "@guardops/shared";
-import { and, asc, count, desc, eq, gte, ilike, isNull, lt, notInArray, or, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  ilike,
+  isNull,
+  lt,
+  notInArray,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { z } from "zod";
 import { AuditService, diff } from "../audit/audit.service.js";
 import type { RequestCtx, TenantPrincipal } from "../auth/principal.js";
@@ -47,7 +61,8 @@ function uniqueError(err: unknown): never {
 }
 
 /** Minor units → digit string for JSON (bigint can't be sent as-is). */
-const minor = (v: bigint | null | undefined) => (v === null || v === undefined ? null : v.toString());
+const minor = (v: bigint | null | undefined) =>
+  v === null || v === undefined ? null : v.toString();
 
 /**
  * Staff = guards (spec §12.2 Staff). Web users (owners, supervisors…) are managed in Users & roles.
@@ -63,7 +78,14 @@ export class StaffService {
     private readonly sessions: SessionsService,
   ) {}
 
-  private record(tx: Tx, p: TenantPrincipal, ctx: RequestCtx, action: string, targetId: string, data: Record<string, unknown> = {}) {
+  private record(
+    tx: Tx,
+    p: TenantPrincipal,
+    ctx: RequestCtx,
+    action: string,
+    targetId: string,
+    data: Record<string, unknown> = {},
+  ) {
     return this.audit.record(tx, {
       tenantId: p.tenantId,
       actor: { type: "user", id: p.userId },
@@ -77,7 +99,11 @@ export class StaffService {
 
   private async company(tx: Tx) {
     const [t] = await tx
-      .select({ settings: schema.tenants.settings, timezone: schema.tenants.timezone, currency: schema.tenants.currency })
+      .select({
+        settings: schema.tenants.settings,
+        timezone: schema.tenants.timezone,
+        currency: schema.tenants.currency,
+      })
       .from(schema.tenants);
     if (!t) throw new AppProblem("NOT_FOUND");
     return { ...t, settings: TenantSettings.parse(t.settings ?? {}) };
@@ -87,7 +113,11 @@ export class StaffService {
     const showPay = can(p.role, "pay.read");
     return this.tenantDb.run(p.tenantId, async (tx) => {
       const ids = await this.scope.siteIds(tx, p);
-      const where: (SQL | undefined)[] = [eq(u.role, "GUARD"), isNull(u.deletedAt), this.scope.staffCondition(ids)];
+      const where: (SQL | undefined)[] = [
+        eq(u.role, "GUARD"),
+        isNull(u.deletedAt),
+        this.scope.staffCondition(ids),
+      ];
       if (q.status !== "all") where.push(eq(u.status, q.status));
       if (q.siteId) where.push(eq(u.homeSiteId, q.siteId));
       if (q.q) {
@@ -95,8 +125,15 @@ export class StaffService {
         where.push(or(ilike(u.fullName, like), ilike(u.badgeNumber, like), ilike(u.phone, like)));
       }
       const order =
-        q.sort === "badge" ? [asc(u.badgeNumber)] : q.sort === "newest" ? [desc(u.createdAt)] : [asc(u.fullName), asc(u.id)];
-      const [total] = await tx.select({ n: count() }).from(u).where(and(...where));
+        q.sort === "badge"
+          ? [asc(u.badgeNumber)]
+          : q.sort === "newest"
+            ? [desc(u.createdAt)]
+            : [asc(u.fullName), asc(u.id)];
+      const [total] = await tx
+        .select({ n: count() })
+        .from(u)
+        .where(and(...where));
       const rows = await tx
         .select({
           id: u.id,
@@ -110,7 +147,9 @@ export class StaffService {
           lastLoginAt: u.lastLoginAt,
           hasDevice: sql<boolean>`EXISTS (SELECT 1 FROM devices d WHERE d.user_id = ${u.id} AND d.revoked_at IS NULL)`,
           ...(showPay && {
-            monthlySalaryMinor: sql<string | null>`(SELECT c.amount_minor::text FROM staff_compensation c
+            monthlySalaryMinor: sql<
+              string | null
+            >`(SELECT c.amount_minor::text FROM staff_compensation c
               WHERE c.user_id = ${u.id} AND c.effective_from <= current_date
               ORDER BY c.effective_from DESC, c.created_at DESC LIMIT 1)`,
           }),
@@ -125,11 +164,23 @@ export class StaffService {
     });
   }
 
-  private async loadGuard(tx: Tx, p: TenantPrincipal, id: string, opts: { includeRemoved?: boolean } = {}) {
+  private async loadGuard(
+    tx: Tx,
+    p: TenantPrincipal,
+    id: string,
+    opts: { includeRemoved?: boolean } = {},
+  ) {
     const ids = await this.scope.siteIds(tx, p);
-    const where: (SQL | undefined)[] = [eq(u.id, id), eq(u.role, "GUARD"), this.scope.staffCondition(ids)];
+    const where: (SQL | undefined)[] = [
+      eq(u.id, id),
+      eq(u.role, "GUARD"),
+      this.scope.staffCondition(ids),
+    ];
     if (!opts.includeRemoved) where.push(isNull(u.deletedAt));
-    const [g] = await tx.select().from(u).where(and(...where));
+    const [g] = await tx
+      .select()
+      .from(u)
+      .where(and(...where));
     if (!g) throw new AppProblem("NOT_FOUND");
     return g;
   }
@@ -138,11 +189,19 @@ export class StaffService {
     return this.tenantDb.run(p.tenantId, async (tx) => {
       const g = await this.loadGuard(tx, p, id);
       const [device] = await tx
-        .select({ model: schema.devices.model, platform: schema.devices.platform, boundAt: schema.devices.boundAt, lastSeenAt: schema.devices.lastSeenAt })
+        .select({
+          model: schema.devices.model,
+          platform: schema.devices.platform,
+          boundAt: schema.devices.boundAt,
+          lastSeenAt: schema.devices.lastSeenAt,
+        })
         .from(schema.devices)
         .where(and(eq(schema.devices.userId, id), isNull(schema.devices.revokedAt)));
       const [site] = g.homeSiteId
-        ? await tx.select({ name: schema.sites.name }).from(schema.sites).where(eq(schema.sites.id, g.homeSiteId))
+        ? await tx
+            .select({ name: schema.sites.name })
+            .from(schema.sites)
+            .where(eq(schema.sites.id, g.homeSiteId))
         : [];
       return {
         id: g.id,
@@ -189,7 +248,10 @@ export class StaffService {
   create(p: TenantPrincipal, input: StaffInput, ctx: RequestCtx) {
     return this.tenantDb.run(p.tenantId, async (tx) => {
       const id = await this.insertGuard(tx, p, input);
-      await this.record(tx, p, ctx, "staff.created", id, { fullName: input.fullName, badgeNumber: input.badgeNumber });
+      await this.record(tx, p, ctx, "staff.created", id, {
+        fullName: input.fullName,
+        badgeNumber: input.badgeNumber,
+      });
       return { id };
     });
   }
@@ -215,7 +277,14 @@ export class StaffService {
         const parsed = parseSalary(input.monthlySalary, company.currency);
         if (!parsed.ok) throw fieldError(["monthlySalary"], parsed.message);
         const from = payPeriodStart(new Date(), company.timezone);
-        await this.insertSalary(tx, p, ctx, id, { amount: parsed.minor, effectiveFrom: from, reason: null, allowances: [], currency: company.currency, first: true });
+        await this.insertSalary(tx, p, ctx, id, {
+          amount: parsed.minor,
+          effectiveFrom: from,
+          reason: null,
+          allowances: [],
+          currency: company.currency,
+          first: true,
+        });
         salaryMinor = parsed.minor.toString();
       }
       let shiftsAssigned = 0;
@@ -223,14 +292,22 @@ export class StaffService {
         const [tpl] = await tx
           .select()
           .from(schema.rosterTemplates)
-          .where(and(eq(schema.rosterTemplates.id, input.rosterTemplateId), isNull(schema.rosterTemplates.deletedAt)));
+          .where(
+            and(
+              eq(schema.rosterTemplates.id, input.rosterTemplateId),
+              isNull(schema.rosterTemplates.deletedAt),
+            ),
+          );
         if (!tpl) throw fieldError(["rosterTemplateId"], "Pick a shift pattern from the list");
         await this.scope.assertSite(tx, p, tpl.siteId);
         await tx
           .update(schema.rosterTemplates)
           .set({ guardIds: [...tpl.guardIds, id] })
           .where(eq(schema.rosterTemplates.id, tpl.id));
-        const [site] = await tx.select({ timezone: schema.sites.timezone }).from(schema.sites).where(eq(schema.sites.id, tpl.siteId));
+        const [site] = await tx
+          .select({ timezone: schema.sites.timezone })
+          .from(schema.sites)
+          .where(eq(schema.sites.id, tpl.siteId));
         const today = localDateOf(new Date(), site?.timezone ?? company.timezone);
         const r = await generateRoster(tx, {
           tenantId: p.tenantId,
@@ -273,8 +350,11 @@ export class StaffService {
       } catch (err) {
         uniqueError(err);
       }
-      const pick = (r: Record<string, unknown>) => Object.fromEntries(Object.keys(patch).map((k) => [k, r[k]]));
-      await this.record(tx, p, ctx, "staff.updated", id, { changes: diff(pick(before), pick(patch)) });
+      const pick = (r: Record<string, unknown>) =>
+        Object.fromEntries(Object.keys(patch).map((k) => [k, r[k]]));
+      await this.record(tx, p, ctx, "staff.updated", id, {
+        changes: diff(pick(before), pick(patch)),
+      });
       return { id };
     });
   }
@@ -290,7 +370,14 @@ export class StaffService {
         await this.sessions.revokeAllForUser(tx, p.tenantId, id, "disabled");
         cancelled = await this.cancelFutureAssignments(tx, id);
       }
-      await this.record(tx, p, ctx, status === "disabled" ? "staff.disabled" : "staff.enabled", id, { cancelledShifts: cancelled });
+      await this.record(
+        tx,
+        p,
+        ctx,
+        status === "disabled" ? "staff.disabled" : "staff.enabled",
+        id,
+        { cancelledShifts: cancelled },
+      );
       return { id, status, cancelledShifts: cancelled };
     });
   }
@@ -321,9 +408,15 @@ export class StaffService {
       const g = await this.loadGuard(tx, p, id);
       await tx.update(u).set({ deletedAt: new Date(), status: "disabled" }).where(eq(u.id, id));
       await this.sessions.revokeAllForUser(tx, p.tenantId, id, "disabled");
-      await tx.update(schema.devices).set({ revokedAt: new Date() }).where(and(eq(schema.devices.userId, id), isNull(schema.devices.revokedAt)));
+      await tx
+        .update(schema.devices)
+        .set({ revokedAt: new Date() })
+        .where(and(eq(schema.devices.userId, id), isNull(schema.devices.revokedAt)));
       const cancelled = await this.cancelFutureAssignments(tx, id);
-      await this.record(tx, p, ctx, "staff.removed", id, { fullName: g.fullName, cancelledShifts: cancelled });
+      await this.record(tx, p, ctx, "staff.removed", id, {
+        fullName: g.fullName,
+        cancelledShifts: cancelled,
+      });
       return { cancelledShifts: cancelled };
     });
   }
@@ -331,9 +424,12 @@ export class StaffService {
   restore(p: TenantPrincipal, id: string, ctx: RequestCtx) {
     return this.tenantDb.run(p.tenantId, async (tx) => {
       const g = await this.loadGuard(tx, p, id, { includeRemoved: true });
-      if (!g.deletedAt || Date.now() - g.deletedAt.getTime() > RESTORE_WINDOW_MS) throw new AppProblem("NOT_FOUND");
+      if (!g.deletedAt || Date.now() - g.deletedAt.getTime() > RESTORE_WINDOW_MS)
+        throw new AppProblem("NOT_FOUND");
       try {
-        await tx.transaction((sp) => sp.update(u).set({ deletedAt: null, status: "active" }).where(eq(u.id, id)));
+        await tx.transaction((sp) =>
+          sp.update(u).set({ deletedAt: null, status: "active" }).where(eq(u.id, id)),
+        );
       } catch (err) {
         uniqueError(err); // someone else got the badge or phone in the meantime
       }
@@ -373,7 +469,12 @@ export class StaffService {
       const current = history.find((h) => h.effectiveFrom <= today) ?? null;
       const upcoming = history.find((h) => h.effectiveFrom > today) ?? null;
       const [year, month] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))];
-      const scheduledWorkDays = await this.scheduledWorkDays(tx, id, `${today.slice(0, 7)}-01`, company);
+      const scheduledWorkDays = await this.scheduledWorkDays(
+        tx,
+        id,
+        `${today.slice(0, 7)}-01`,
+        company,
+      );
       const wage = current
         ? payroll.dailyWage({
             monthlySalaryMinor: current.amountMinor,
@@ -387,7 +488,10 @@ export class StaffService {
       const creators = new Map<string, string>();
       const creatorIds = [...new Set(history.map((h) => h.createdBy).filter(Boolean))] as string[];
       if (creatorIds.length) {
-        const people = await tx.select({ id: u.id, name: u.fullName }).from(u).where(sql`${u.id} = ANY(${creatorIds}::uuid[])`);
+        const people = await tx
+          .select({ id: u.id, name: u.fullName })
+          .from(u)
+          .where(sql`${u.id} = ANY(${creatorIds}::uuid[])`);
         for (const person of people) creators.set(person.id, person.name);
       }
       return {
@@ -403,10 +507,18 @@ export class StaffService {
           effectiveFrom: current.effectiveFrom,
           allowances: current.allowances,
         },
-        upcoming: upcoming && { amountMinor: minor(upcoming.amountMinor), effectiveFrom: upcoming.effectiveFrom },
+        upcoming: upcoming && {
+          amountMinor: minor(upcoming.amountMinor),
+          effectiveFrom: upcoming.effectiveFrom,
+        },
         dailyWage:
           wage && wage.ok
-            ? { amountMinor: minor(wage.amountMinor), divisor: wage.divisor, method: wage.method, estimate: wage.estimate }
+            ? {
+                amountMinor: minor(wage.amountMinor),
+                divisor: wage.divisor,
+                method: wage.method,
+                estimate: wage.estimate,
+              }
             : wage
               ? { amountMinor: null, reason: wage.reason }
               : null,
@@ -426,17 +538,30 @@ export class StaffService {
   }
 
   /** Work days the guard is scheduled for in the month starting at `monthStart` (for SCHEDULED_SHIFTS). */
-  private async scheduledWorkDays(tx: Tx, guardId: string, monthStart: string, company: { timezone: string; settings: TenantSettings }) {
+  private async scheduledWorkDays(
+    tx: Tx,
+    guardId: string,
+    monthStart: string,
+    company: { timezone: string; settings: TenantSettings },
+  ) {
     const next = `${addDays(monthStart, 32).slice(0, 7)}-01`;
     const rows = await tx
-      .select({ minutes: sql<number>`(extract(epoch from (${schema.shiftAssignments.endAt} - ${schema.shiftAssignments.startAt})) / 60)::int` })
+      .select({
+        minutes: sql<number>`(extract(epoch from (${schema.shiftAssignments.endAt} - ${schema.shiftAssignments.startAt})) / 60)::int`,
+      })
       .from(schema.shiftAssignments)
       .where(
         and(
           eq(schema.shiftAssignments.guardId, guardId),
           notInArray(schema.shiftAssignments.status, ["cancelled", "replaced"]),
-          gte(schema.shiftAssignments.startAt, sql`(${monthStart}::date)::timestamp AT TIME ZONE ${company.timezone}`),
-          lt(schema.shiftAssignments.startAt, sql`(${next}::date)::timestamp AT TIME ZONE ${company.timezone}`),
+          gte(
+            schema.shiftAssignments.startAt,
+            sql`(${monthStart}::date)::timestamp AT TIME ZONE ${company.timezone}`,
+          ),
+          lt(
+            schema.shiftAssignments.startAt,
+            sql`(${next}::date)::timestamp AT TIME ZONE ${company.timezone}`,
+          ),
         ),
       );
     return payroll.countWorkDays(
@@ -450,7 +575,14 @@ export class StaffService {
     p: TenantPrincipal,
     ctx: RequestCtx,
     userId: string,
-    v: { amount: bigint; effectiveFrom: string; reason: string | null; allowances: schema.AllowanceRow[]; currency: string; first: boolean },
+    v: {
+      amount: bigint;
+      effectiveFrom: string;
+      reason: string | null;
+      allowances: schema.AllowanceRow[];
+      currency: string;
+      first: boolean;
+    },
   ) {
     const id = newId();
     await tx.insert(comp).values({
@@ -492,9 +624,15 @@ export class StaffService {
       const allowances: schema.AllowanceRow[] = input.allowances.map((a, i) => {
         const r = parseSalary(a.amount, company.currency);
         if (!r.ok) throw fieldError(["allowances", i, "amount"], r.message);
-        return { kind: a.kind, ...(a.label && { label: a.label }), amountMinor: r.minor.toString() };
+        return {
+          kind: a.kind,
+          ...(a.label && { label: a.label }),
+          amountMinor: r.minor.toString(),
+        };
       });
-      const [{ n }] = (await tx.select({ n: count() }).from(comp).where(eq(comp.userId, id))) as [{ n: number }];
+      const [{ n }] = (await tx.select({ n: count() }).from(comp).where(eq(comp.userId, id))) as [
+        { n: number },
+      ];
       const first = n === 0;
       if (!first && !input.reason) throw fieldError(["reason"], "Say why the salary is changing");
       await this.insertSalary(tx, p, ctx, id, {
@@ -517,10 +655,16 @@ export class StaffService {
 
   setScopes(p: TenantPrincipal, userId: string, siteIds: string[], ctx: RequestCtx) {
     return this.tenantDb.run(p.tenantId, async (tx) => {
-      const [target] = await tx.select({ role: u.role }).from(u).where(and(eq(u.id, userId), isNull(u.deletedAt)));
+      const [target] = await tx
+        .select({ role: u.role })
+        .from(u)
+        .where(and(eq(u.id, userId), isNull(u.deletedAt)));
       if (!target) throw new AppProblem("NOT_FOUND");
       if (target.role !== "SUPERVISOR" && target.role !== "CLIENT_VIEWER") {
-        throw new AppProblem("CONFLICT", "Only supervisors and client viewers are limited to sites");
+        throw new AppProblem(
+          "CONFLICT",
+          "Only supervisors and client viewers are limited to sites",
+        );
       }
       const before = await this.scope.scopesFor(tx, userId);
       await tx.delete(schema.userSiteScopes).where(eq(schema.userSiteScopes.userId, userId));
@@ -528,11 +672,18 @@ export class StaffService {
         try {
           await tx.transaction((sp) =>
             sp.insert(schema.userSiteScopes).values(
-              [...new Set(siteIds)].map((siteId) => ({ id: newId(), tenantId: p.tenantId, userId, siteId, createdBy: p.userId })),
+              [...new Set(siteIds)].map((siteId) => ({
+                id: newId(),
+                tenantId: p.tenantId,
+                userId,
+                siteId,
+                createdBy: p.userId,
+              })),
             ),
           );
         } catch (err) {
-          if (pgError(err).code === "23503") throw fieldError(["siteIds"], "Pick sites from the list");
+          if (pgError(err).code === "23503")
+            throw fieldError(["siteIds"], "Pick sites from the list");
           throw err;
         }
       }

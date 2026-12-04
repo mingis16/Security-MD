@@ -38,7 +38,9 @@ export function QuickAddDrawer({
     monthlySalary: "",
     preferredLanguage: "en" as (typeof STAFF_LANGUAGES)[number],
   });
-  const [patterns, setPatterns] = useState<{ id: string; name: string; startTime: string; durationMinutes: number }[]>([]);
+  const [patterns, setPatterns] = useState<
+    { id: string; name: string; startTime: string; durationMinutes: number }[]
+  >([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fe, setFe] = useState<Record<string, string>>({});
@@ -48,7 +50,9 @@ export function QuickAddDrawer({
       setPatterns([]);
       return;
     }
-    api<typeof patterns>(`/v1/roster-templates?siteId=${d.homeSiteId}`).then(setPatterns).catch(() => setPatterns([]));
+    api<typeof patterns>(`/v1/roster-templates?siteId=${d.homeSiteId}`)
+      .then(setPatterns)
+      .catch(() => setPatterns([]));
   }, [d.homeSiteId]);
 
   useEffect(() => {
@@ -67,7 +71,11 @@ export function QuickAddDrawer({
         method: "POST",
         body: { ...d, monthlySalary: canPay ? d.monthlySalary : "" },
       });
-      onAdded(r.shiftsAssigned ? t("addedWithShifts", { name: d.fullName, count: r.shiftsAssigned }) : t("added", { name: d.fullName }));
+      onAdded(
+        r.shiftsAssigned
+          ? t("addedWithShifts", { name: d.fullName, count: r.shiftsAssigned })
+          : t("added", { name: d.fullName }),
+      );
     } catch (err) {
       if (err instanceof ApiError) setFe(err.fieldErrors);
       setError(errorText(err, tc("error"), tc("offline")));
@@ -76,7 +84,8 @@ export function QuickAddDrawer({
     }
   }
 
-  const set = (k: keyof typeof d) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setD({ ...d, [k]: e.target.value });
+  const set = (k: keyof typeof d) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setD({ ...d, [k]: e.target.value });
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-black/40" onClick={onClose}>
@@ -91,25 +100,58 @@ export function QuickAddDrawer({
           <h2 id="quick-add-title" className="text-xl font-bold">
             {t("title")}
           </h2>
-          <Button size="icon" variant="ghost" icon={X} aria-label={tc("cancel")} onClick={onClose} />
+          <Button
+            size="icon"
+            variant="ghost"
+            icon={X}
+            aria-label={tc("cancel")}
+            onClick={onClose}
+          />
         </div>
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <Field label={ts("name")} error={fe.fullName}>
-            {({ inputId, invalid }) => <Input id={inputId} autoFocus aria-invalid={invalid || undefined} value={d.fullName} onChange={set("fullName")} />}
+            {({ inputId, invalid }) => (
+              <Input
+                id={inputId}
+                autoFocus
+                aria-invalid={invalid || undefined}
+                value={d.fullName}
+                onChange={set("fullName")}
+              />
+            )}
           </Field>
           <Field label={ts("badge")} hint={t("badgeHint")} error={fe.badgeNumber}>
             {({ inputId, invalid, describedBy }) => (
-              <Input id={inputId} aria-describedby={describedBy} aria-invalid={invalid || undefined} value={d.badgeNumber} onChange={set("badgeNumber")} />
+              <Input
+                id={inputId}
+                aria-describedby={describedBy}
+                aria-invalid={invalid || undefined}
+                value={d.badgeNumber}
+                onChange={set("badgeNumber")}
+              />
             )}
           </Field>
           <Field label={ts("phone")} hint={t("phoneHint")} error={fe.phone}>
             {({ inputId, invalid, describedBy }) => (
-              <Input id={inputId} type="tel" aria-describedby={describedBy} aria-invalid={invalid || undefined} value={d.phone} onChange={set("phone")} />
+              <Input
+                id={inputId}
+                type="tel"
+                aria-describedby={describedBy}
+                aria-invalid={invalid || undefined}
+                value={d.phone}
+                onChange={set("phone")}
+              />
             )}
           </Field>
           <Field label={ts("homeSite")} hint={t("siteHint")} error={fe.homeSiteId}>
             {({ inputId, describedBy }) => (
-              <select id={inputId} aria-describedby={describedBy} className="h-11 rounded-md border border-input bg-card px-3" value={d.homeSiteId} onChange={set("homeSiteId")}>
+              <select
+                id={inputId}
+                aria-describedby={describedBy}
+                className="h-11 rounded-md border border-input bg-card px-3"
+                value={d.homeSiteId}
+                onChange={set("homeSiteId")}
+              >
                 <option value="">{t("noSite")}</option>
                 {sites.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -122,7 +164,13 @@ export function QuickAddDrawer({
           {patterns.length ? (
             <Field label={t("pattern")} hint={t("patternHint")} error={fe.rosterTemplateId}>
               {({ inputId, describedBy }) => (
-                <select id={inputId} aria-describedby={describedBy} className="h-11 rounded-md border border-input bg-card px-3" value={d.rosterTemplateId} onChange={set("rosterTemplateId")}>
+                <select
+                  id={inputId}
+                  aria-describedby={describedBy}
+                  className="h-11 rounded-md border border-input bg-card px-3"
+                  value={d.rosterTemplateId}
+                  onChange={set("rosterTemplateId")}
+                >
                   <option value="">{t("noPattern")}</option>
                   {patterns.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -134,18 +182,37 @@ export function QuickAddDrawer({
             </Field>
           ) : null}
           {canPay ? (
-            <Field label={t("salary", { currency: session!.company.currency })} error={fe.monthlySalary}>
+            <Field
+              label={t("salary", { currency: session!.company.currency })}
+              error={fe.monthlySalary}
+            >
               {({ inputId, invalid }) => (
                 <div className="flex flex-col gap-2">
-                  <Input id={inputId} inputMode="decimal" aria-invalid={invalid || undefined} value={d.monthlySalary} onChange={set("monthlySalary")} />
-                  <WagePreview salaryText={d.monthlySalary} pay={session!.company.settings.pay} currency={session!.company.currency} locale={session!.company.locale} />
+                  <Input
+                    id={inputId}
+                    inputMode="decimal"
+                    aria-invalid={invalid || undefined}
+                    value={d.monthlySalary}
+                    onChange={set("monthlySalary")}
+                  />
+                  <WagePreview
+                    salaryText={d.monthlySalary}
+                    pay={session!.company.settings.pay}
+                    currency={session!.company.currency}
+                    locale={session!.company.locale}
+                  />
                 </div>
               )}
             </Field>
           ) : null}
           <Field label={t("language")}>
             {({ inputId }) => (
-              <select id={inputId} className="h-11 rounded-md border border-input bg-card px-3" value={d.preferredLanguage} onChange={set("preferredLanguage")}>
+              <select
+                id={inputId}
+                className="h-11 rounded-md border border-input bg-card px-3"
+                value={d.preferredLanguage}
+                onChange={set("preferredLanguage")}
+              >
                 {STAFF_LANGUAGES.map((l) => (
                   <option key={l} value={l}>
                     {t(`lang.${l}`)}
@@ -155,7 +222,13 @@ export function QuickAddDrawer({
             )}
           </Field>
           <FormError message={error} />
-          <Button type="submit" size="lg" icon={Save} loading={busy} disabled={d.fullName.trim().length < 2 || !d.badgeNumber.trim()}>
+          <Button
+            type="submit"
+            size="lg"
+            icon={Save}
+            loading={busy}
+            disabled={d.fullName.trim().length < 2 || !d.badgeNumber.trim()}
+          >
             {t("save")}
           </Button>
         </form>

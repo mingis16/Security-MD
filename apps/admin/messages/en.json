@@ -144,7 +144,15 @@
       "currency": "Money",
       "colour": "Brand colour",
       "colourHelp": "Used for buttons and your logo area. Status colours (green, amber, red, grey) never change.",
-      "logo": "Logo upload comes soon (STUB)."
+      "logo": "You can add your logo later in Settings → Company & branding.",
+      "logoLabel": "Logo",
+      "logoAlt": "Company logo",
+      "logoAdd": "Add logo",
+      "logoChange": "Change logo",
+      "logoRemove": "Remove",
+      "logoHint": "PNG, JPG or WebP, up to 1 MB. A square picture looks best.",
+      "logoType": "Use a PNG, JPG or WebP picture",
+      "logoSize": "The picture is too big (most: 1 MB)"
     },
     "workType": {
       "body": "Pick all that apply. Parts you don't use are hidden.",

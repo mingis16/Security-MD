@@ -93,8 +93,15 @@ export function errorText(err: unknown, fallback: string, offline: string): stri
 }
 
 /** Sends a file as the raw request body (spreadsheets, pictures). The name goes in `x-file-name`. */
-export async function apiUpload<T = unknown>(path: string, file: File | Blob, method: "POST" | "PUT" = "POST", retry = true): Promise<T> {
-  const headers: Record<string, string> = { "content-type": file.type || "application/octet-stream" };
+export async function apiUpload<T = unknown>(
+  path: string,
+  file: File | Blob,
+  method: "POST" | "PUT" = "POST",
+  retry = true,
+): Promise<T> {
+  const headers: Record<string, string> = {
+    "content-type": file.type || "application/octet-stream",
+  };
   if (file instanceof File) headers["x-file-name"] = encodeURIComponent(file.name);
   const csrf = readCookie(COOKIE_CSRF);
   if (csrf) headers[HEADER_CSRF] = csrf;
@@ -104,8 +111,10 @@ export async function apiUpload<T = unknown>(path: string, file: File | Blob, me
   } catch {
     throw new ApiError(0, null);
   }
-  if (res.status === 401 && retry && (await refresh("tenant"))) return apiUpload<T>(path, file, method, false);
-  if (!res.ok) throw new ApiError(res.status, (await res.json().catch(() => null)) as ProblemDetails | null);
+  if (res.status === 401 && retry && (await refresh("tenant")))
+    return apiUpload<T>(path, file, method, false);
+  if (!res.ok)
+    throw new ApiError(res.status, (await res.json().catch(() => null)) as ProblemDetails | null);
   return (await res.json()) as T;
 }
 

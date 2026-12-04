@@ -10,7 +10,10 @@ export default function NewSitePage() {
   const t = useTranslations("sites");
   return (
     <div className="max-w-4xl">
-      <Link href="/sites" className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground [&_svg]:size-4">
+      <Link
+        href="/sites"
+        className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground [&_svg]:size-4"
+      >
         <ArrowLeft aria-hidden />
         {t("title")}
       </Link>

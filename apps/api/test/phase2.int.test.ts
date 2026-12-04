@@ -14,7 +14,9 @@ import { Actor, client, dockerAvailable, type Stack, startStack } from "./suppor
 const hasDocker = dockerAvailable();
 if (!hasDocker) {
   if (process.env.CI) throw new Error("Docker is required for integration tests in CI.");
-  console.warn("\n⚠️  SKIPPING Phase 2 API integration tests: Docker is not available on this machine.\n");
+  console.warn(
+    "\n⚠️  SKIPPING Phase 2 API integration tests: Docker is not available on this machine.\n",
+  );
 }
 
 const GUARDS = 1000;
@@ -117,7 +119,9 @@ describe.skipIf(!hasDocker)("Phase 2 end to end (real DB + Redis)", () => {
       })
       .expect(200);
     for (const label of ["Gate", "Back fence", "Generator"]) {
-      const cp = await api.send(owner, "post", `/v1/posts/${postIds[0]}/checkpoints`, { label }).expect(201);
+      const cp = await api
+        .send(owner, "post", `/v1/posts/${postIds[0]}/checkpoints`, { label })
+        .expect(201);
       expect(cp.body.tagUid).toMatch(/^[A-Z2-7]{16}$/);
     }
     const site = await api.get(owner, `/v1/sites/${siteIds[0]}`).expect(200);
@@ -137,16 +141,33 @@ describe.skipIf(!hasDocker)("Phase 2 end to end (real DB + Redis)", () => {
     for (let i = 1; i <= GUARDS; i++) {
       const site = `Site ${((i - 1) % SITES) + 1}`;
       const phone = `+2327${String(6000000 + i).padStart(7, "0")}`;
-      lines.push(`"Guard ${i}",G-${String(i).padStart(4, "0")},${phone},"${1500 + (i % 5) * 100}",${site},01/11/2026,en`);
+      lines.push(
+        `"Guard ${i}",G-${String(i).padStart(4, "0")},${phone},"${1500 + (i % 5) * 100}",${site},01/11/2026,en`,
+      );
     }
     // One bad row: no badge. It is reported, the rest still import.
     lines.push(`"No Badge",,,1500,Site 1,,en`);
     const started = Date.now();
     const up = await api
-      .upload(owner, "post", "/v1/staff/imports", "text/csv", Buffer.from(lines.join("\r\n")), "guards.csv")
+      .upload(
+        owner,
+        "post",
+        "/v1/staff/imports",
+        "text/csv",
+        Buffer.from(lines.join("\r\n")),
+        "guards.csv",
+      )
       .expect(201);
-    expect(up.body).toMatchObject({ status: "previewed", totalRows: GUARDS + 1, validRows: GUARDS });
-    expect(up.body.summary).toMatchObject({ newStaff: GUARDS, withSalary: GUARDS, canSetPay: true });
+    expect(up.body).toMatchObject({
+      status: "previewed",
+      totalRows: GUARDS + 1,
+      validRows: GUARDS,
+    });
+    expect(up.body.summary).toMatchObject({
+      newStaff: GUARDS,
+      withSalary: GUARDS,
+      canSetPay: true,
+    });
 
     const run = await api.send(owner, "post", `/v1/staff/imports/${up.body.id}/run`).expect(200);
     expect(run.body.status).toBe("queued");
@@ -168,7 +189,9 @@ describe.skipIf(!hasDocker)("Phase 2 end to end (real DB + Redis)", () => {
 
   it("importing the same file again updates by badge number instead of duplicating", async () => {
     const csv = "Full name,Badge number,Monthly salary\nGuard One Renamed,g-0001,2000\n";
-    const up = await api.upload(owner, "post", "/v1/staff/imports", "text/csv", Buffer.from(csv), "again.csv").expect(201);
+    const up = await api
+      .upload(owner, "post", "/v1/staff/imports", "text/csv", Buffer.from(csv), "again.csv")
+      .expect(201);
     expect(up.body.summary).toMatchObject({ newStaff: 0, updatedStaff: 1 });
     await api.send(owner, "post", `/v1/staff/imports/${up.body.id}/run`).expect(200);
     await runStaffImportJob(stack.appDb, tenantId, up.body.id);
@@ -189,7 +212,11 @@ describe.skipIf(!hasDocker)("Phase 2 end to end (real DB + Redis)", () => {
       .expect(400);
     expect(noReason.body.code).toBe("VALIDATION_FAILED");
     await api
-      .send(owner, "post", `/v1/staff/${id}/pay`, { monthlySalary: "2100", effectiveFrom: today, reason: "Promotion" })
+      .send(owner, "post", `/v1/staff/${id}/pay`, {
+        monthlySalary: "2100",
+        effectiveFrom: today,
+        reason: "Promotion",
+      })
       .expect(201);
     const after = await api.get(owner, `/v1/staff/${id}/pay`).expect(200);
     expect(after.body.current.amountMinor).toBe("210000");
@@ -221,7 +248,9 @@ describe.skipIf(!hasDocker)("Phase 2 end to end (real DB + Redis)", () => {
     }
     expect(Date.now() - started).toBeLessThan(60_000);
     for (const id of siteIds) {
-      const week = await api.get(owner, `/v1/schedule/week?siteId=${id}&start=${nextMonday}`).expect(200);
+      const week = await api
+        .get(owner, `/v1/schedule/week?siteId=${id}&start=${nextMonday}`)
+        .expect(200);
       expect(week.body.days).toHaveLength(7);
       expect(week.body.shifts).toHaveLength(14);
       expect(week.body.shifts.every((s: { filled: number }) => s.filled === 1)).toBe(true);
@@ -232,48 +261,76 @@ describe.skipIf(!hasDocker)("Phase 2 end to end (real DB + Redis)", () => {
     const r = await topUpRosters(stack.platformDb, stack.appDb);
     expect(r.created).toBe(0);
     expect(r.failedTenants).toEqual([]);
-    const audit = await stack.admin.query("select action from platform_audit_logs where action = 'roster.nightly_top_up_scan'");
+    const audit = await stack.admin.query(
+      "select action from platform_audit_logs where action = 'roster.nightly_top_up_scan'",
+    );
     expect(audit.rowCount).toBe(1);
   });
 
   it("an overlapping booking is refused; a back-to-back second shift needs confirming and approval", async () => {
-    const w1 = await api.get(owner, `/v1/schedule/week?siteId=${siteIds[0]}&start=${nextMonday}`).expect(200);
-    const w2 = await api.get(owner, `/v1/schedule/week?siteId=${siteIds[1]}&start=${nextMonday}`).expect(200);
+    const w1 = await api
+      .get(owner, `/v1/schedule/week?siteId=${siteIds[0]}&start=${nextMonday}`)
+      .expect(200);
+    const w2 = await api
+      .get(owner, `/v1/schedule/week?siteId=${siteIds[1]}&start=${nextMonday}`)
+      .expect(200);
     const dayAt = (w: typeof w1, date: string) =>
-      w.body.shifts.find((s: { date: string; startAt: string }) => s.date === date && s.startAt.endsWith("06:00:00.000Z"));
+      w.body.shifts.find(
+        (s: { date: string; startAt: string }) =>
+          s.date === date && s.startAt.endsWith("06:00:00.000Z"),
+      );
     const s1 = dayAt(w1, nextMonday);
     const s2 = dayAt(w2, nextMonday);
     const guardA = s1.assignments[0].guardId;
     await api.send(owner, "put", `/v1/shifts/${s2.id}`, { requiredGuards: 2 }).expect(200);
-    const overlap = await api.send(owner, "post", `/v1/shifts/${s2.id}/assignments`, { guardId: guardA }).expect(409);
+    const overlap = await api
+      .send(owner, "post", `/v1/shifts/${s2.id}/assignments`, { guardId: guardA })
+      .expect(409);
     expect(overlap.body.errors[0].messageKey).toBe("schedule.conflict.OVERLAP");
 
     // Site 10's night guard calls in sick on Wednesday; the day guard stays on as a second shift.
-    const w10 = await api.get(owner, `/v1/schedule/week?siteId=${siteIds[9]}&start=${nextMonday}`).expect(200);
+    const w10 = await api
+      .get(owner, `/v1/schedule/week?siteId=${siteIds[9]}&start=${nextMonday}`)
+      .expect(200);
     const wed = addDays(nextMonday, 2);
     const day10 = dayAt(w10, wed);
-    const night10 = w10.body.shifts.find((s: { date: string; startAt: string }) => s.date === wed && s.startAt.endsWith("18:00:00.000Z"));
+    const night10 = w10.body.shifts.find(
+      (s: { date: string; startAt: string }) =>
+        s.date === wed && s.startAt.endsWith("18:00:00.000Z"),
+    );
     await api.send(owner, "delete", `/v1/assignments/${night10.assignments[0].id}`).expect(200);
     const asg = day10.assignments[0].id;
-    const ask = await api.send(owner, "post", `/v1/assignments/${asg}/second-shift`, {}).expect(200);
+    const ask = await api
+      .send(owner, "post", `/v1/assignments/${asg}/second-shift`, {})
+      .expect(200);
     expect(ask.body.status).toBe("needs_confirmation");
     const codes = ask.body.warnings.map((w: { code: string }) => w.code);
     expect(codes).toContain("SECOND_SHIFT_NEEDS_APPROVAL");
-    const ok = await api.send(owner, "post", `/v1/assignments/${asg}/second-shift`, { confirm: true }).expect(200);
+    const ok = await api
+      .send(owner, "post", `/v1/assignments/${asg}/second-shift`, { confirm: true })
+      .expect(200);
     expect(ok.body).toMatchObject({ status: "assigned", isSecondShift: true, needsApproval: true });
-    const approved = await api.send(owner, "post", `/v1/assignments/${ok.body.assignmentId}/approve`).expect(200);
+    const approved = await api
+      .send(owner, "post", `/v1/assignments/${ok.body.assignmentId}/approve`)
+      .expect(200);
     expect(approved.body.approvedAt ?? approved.body.ok).toBeTruthy();
   });
 
   it("a supervisor sees only their sites and the guards working there, without pay", async () => {
     await api
-      .send(owner, "post", "/v1/users/invitations", { email: "sup@fgs.test", fullName: "Site Supervisor", role: "SUPERVISOR" })
+      .send(owner, "post", "/v1/users/invitations", {
+        email: "sup@fgs.test",
+        fullName: "Site Supervisor",
+        role: "SUPERVISOR",
+      })
       .expect(201);
     await api.acceptInvite("sup@fgs.test", "Site Supervisor", "supervisor password 1");
     const sup = new Actor();
     await api.webLogin(sup, "/v1/auth", "sup@fgs.test", "supervisor password 1");
     const me = await api.get(owner, "/v1/users").expect(200);
-    const supId = (me.body.items ?? me.body).find((u: { email: string }) => u.email === "sup@fgs.test").id;
+    const supId = (me.body.items ?? me.body).find(
+      (u: { email: string }) => u.email === "sup@fgs.test",
+    ).id;
 
     // No sites yet: a scoped person with no sites sees nothing.
     const none = await api.get(sup, "/v1/sites").expect(200);
@@ -296,13 +353,38 @@ describe.skipIf(!hasDocker)("Phase 2 end to end (real DB + Redis)", () => {
   });
 
   it("company logo upload checks the picture and gives a short-lived link", async () => {
-    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)]);
+    const png = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.alloc(64),
+    ]);
     const up = await api.upload(owner, "put", "/v1/company/logo", "image/png", png).expect(200);
     expect(up.body.logoUrl).toBeTruthy();
-    const fake = await api.upload(owner, "put", "/v1/company/logo", "image/png", Buffer.from("not a picture")).expect(400);
+    const fake = await api
+      .upload(owner, "put", "/v1/company/logo", "image/png", Buffer.from("not a picture"))
+      .expect(400);
     expect(fake.body.detail).toMatch(/not a picture/);
     const got = await api.get(owner, "/v1/company/logo").expect(200);
     expect(got.body.logoUrl).toBeTruthy();
+
+    // A logo key sent from the browser is ignored: nobody can point their logo at another company's file.
+    const company = await api.get(owner, "/v1/company").expect(200);
+    const keep = company.body.branding.logoKey as string;
+    expect(keep.startsWith(`tenants/${tenantId}/branding/`)).toBe(true);
+    await api
+      .send(owner, "put", "/v1/company/profile", {
+        name: company.body.name,
+        country: company.body.country,
+        timezone: company.body.timezone,
+        currency: company.body.currency,
+        locale: company.body.locale,
+        branding: {
+          primaryColor: "#0F766E",
+          logoKey: "tenants/00000000-0000-7000-8000-000000000000/branding/x.png",
+        },
+      })
+      .expect(200);
+    const after = await api.get(owner, "/v1/company").expect(200);
+    expect(after.body.branding).toEqual({ primaryColor: "#0F766E", logoKey: keep });
   });
 
   it("removing a site cancels its future shifts", async () => {

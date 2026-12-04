@@ -32,7 +32,13 @@ export class BullJobQueue extends JobQueue implements OnApplicationShutdown {
     await this.imports.add(
       "staff-import",
       { tenantId, importJobId },
-      { jobId: importJobId, attempts: 3, backoff: { type: "exponential", delay: 5000 }, removeOnComplete: 100, removeOnFail: 500 },
+      {
+        jobId: importJobId,
+        attempts: 3,
+        backoff: { type: "exponential", delay: 5000 },
+        removeOnComplete: 100,
+        removeOnFail: 500,
+      },
     );
     this.logger.log({ tenantId, importJobId }, "staff import queued");
   }

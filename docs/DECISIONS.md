@@ -154,3 +154,41 @@ UUID v7 ids are time-ordered, so pages use `id < cursor` with index `(tenant_id,
 ### D-020 · Project location
 
 Windows wiped the original folder under `INetCache` on 2026-12-02. The repo now lives at `C:\Users\USER\Projects\Security-MD`. Never keep it under a cache or OneDrive folder.
+
+## Phase 2 (2026-12-04) — plan and the five choices below approved by the founder ("approved", 2026-12-04)
+
+### D-021 · Merge order
+
+`phase-1` is merged into `main` only after the local `pnpm test:integration` run passes on the dev PC (CI already passes). Phase 2 is built on `phase-2`, branched from `phase-1`.
+
+### D-022 · Maps and address search
+
+**Decision.** MapLibre GL in the admin app with OSM-based tiles. The style URL is `NEXT_PUBLIC_MAP_STYLE_URL` and defaults to OpenFreeMap's free "liberty" style. Address search sits behind the API `Geocoder` interface: `GEOCODER=nominatim` uses OpenStreetMap Nominatim, limited to 1 request a second with a generic User-Agent; `none` (the default) turns search off and people move the map by hand. Only the search text and the company country are sent, never names or ids. **Why.** No API key or per-request bill for the launch market; it can be swapped for a paid provider by changing env settings. **Review:** public Nominatim is not for heavy production use. Switch to a hosted geocoder before scale.
+
+### D-023 · Badge number is required; imports update by badge
+
+**Decision.** Every guard needs a badge number (unique per company, stored upper-case). A spreadsheet import updates the guard with the same badge instead of adding a second one. Phone is optional but must be unique when given. **Why.** Agencies already use badge numbers; re-importing a corrected file must never double people.
+
+### D-024 · Overlaps are blocked; a "second shift" is back-to-back
+
+**Decision.** One guard can never be on two shifts that overlap. Postgres enforces this (`EXCLUDE … USING gist` on `shift_assignments`), not just the app. A second (double) shift is one that starts exactly when the guard's other shift ends (or ends exactly when it starts). The company's `doubleShiftPolicy` (`not_allowed` / `needs_approval` / `allowed`) decides what happens. Too little rest (`minRestHours`) or too many hours in a day (`maxHoursPerDay`) are **warnings**: the admin is asked "Are you sure?" and can confirm. Guards claiming an open shift can't override warnings.
+
+### D-025 · Rosters are made 4 weeks ahead
+
+**Decision.** Saving a pattern makes its shifts for the next 28 days and puts its guards on them. A nightly worker job (01:15 UTC) tops every pattern up to 28 days ahead. A unique index on (pattern, start time) makes repeats harmless. Editing a pattern cancels its future shifts that no longer fit (reason `pattern_changed`). Shifts that already started are never changed.
+
+### D-026 · Site scoping for supervisors and client viewers
+
+**Decision.** SUPERVISOR and CLIENT_VIEWER see only sites listed for them in `user_site_scopes`. **No sites listed means they see nothing.** A supervisor sees a guard whose _main site_ (`users.home_site_id`) is theirs, or who has a shift at one of their sites within ±30 days. Other roles see everything in the company. Pay is never shown to supervisors (permission matrix §6).
+
+### D-027 · File storage
+
+**Decision.** Private S3-compatible storage (MinIO locally, S3 or Cloudflare R2 in production) through the API `Storage` interface. Requests are signed with `aws4fetch`, and pictures are shown only through short-lived signed links (1 hour). Every key starts `tenants/{tenantId}/`. If `S3_ENDPOINT` is not set, development uses an in-memory store and production uses `none` (uploads are refused in plain words and a warning is logged). This keeps a bare checkout and the env tests working. Logo: PNG, JPEG or WebP, ≤ 1 MB, with the first bytes checked.
+
+### D-028 · Staff import runs in the worker
+
+**Decision.** Upload → the API reads and checks every row and shows a preview (new, updated, problems). Nothing is saved yet. "Import" queues a BullMQ job (`imports` queue). The worker saves 200 rows per transaction, each row in its own savepoint, so one bad row never stops the rest and progress shows live. Salaries in the file are saved only if the uploader may set pay (`pay.write`); otherwise they are skipped and the preview says so. A salary row is added only when the amount changed, starting from the current pay period unless the file gives "Salary starts from". Up to 5,000 rows a file; CSV with `,` or `;`, or `.xlsx`.
+
+### D-029 · Patrol settings inherit company → site → post
+
+**Decision.** Sites and posts store only the fields they change (`patrolOverrides`, a partial object). The effective settings are worked out by one shared function (`resolvePatrolSettings`), which also reports where each value came from. Saving a site re-checks every post under it, so "early + grace < interval" still holds after inheritance.

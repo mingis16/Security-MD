@@ -31,7 +31,10 @@ import {
   users,
 } from "../schema";
 
-type Rules = Pick<z.infer<typeof ShiftRules>, "doubleShiftPolicy" | "maxHoursPerDay" | "minRestHours">;
+type Rules = Pick<
+  z.infer<typeof ShiftRules>,
+  "doubleShiftPolicy" | "maxHoursPerDay" | "minRestHours"
+>;
 
 export interface RosterGenerateOptions {
   tenantId: string;
@@ -95,7 +98,9 @@ export async function generateRoster(
 
   {
     // 1. Shifts from an older version of this pattern that no longer match are cancelled.
-    const keep = new Set(occurrences.map((occ) => `${occ.startAt.getTime()}|${occ.endAt.getTime()}`));
+    const keep = new Set(
+      occurrences.map((occ) => `${occ.startAt.getTime()}|${occ.endAt.getTime()}`),
+    );
     const existing = await tx
       .select({ id: shifts.id, startAt: shifts.startAt, endAt: shifts.endAt })
       .from(shifts)
@@ -119,11 +124,13 @@ export async function generateRoster(
         .update(shiftAssignments)
         .set({ status: "cancelled" })
         .where(
-          and(inArray(shiftAssignments.shiftId, stale), notInArray(shiftAssignments.status, [...INACTIVE])),
+          and(
+            inArray(shiftAssignments.shiftId, stale),
+            notInArray(shiftAssignments.status, [...INACTIVE]),
+          ),
         );
       result.cancelled = stale.length;
     }
-
   }
 
   if (occurrences.length > 0) {
@@ -194,7 +201,12 @@ async function assignPatternGuards(
       ),
     );
   const patternShifts = await tx
-    .select({ id: shifts.id, startAt: shifts.startAt, endAt: shifts.endAt, required: shifts.requiredGuards })
+    .select({
+      id: shifts.id,
+      startAt: shifts.startAt,
+      endAt: shifts.endAt,
+      required: shifts.requiredGuards,
+    })
     .from(shifts)
     .where(
       and(
@@ -310,7 +322,14 @@ export async function topUpRosters(
   appDb: Db,
   now: Date = new Date(),
 ): Promise<TopUpResult> {
-  const result: TopUpResult = { tenants: 0, templates: 0, created: 0, assigned: 0, skipped: 0, failedTenants: [] };
+  const result: TopUpResult = {
+    tenants: 0,
+    templates: 0,
+    created: 0,
+    assigned: 0,
+    skipped: 0,
+    failedTenants: [],
+  };
   // Widest window across time zones: a date a day ahead of UTC still counts as "behind" if unsure.
   const horizon = addDays(toIsoDate(now), ROSTER_HORIZON_DAYS - 1);
   const due = await platformDb.transaction(async (tx) => {
@@ -340,7 +359,10 @@ export async function topUpRosters(
   for (const tenantId of due) {
     try {
       const r = await withTenant(appDb, tenantId, async (tx) => {
-        const [t] = await tx.select({ settings: tenants.settings }).from(tenants).where(eq(tenants.id, tenantId));
+        const [t] = await tx
+          .select({ settings: tenants.settings })
+          .from(tenants)
+          .where(eq(tenants.id, tenantId));
         const rules = TenantSettings.parse(t?.settings ?? {}).shiftRules;
         const tpls = await tx
           .select({ id: rosterTemplates.id, timezone: sites.timezone })

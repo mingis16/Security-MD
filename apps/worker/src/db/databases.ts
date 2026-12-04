@@ -15,8 +15,16 @@ export class Databases implements OnApplicationShutdown {
 
   constructor() {
     const env = loadWorkerEnv();
-    const app = createDb({ connectionString: env.DATABASE_URL, max: env.WORKER_CONCURRENCY + 2, applicationName: "guardops-worker" });
-    const platform = createDb({ connectionString: env.DATABASE_PLATFORM_URL, max: 2, applicationName: "guardops-worker-platform" });
+    const app = createDb({
+      connectionString: env.DATABASE_URL,
+      max: env.WORKER_CONCURRENCY + 2,
+      applicationName: "guardops-worker",
+    });
+    const platform = createDb({
+      connectionString: env.DATABASE_PLATFORM_URL,
+      max: 2,
+      applicationName: "guardops-worker-platform",
+    });
     this.app = app.db;
     this.platform = platform.db;
     this.pools = [app.pool, platform.pool];

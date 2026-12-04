@@ -91,7 +91,11 @@ export async function importStaffBatch(
     if (row.homeSite) {
       homeSiteId = o.sitesByName.get(row.homeSite.toLowerCase()) ?? null;
       if (!homeSiteId) {
-        result.failed.push({ row: row.row, column: "Site", message: "There is no site with this name" });
+        result.failed.push({
+          row: row.row,
+          column: "Site",
+          message: "There is no site with this name",
+        });
         continue;
       }
     }
@@ -152,7 +156,9 @@ export async function importStaffBatch(
             fileName: o.fileName,
             row: row.row,
             badgeNumber: row.badgeNumber,
-            ...(salaryChanged && { salary: { amountMinor: row.salaryMinor, currency: o.currency } }),
+            ...(salaryChanged && {
+              salary: { amountMinor: row.salaryMinor, currency: o.currency },
+            }),
           },
         });
 
@@ -162,7 +168,8 @@ export async function importStaffBatch(
           result.salaryChanges++;
           salaryOf.set(userId, BigInt(row.salaryMinor!));
         }
-        if (!found) byBadge.set(row.badgeNumber, { id: userId, badgeNumber: row.badgeNumber, role: "GUARD" });
+        if (!found)
+          byBadge.set(row.badgeNumber, { id: userId, badgeNumber: row.badgeNumber, role: "GUARD" });
       });
     } catch (err) {
       const pg = pgCode(err);
@@ -201,8 +208,13 @@ export async function runStaffImportJob(db: Db, tenantId: string, jobId: string)
 
   try {
     const { currency, timezone, sitesByName } = await withTenant(db, tenantId, async (tx) => {
-      const [t] = await tx.select({ currency: tenants.currency, timezone: tenants.timezone }).from(tenants);
-      const list = await tx.select({ id: sites.id, name: sites.name }).from(sites).where(isNull(sites.deletedAt));
+      const [t] = await tx
+        .select({ currency: tenants.currency, timezone: tenants.timezone })
+        .from(tenants);
+      const list = await tx
+        .select({ id: sites.id, name: sites.name })
+        .from(sites)
+        .where(isNull(sites.deletedAt));
       return {
         currency: t!.currency,
         timezone: t!.timezone,
@@ -211,7 +223,12 @@ export async function runStaffImportJob(db: Db, tenantId: string, jobId: string)
     });
     const rows = job.rows as ImportRowOk[];
     const canSetPay = job.summary.canSetPay === true;
-    const totals = { created: 0, updated: 0, salaryChanges: 0, failed: [] as ImportBatchResult["failed"] };
+    const totals = {
+      created: 0,
+      updated: 0,
+      salaryChanges: 0,
+      failed: [] as ImportBatchResult["failed"],
+    };
     for (let i = 0; i < rows.length; i += IMPORT_BATCH_SIZE) {
       const batch = rows.slice(i, i + IMPORT_BATCH_SIZE);
       await withTenant(db, tenantId, async (tx) => {

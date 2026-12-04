@@ -1,4 +1,16 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post, Put, Query, Req } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Header,
+  HttpCode,
+  Param,
+  Post,
+  Put,
+  Query,
+  Req,
+} from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { importTemplateCsv, QuickAddInput, SalaryChangeInput, StaffInput } from "@guardops/shared";
 import type { FastifyRequest } from "fastify";
@@ -128,7 +140,12 @@ export class StaffController {
 
   @Put(":id")
   @Requires("staff.write")
-  update(@CurrentPrincipal() p: Principal, @Param("id") id: string, @Body() body: unknown, @ReqCtx() ctx: RequestCtx) {
+  update(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @Body() body: unknown,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     return this.staff.update(p, Id.parse(id), StaffInput.parse(body), ctx);
   }
@@ -136,7 +153,12 @@ export class StaffController {
   @Post(":id/status")
   @HttpCode(200)
   @Requires("staff.write")
-  status(@CurrentPrincipal() p: Principal, @Param("id") id: string, @Body() body: unknown, @ReqCtx() ctx: RequestCtx) {
+  status(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @Body() body: unknown,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     return this.staff.setStatus(p, Id.parse(id), StatusBody.parse(body).status, ctx);
   }
@@ -151,7 +173,11 @@ export class StaffController {
   @Post(":id/restore")
   @HttpCode(200)
   @Requires("staff.write")
-  async restore(@CurrentPrincipal() p: Principal, @Param("id") id: string, @ReqCtx() ctx: RequestCtx) {
+  async restore(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     await this.staff.restore(p, Id.parse(id), ctx);
     return { ok: true };
@@ -160,7 +186,11 @@ export class StaffController {
   @Post(":id/device-reset")
   @HttpCode(200)
   @Requires("staff.activation")
-  resetDevice(@CurrentPrincipal() p: Principal, @Param("id") id: string, @ReqCtx() ctx: RequestCtx) {
+  resetDevice(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     return this.staff.resetDevice(p, Id.parse(id), ctx);
   }
@@ -175,7 +205,12 @@ export class StaffController {
 
   @Post(":id/pay")
   @Requires("pay.write")
-  setSalary(@CurrentPrincipal() p: Principal, @Param("id") id: string, @Body() body: unknown, @ReqCtx() ctx: RequestCtx) {
+  setSalary(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @Body() body: unknown,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     return this.staff.setSalary(p, Id.parse(id), SalaryChangeInput.parse(body), ctx);
   }
@@ -197,7 +232,12 @@ export class UserScopesController {
 
   @Put(":id/sites")
   @Requires("users.manage")
-  set(@CurrentPrincipal() p: Principal, @Param("id") id: string, @Body() body: unknown, @ReqCtx() ctx: RequestCtx) {
+  set(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @Body() body: unknown,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
     assertTenant(p);
     return this.staff.setScopes(p, Id.parse(id), ScopesBody.parse(body).siteIds, ctx);
   }

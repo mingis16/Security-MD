@@ -13,7 +13,18 @@ import {
   type SiteInput,
   TenantSettings,
 } from "@guardops/shared";
-import { and, asc, eq, ilike, inArray, isNotNull, isNull, notInArray, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  notInArray,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import QRCode from "qrcode";
 import { AuditService, diff } from "../audit/audit.service.js";
 import { DataCrypto, randomToken } from "../auth/crypto/secrets.js";
@@ -67,7 +78,15 @@ export class SitesService {
     this.crypto = new DataCrypto(env.AUTH_DATA_KEY);
   }
 
-  private record(tx: Tx, p: TenantPrincipal, ctx: RequestCtx, action: string, targetType: string, targetId: string, data: Record<string, unknown> = {}) {
+  private record(
+    tx: Tx,
+    p: TenantPrincipal,
+    ctx: RequestCtx,
+    action: string,
+    targetType: string,
+    targetId: string,
+    data: Record<string, unknown> = {},
+  ) {
     return this.audit.record(tx, {
       tenantId: p.tenantId,
       actor: { type: "user", id: p.userId },
@@ -139,10 +158,19 @@ export class SitesService {
 
   updateClient(p: TenantPrincipal, id: string, input: ClientInput, ctx: RequestCtx) {
     return this.tenantDb.run(p.tenantId, async (tx) => {
-      const [before] = await tx.select().from(schema.clients).where(and(eq(schema.clients.id, id), isNull(schema.clients.deletedAt)));
+      const [before] = await tx
+        .select()
+        .from(schema.clients)
+        .where(and(eq(schema.clients.id, id), isNull(schema.clients.deletedAt)));
       if (!before) throw new AppProblem("NOT_FOUND");
-      const [after] = await tx.update(schema.clients).set(input).where(eq(schema.clients.id, id)).returning();
-      await this.record(tx, p, ctx, "client.updated", "client", id, { changes: diff(before, after!) });
+      const [after] = await tx
+        .update(schema.clients)
+        .set(input)
+        .where(eq(schema.clients.id, id))
+        .returning();
+      await this.record(tx, p, ctx, "client.updated", "client", id, {
+        changes: diff(before, after!),
+      });
       return after!;
     });
   }
@@ -208,7 +236,10 @@ export class SitesService {
   async getSite(p: TenantPrincipal, id: string) {
     return this.tenantDb.run(p.tenantId, async (tx) => {
       await this.scope.assertSite(tx, p, id);
-      const [site] = await tx.select(siteColumns).from(s).where(and(eq(s.id, id), isNull(s.deletedAt)));
+      const [site] = await tx
+        .select(siteColumns)
+        .from(s)
+        .where(and(eq(s.id, id), isNull(s.deletedAt)));
       if (!site) throw new AppProblem("NOT_FOUND");
       const { settings } = await this.companySettings(tx);
       const posts = await tx
@@ -273,7 +304,11 @@ export class SitesService {
     const r = resolvePatrolSettings(settings.patrols, site ?? {});
     if (!r.ok) throw fieldError(path, r.message);
     for (const post of posts) {
-      const pr = resolvePatrolSettings(settings.patrols, site ?? {}, PatrolOverride.safeParse(post.overrides ?? {}).data ?? {});
+      const pr = resolvePatrolSettings(
+        settings.patrols,
+        site ?? {},
+        PatrolOverride.safeParse(post.overrides ?? {}).data ?? {},
+      );
       if (!pr.ok) throw fieldError(path, `${pr.message} (for one of this site's posts)`);
     }
   }
@@ -322,8 +357,13 @@ export class SitesService {
         }),
       );
       // Every site starts with one post, so shifts can be planned straight away.
-      await tx.insert(schema.posts).values({ id: newId(), tenantId: p.tenantId, siteId: id, name: "Main post" });
-      await this.record(tx, p, ctx, "site.created", "site", id, { name: input.name, clientId: input.clientId ?? null });
+      await tx
+        .insert(schema.posts)
+        .values({ id: newId(), tenantId: p.tenantId, siteId: id, name: "Main post" });
+      await this.record(tx, p, ctx, "site.created", "site", id, {
+        name: input.name,
+        clientId: input.clientId ?? null,
+      });
       return { id };
     });
   }
@@ -331,7 +371,10 @@ export class SitesService {
   updateSite(p: TenantPrincipal, id: string, input: SiteInput, ctx: RequestCtx) {
     return this.tenantDb.run(p.tenantId, async (tx) => {
       await this.scope.assertSite(tx, p, id);
-      const [before] = await tx.select(siteColumns).from(s).where(and(eq(s.id, id), isNull(s.deletedAt)));
+      const [before] = await tx
+        .select(siteColumns)
+        .from(s)
+        .where(and(eq(s.id, id), isNull(s.deletedAt)));
       if (!before) throw new AppProblem("NOT_FOUND");
       const { settings } = await this.companySettings(tx);
       const posts = await tx
@@ -357,8 +400,18 @@ export class SitesService {
       );
       const [after] = await tx.select(siteColumns).from(s).where(eq(s.id, id));
       const changes = diff(
-        { ...before, boundary: JSON.stringify(before.boundary), center: undefined, updatedAt: undefined },
-        { ...after!, boundary: JSON.stringify(after!.boundary), center: undefined, updatedAt: undefined },
+        {
+          ...before,
+          boundary: JSON.stringify(before.boundary),
+          center: undefined,
+          updatedAt: undefined,
+        },
+        {
+          ...after!,
+          boundary: JSON.stringify(after!.boundary),
+          center: undefined,
+          updatedAt: undefined,
+        },
       );
       if ("boundary" in changes) changes.boundary = "redrawn";
       await this.record(tx, p, ctx, "site.updated", "site", id, { changes });
@@ -404,7 +457,10 @@ export class SitesService {
             ),
           );
       }
-      await this.record(tx, p, ctx, "site.removed", "site", id, { name: done[0]!.name, cancelledShifts: future.length });
+      await this.record(tx, p, ctx, "site.removed", "site", id, {
+        name: done[0]!.name,
+        cancelledShifts: future.length,
+      });
       return { cancelledShifts: future.length };
     });
   }
@@ -415,7 +471,10 @@ export class SitesService {
         .update(s)
         .set({ deletedAt: null })
         .where(
-          and(eq(s.id, id), sql`${s.deletedAt} > now() - make_interval(secs => ${RESTORE_WINDOW_MS / 1000})`),
+          and(
+            eq(s.id, id),
+            sql`${s.deletedAt} > now() - make_interval(secs => ${RESTORE_WINDOW_MS / 1000})`,
+          ),
         )
         .returning({ name: s.name, timezone: s.timezone });
       if (done.length === 0) throw new AppProblem("NOT_FOUND");
@@ -424,7 +483,9 @@ export class SitesService {
       const templates = await tx
         .select({ id: schema.rosterTemplates.id })
         .from(schema.rosterTemplates)
-        .where(and(eq(schema.rosterTemplates.siteId, id), isNull(schema.rosterTemplates.deletedAt)));
+        .where(
+          and(eq(schema.rosterTemplates.siteId, id), isNull(schema.rosterTemplates.deletedAt)),
+        );
       const today = localDateOf(new Date(), done[0]!.timezone);
       for (const t of templates) {
         await generateRoster(tx, {
@@ -455,10 +516,18 @@ export class SitesService {
   createPost(p: TenantPrincipal, siteId: string, input: PostInput, ctx: RequestCtx) {
     return this.tenantDb.run(p.tenantId, async (tx) => {
       await this.scope.assertSite(tx, p, siteId);
-      const [site] = await tx.select({ overrides: s.patrolOverrides }).from(s).where(and(eq(s.id, siteId), isNull(s.deletedAt)));
+      const [site] = await tx
+        .select({ overrides: s.patrolOverrides })
+        .from(s)
+        .where(and(eq(s.id, siteId), isNull(s.deletedAt)));
       if (!site) throw new AppProblem("NOT_FOUND");
       const { settings } = await this.companySettings(tx);
-      this.checkPatrol(settings, PatrolOverride.safeParse(site.overrides ?? {}).data, [{ overrides: input.patrolOverrides }], ["patrolOverrides"]);
+      this.checkPatrol(
+        settings,
+        PatrolOverride.safeParse(site.overrides ?? {}).data,
+        [{ overrides: input.patrolOverrides }],
+        ["patrolOverrides"],
+      );
       const [{ n }] = (await tx
         .select({ n: sql<number>`coalesce(max(${schema.posts.sortOrder}), -1)::int + 1` })
         .from(schema.posts)
@@ -481,9 +550,17 @@ export class SitesService {
   updatePost(p: TenantPrincipal, postId: string, input: PostInput, ctx: RequestCtx) {
     return this.tenantDb.run(p.tenantId, async (tx) => {
       const before = await this.postWithSite(tx, p, postId);
-      const [site] = await tx.select({ overrides: s.patrolOverrides }).from(s).where(eq(s.id, before.siteId));
+      const [site] = await tx
+        .select({ overrides: s.patrolOverrides })
+        .from(s)
+        .where(eq(s.id, before.siteId));
       const { settings } = await this.companySettings(tx);
-      this.checkPatrol(settings, PatrolOverride.safeParse(site?.overrides ?? {}).data, [{ overrides: input.patrolOverrides }], ["patrolOverrides"]);
+      this.checkPatrol(
+        settings,
+        PatrolOverride.safeParse(site?.overrides ?? {}).data,
+        [{ overrides: input.patrolOverrides }],
+        ["patrolOverrides"],
+      );
       const [after] = await tx
         .update(schema.posts)
         .set({
@@ -506,9 +583,14 @@ export class SitesService {
       const [{ n }] = (await tx
         .select({ n: sql<number>`count(*)::int` })
         .from(schema.posts)
-        .where(and(eq(schema.posts.siteId, post.siteId), isNull(schema.posts.deletedAt)))) as [{ n: number }];
+        .where(and(eq(schema.posts.siteId, post.siteId), isNull(schema.posts.deletedAt)))) as [
+        { n: number },
+      ];
       if (n <= 1) throw new AppProblem("CONFLICT", "A site needs at least one post");
-      await tx.update(schema.posts).set({ deletedAt: new Date() }).where(eq(schema.posts.id, postId));
+      await tx
+        .update(schema.posts)
+        .set({ deletedAt: new Date() })
+        .where(eq(schema.posts.id, postId));
       await this.record(tx, p, ctx, "post.removed", "post", postId, { name: post.name });
     });
   }
@@ -521,7 +603,9 @@ export class SitesService {
       const [{ n }] = (await tx
         .select({ n: sql<number>`coalesce(max(${schema.checkpoints.routeOrder}), 0)::int + 1` })
         .from(schema.checkpoints)
-        .where(and(eq(schema.checkpoints.postId, postId), isNull(schema.checkpoints.deletedAt)))) as [{ n: number }];
+        .where(
+          and(eq(schema.checkpoints.postId, postId), isNull(schema.checkpoints.deletedAt)),
+        )) as [{ n: number }];
       const id = newId();
       const tagUid = newTagUid();
       await tx.insert(schema.checkpoints).values({
@@ -533,15 +617,24 @@ export class SitesService {
         routeOrder: n,
         secretEnc: this.crypto.encrypt(randomToken(32)),
         ...(input.location && {
-          location: sql`ST_SetSRID(ST_GeomFromGeoJSON(${JSON.stringify(input.location)}), 4326)` as unknown as string,
+          location:
+            sql`ST_SetSRID(ST_GeomFromGeoJSON(${JSON.stringify(input.location)}), 4326)` as unknown as string,
         }),
       });
-      await this.record(tx, p, ctx, "checkpoint.created", "checkpoint", id, { postId, label: input.label });
+      await this.record(tx, p, ctx, "checkpoint.created", "checkpoint", id, {
+        postId,
+        label: input.label,
+      });
       return { id, tagUid, routeOrder: n };
     });
   }
 
-  updateCheckpoint(p: TenantPrincipal, id: string, input: CheckpointInput & { routeOrder?: number }, ctx: RequestCtx) {
+  updateCheckpoint(
+    p: TenantPrincipal,
+    id: string,
+    input: CheckpointInput & { routeOrder?: number },
+    ctx: RequestCtx,
+  ) {
     return this.tenantDb.run(p.tenantId, async (tx) => {
       const [cp] = await tx
         .select({ postId: schema.checkpoints.postId, label: schema.checkpoints.label })
@@ -573,7 +666,10 @@ export class SitesService {
         .where(and(eq(schema.checkpoints.id, id), isNull(schema.checkpoints.deletedAt)));
       if (!cp) throw new AppProblem("NOT_FOUND");
       await this.postWithSite(tx, p, cp.postId);
-      await tx.update(schema.checkpoints).set({ deletedAt: new Date() }).where(eq(schema.checkpoints.id, id));
+      await tx
+        .update(schema.checkpoints)
+        .set({ deletedAt: new Date() })
+        .where(eq(schema.checkpoints.id, id));
       await this.record(tx, p, ctx, "checkpoint.removed", "checkpoint", id, { label: cp.label });
     });
   }

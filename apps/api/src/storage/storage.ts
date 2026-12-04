@@ -62,7 +62,10 @@ export class S3Storage extends Storage {
   async signedUrl(key: string, seconds = 600): Promise<string> {
     const u = new URL(this.url(key));
     u.searchParams.set("X-Amz-Expires", String(seconds));
-    const signed = await this.client.sign(u.toString(), { method: "GET", aws: { signQuery: true } });
+    const signed = await this.client.sign(u.toString(), {
+      method: "GET",
+      aws: { signQuery: true },
+    });
     return signed.url;
   }
 }
@@ -93,16 +96,24 @@ export class NoStorage extends Storage {
 
   constructor() {
     super();
-    this.logger.warn("File storage is not set up (S3_ENDPOINT is empty): logo and import uploads are switched off");
+    this.logger.warn(
+      "File storage is not set up (S3_ENDPOINT is empty): logo and import uploads are switched off",
+    );
   }
 
   async put(): Promise<void> {
-    throw new AppProblem("SERVICE_UNAVAILABLE", "File uploads are not set up yet. Please contact support.");
+    throw new AppProblem(
+      "SERVICE_UNAVAILABLE",
+      "File uploads are not set up yet. Please contact support.",
+    );
   }
 
   async delete(): Promise<void> {}
 
   async signedUrl(): Promise<string> {
-    throw new AppProblem("SERVICE_UNAVAILABLE", "File uploads are not set up yet. Please contact support.");
+    throw new AppProblem(
+      "SERVICE_UNAVAILABLE",
+      "File uploads are not set up yet. Please contact support.",
+    );
   }
 }

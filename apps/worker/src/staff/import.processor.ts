@@ -18,6 +18,9 @@ export class StaffImportProcessor extends WorkerHost {
     const data = StaffImportJob.parse(job.data);
     const started = Date.now();
     await runStaffImportJob(this.dbs.app, data.tenantId, data.importJobId);
-    this.logger.log({ tenantId: data.tenantId, importJobId: data.importJobId, ms: Date.now() - started }, "staff import finished");
+    this.logger.log(
+      { tenantId: data.tenantId, importJobId: data.importJobId, ms: Date.now() - started },
+      "staff import finished",
+    );
   }
 }

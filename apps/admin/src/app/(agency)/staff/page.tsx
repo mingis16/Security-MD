@@ -68,7 +68,9 @@ export default function StaffPage() {
   }, [load]);
 
   useEffect(() => {
-    api<{ id: string; name: string }[]>("/v1/sites").then(setSites).catch(() => undefined);
+    api<{ id: string; name: string }[]>("/v1/sites")
+      .then(setSites)
+      .catch(() => undefined);
   }, []);
 
   const empty = rows !== null && total === 0 && !q && !siteId && status === "active";
@@ -99,7 +101,13 @@ export default function StaffPage() {
       </div>
 
       {empty ? (
-        <EmptyState icon={Users} title={t("emptyTitle")} body={t("emptyBody")} actionLabel={t("addFirst")} onAction={writable ? () => setAdding(true) : undefined} />
+        <EmptyState
+          icon={Users}
+          title={t("emptyTitle")}
+          body={t("emptyBody")}
+          actionLabel={t("addFirst")}
+          onAction={writable ? () => setAdding(true) : undefined}
+        />
       ) : (
         <>
           <div className="mb-4 flex flex-wrap gap-3">
@@ -161,7 +169,9 @@ export default function StaffPage() {
                       <th className="px-4 py-3 font-semibold">{t("badge")}</th>
                       <th className="px-4 py-3 font-semibold">{t("homeSite")}</th>
                       <th className="px-4 py-3 font-semibold">{t("phone")}</th>
-                      {showPay ? <th className="px-4 py-3 text-right font-semibold">{t("salary")}</th> : null}
+                      {showPay ? (
+                        <th className="px-4 py-3 text-right font-semibold">{t("salary")}</th>
+                      ) : null}
                       <th className="px-4 py-3 font-semibold">{t("status")}</th>
                     </tr>
                   </thead>
@@ -176,15 +186,26 @@ export default function StaffPage() {
                         <td className="px-4 py-3 font-mono">{g.badgeNumber}</td>
                         <td className="px-4 py-3">{g.homeSiteName ?? "—"}</td>
                         <td className="px-4 py-3">{g.phone ?? "—"}</td>
-                        {showPay ? <td className="px-4 py-3 text-right tabular-nums">{showMoney(g.monthlySalaryMinor, currency, locale)}</td> : null}
+                        {showPay ? (
+                          <td className="px-4 py-3 text-right tabular-nums">
+                            {showMoney(g.monthlySalaryMinor, currency, locale)}
+                          </td>
+                        ) : null}
                         <td className="px-4 py-3">
                           <span className="flex items-center gap-2">
                             <StatusChip
                               size="sm"
                               status={g.status === "active" ? "ok" : "idle"}
-                              label={g.status === "active" ? t("statusActive") : t("statusDisabled")}
+                              label={
+                                g.status === "active" ? t("statusActive") : t("statusDisabled")
+                              }
                             />
-                            {g.hasDevice ? <Smartphone aria-label={t("hasPhone")} className="size-4 text-muted-foreground" /> : null}
+                            {g.hasDevice ? (
+                              <Smartphone
+                                aria-label={t("hasPhone")}
+                                className="size-4 text-muted-foreground"
+                              />
+                            ) : null}
                           </span>
                         </td>
                       </tr>
@@ -202,12 +223,28 @@ export default function StaffPage() {
             )}
           </Card>
           <div className="mt-4 flex items-center justify-between text-sm text-muted-foreground">
-            <span>{t("showing", { from: total ? offset + 1 : 0, to: Math.min(offset + PAGE, total), total })}</span>
+            <span>
+              {t("showing", {
+                from: total ? offset + 1 : 0,
+                to: Math.min(offset + PAGE, total),
+                total,
+              })}
+            </span>
             <div className="flex gap-2">
-              <Button size="sm" variant="secondary" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={offset === 0}
+                onClick={() => setOffset(Math.max(0, offset - PAGE))}
+              >
                 {tc("back")}
               </Button>
-              <Button size="sm" variant="secondary" disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)}>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={offset + PAGE >= total}
+                onClick={() => setOffset(offset + PAGE)}
+              >
                 {tc("next")}
               </Button>
             </div>

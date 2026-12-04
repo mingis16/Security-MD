@@ -10,7 +10,8 @@ export type Sheet = string[][];
 export function parseCsv(text: string): Sheet {
   const src = text.replace(/^\uFEFF/, "");
   const firstLine = src.slice(0, src.search(/\r?\n|$/));
-  const sep = (firstLine.match(/;/g)?.length ?? 0) > (firstLine.match(/,/g)?.length ?? 0) ? ";" : ",";
+  const sep =
+    (firstLine.match(/;/g)?.length ?? 0) > (firstLine.match(/,/g)?.length ?? 0) ? ";" : ",";
   const rows: Sheet = [];
   let row: string[] = [];
   let field = "";
@@ -76,10 +77,18 @@ export async function parseXlsx(buffer: Buffer): Promise<Sheet> {
 
 export const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-export async function readSheet(fileName: string, contentType: string, body: Buffer): Promise<Sheet | null> {
+export async function readSheet(
+  fileName: string,
+  contentType: string,
+  body: Buffer,
+): Promise<Sheet | null> {
   const lower = fileName.toLowerCase();
   // .xlsx files are zip archives: they start with "PK".
-  if (lower.endsWith(".xlsx") || contentType === XLSX_TYPE || body.subarray(0, 2).toString() === "PK") {
+  if (
+    lower.endsWith(".xlsx") ||
+    contentType === XLSX_TYPE ||
+    body.subarray(0, 2).toString() === "PK"
+  ) {
     try {
       return await parseXlsx(body);
     } catch {

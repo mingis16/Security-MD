@@ -6,7 +6,13 @@ import type { z } from "zod";
 
 type Override = z.infer<typeof PatrolOverride>;
 export interface ResolvedPatrol {
-  settings: { enabled: boolean; intervalMinutes: number; graceMinutes: number; earlyWindowMinutes: number; mode: "tick" | "checkpoints" };
+  settings: {
+    enabled: boolean;
+    intervalMinutes: number;
+    graceMinutes: number;
+    earlyWindowMinutes: number;
+    mode: "tick" | "checkpoints";
+  };
   source: Record<string, "company" | "site" | "post">;
 }
 
@@ -30,7 +36,8 @@ export function PatrolOverrideForm({
   const custom = Object.keys(v).length > 0;
   const set = (patch: Override) => {
     const next = { ...v, ...patch };
-    for (const k of Object.keys(next) as (keyof Override)[]) if (next[k] === undefined) delete next[k];
+    for (const k of Object.keys(next) as (keyof Override)[])
+      if (next[k] === undefined) delete next[k];
     onChange(Object.keys(next).length ? next : null);
   };
   const inherited = resolved?.settings;
@@ -44,13 +51,19 @@ export function PatrolOverrideForm({
           type="checkbox"
           className="size-5"
           checked={custom}
-          onChange={(e) => onChange(e.target.checked ? { intervalMinutes: inherited?.intervalMinutes ?? 30 } : null)}
+          onChange={(e) =>
+            onChange(
+              e.target.checked ? { intervalMinutes: inherited?.intervalMinutes ?? 30 } : null,
+            )
+          }
         />
         {t(level === "site" ? "customSite" : "customPost")}
       </label>
       {!custom && inherited ? (
         <p className="text-sm text-muted-foreground">
-          {inherited.enabled ? t("summary", { interval: inherited.intervalMinutes, grace: inherited.graceMinutes }) : t("off")}{" "}
+          {inherited.enabled
+            ? t("summary", { interval: inherited.intervalMinutes, grace: inherited.graceMinutes })
+            : t("off")}{" "}
           · {from("intervalMinutes")}
         </p>
       ) : null}

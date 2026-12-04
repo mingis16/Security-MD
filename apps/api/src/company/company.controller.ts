@@ -50,7 +50,8 @@ export class CompanyController {
   @Requires("company.write")
   setLogo(@CurrentPrincipal() p: Principal, @Req() req: FastifyRequest, @ReqCtx() ctx: RequestCtx) {
     assertTenant(p);
-    if (!Buffer.isBuffer(req.body)) throw new AppProblem("VALIDATION_FAILED", "Choose a picture to upload");
+    if (!Buffer.isBuffer(req.body))
+      throw new AppProblem("VALIDATION_FAILED", "Choose a picture to upload");
     return this.company.setLogo(p, String(req.headers["content-type"] ?? ""), req.body, ctx);
   }
 

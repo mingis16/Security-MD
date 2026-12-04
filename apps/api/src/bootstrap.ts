@@ -37,7 +37,13 @@ export async function createApp(
   app.enableCors({
     origin: env.CORS_ORIGINS,
     credentials: true,
-    allowedHeaders: ["content-type", "authorization", "x-csrf-token", "x-request-id", "x-file-name"],
+    allowedHeaders: [
+      "content-type",
+      "authorization",
+      "x-csrf-token",
+      "x-request-id",
+      "x-file-name",
+    ],
     exposedHeaders: ["x-request-id", "content-disposition"],
   });
 

@@ -1,7 +1,15 @@
 "use client";
 
 import { MAX_IMPORT_ROWS } from "@guardops/shared";
-import { ArrowLeft, CircleCheck, Download, FileSpreadsheet, Play, RotateCcw, Upload } from "lucide-react";
+import {
+  ArrowLeft,
+  CircleCheck,
+  Download,
+  FileSpreadsheet,
+  Play,
+  RotateCcw,
+  Upload,
+} from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
@@ -18,17 +26,30 @@ interface ImportJob {
   fileName: string;
   totalRows: number;
   validRows: number;
-  summary: { newStaff: number; updatedStaff: number; withSalary: number; canSetPay: boolean; salaryIgnored: boolean; unknownColumns: string[] };
+  summary: {
+    newStaff: number;
+    updatedStaff: number;
+    withSalary: number;
+    canSetPay: boolean;
+    salaryIgnored: boolean;
+    unknownColumns: string[];
+  };
   processed: number;
   createdCount: number;
   updatedCount: number;
   failedCount: number;
   errorCount: number;
   errors: { row: number; column?: string; message: string }[];
-  sample: { fullName: string; badgeNumber: string; phone: string | null; siteName?: string | null }[];
+  sample: {
+    fullName: string;
+    badgeNumber: string;
+    phone: string | null;
+    siteName?: string | null;
+  }[];
 }
 
-const ACCEPT = ".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const ACCEPT =
+  ".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 /**
  * Staff → Import (spec §12.6): 1 download the template, 2 upload, 3 check the preview, 4 import.
@@ -81,7 +102,8 @@ export default function ImportPage() {
   }
 
   async function startOver() {
-    if (job?.status === "previewed") await api(`/v1/staff/imports/${job.id}`, { method: "DELETE" }).catch(() => undefined);
+    if (job?.status === "previewed")
+      await api(`/v1/staff/imports/${job.id}`, { method: "DELETE" }).catch(() => undefined);
     setJob(null);
     setError(null);
   }
@@ -91,7 +113,10 @@ export default function ImportPage() {
 
   return (
     <div className="max-w-4xl">
-      <Link href="/staff" className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground [&_svg]:size-4">
+      <Link
+        href="/staff"
+        className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground [&_svg]:size-4"
+      >
         <ArrowLeft aria-hidden />
         {ts("title")}
       </Link>
@@ -121,7 +146,12 @@ export default function ImportPage() {
                 <Button
                   variant="secondary"
                   icon={Download}
-                  onClick={() => void downloadFile("/v1/staff/imports/template.csv", "staff-import-template.csv").catch((err) => setError(errorText(err, tc("error"), tc("offline"))))}
+                  onClick={() =>
+                    void downloadFile(
+                      "/v1/staff/imports/template.csv",
+                      "staff-import-template.csv",
+                    ).catch((err) => setError(errorText(err, tc("error"), tc("offline"))))
+                  }
                 >
                   {t("downloadTemplate")}
                 </Button>
@@ -178,9 +208,19 @@ export default function ImportPage() {
                 <Stat label={t("updated")} value={job.summary.updatedStaff} />
                 <Stat label={t("problems")} value={job.errorCount} warn={job.errorCount > 0} />
               </div>
-              {job.summary.salaryIgnored ? <StatusChip status="warn" label={t("salaryIgnored")} /> : null}
-              {job.summary.withSalary > 0 && !job.summary.salaryIgnored ? <p className="text-sm text-muted-foreground">{t("withSalary", { count: job.summary.withSalary })}</p> : null}
-              {job.summary.unknownColumns.length ? <p className="text-sm text-muted-foreground">{t("unknownColumns", { columns: job.summary.unknownColumns.join(", ") })}</p> : null}
+              {job.summary.salaryIgnored ? (
+                <StatusChip status="warn" label={t("salaryIgnored")} />
+              ) : null}
+              {job.summary.withSalary > 0 && !job.summary.salaryIgnored ? (
+                <p className="text-sm text-muted-foreground">
+                  {t("withSalary", { count: job.summary.withSalary })}
+                </p>
+              ) : null}
+              {job.summary.unknownColumns.length ? (
+                <p className="text-sm text-muted-foreground">
+                  {t("unknownColumns", { columns: job.summary.unknownColumns.join(", ") })}
+                </p>
+              ) : null}
             </CardContent>
           </Card>
 
@@ -223,7 +263,9 @@ export default function ImportPage() {
                   {job.errors.map((e, i) => (
                     <li key={i} className="flex gap-3 px-3 py-2">
                       <span className="w-16 shrink-0 font-semibold">{t("row", { n: e.row })}</span>
-                      {e.column ? <span className="w-32 shrink-0 text-muted-foreground">{e.column}</span> : null}
+                      {e.column ? (
+                        <span className="w-32 shrink-0 text-muted-foreground">{e.column}</span>
+                      ) : null}
                       <span>{e.message}</span>
                     </li>
                   ))}
@@ -232,7 +274,12 @@ export default function ImportPage() {
                   <Button
                     variant="secondary"
                     icon={Download}
-                    onClick={() => void downloadFile(`/v1/staff/imports/${job.id}/errors.csv`, "import-problems.csv").catch((err) => setError(errorText(err, tc("error"), tc("offline"))))}
+                    onClick={() =>
+                      void downloadFile(
+                        `/v1/staff/imports/${job.id}/errors.csv`,
+                        "import-problems.csv",
+                      ).catch((err) => setError(errorText(err, tc("error"), tc("offline"))))
+                    }
                   >
                     {t("downloadProblems")}
                   </Button>
@@ -243,7 +290,13 @@ export default function ImportPage() {
 
           {job.status === "previewed" ? (
             <div className="flex flex-wrap gap-2">
-              <Button size="lg" icon={Play} loading={busy} disabled={job.validRows === 0} onClick={() => void run()}>
+              <Button
+                size="lg"
+                icon={Play}
+                loading={busy}
+                disabled={job.validRows === 0}
+                onClick={() => void run()}
+              >
                 {t("run", { count: job.validRows })}
               </Button>
               <Button size="lg" variant="ghost" icon={RotateCcw} onClick={() => void startOver()}>
@@ -261,12 +314,24 @@ export default function ImportPage() {
                 ) : job.status === "failed" ? (
                   <p className="font-semibold text-status-danger-fg">{t("failed")}</p>
                 ) : (
-                  <p className="font-semibold">{t("running", { done: job.processed, total: job.validRows })}</p>
+                  <p className="font-semibold">
+                    {t("running", { done: job.processed, total: job.validRows })}
+                  </p>
                 )}
-                <div className="h-3 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+                <div
+                  className="h-3 w-full overflow-hidden rounded-full bg-muted"
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={pct}
+                >
                   <div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} />
                 </div>
-                {job.failedCount ? <p className="text-sm text-status-warn-fg">{t("someFailed", { count: job.failedCount })}</p> : null}
+                {job.failedCount ? (
+                  <p className="text-sm text-status-warn-fg">
+                    {t("someFailed", { count: job.failedCount })}
+                  </p>
+                ) : null}
                 {job.status === "done" || job.status === "failed" ? (
                   <div className="flex gap-2">
                     <Link href="/staff">
@@ -290,7 +355,9 @@ function Stat({ label, value, warn }: { label: string; value: number; warn?: boo
   return (
     <div className="rounded-md border p-3">
       <p className="text-sm text-muted-foreground">{label}</p>
-      <p className={`text-2xl font-bold tabular-nums ${warn ? "text-status-warn-fg" : ""}`}>{value.toLocaleString()}</p>
+      <p className={`text-2xl font-bold tabular-nums ${warn ? "text-status-warn-fg" : ""}`}>
+        {value.toLocaleString()}
+      </p>
     </div>
   );
 }

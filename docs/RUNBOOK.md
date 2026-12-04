@@ -74,10 +74,26 @@ The `infra/docker/initdb/01-roles.sh` script creates these in dev. In production
 | `guardops_app`      | API, worker (tenant scope)          | `NOSUPERUSER NOBYPASSRLS`. RLS always applies |
 | `guardops_platform` | Platform console, cross-tenant jobs | `BYPASSRLS`. Every use is audit-logged        |
 
-Extensions are created by a superuser before the first migration: `postgis`, `timescaledb` and `pgcrypto`.
+Extensions are created by a superuser before the first migration: `postgis`, `timescaledb`, `pgcrypto` and (from Phase 2) `btree_gist`. `btree_gist` is a trusted extension, so the migration can also create it when the migrator owns the database.
 
 ### Auth secrets (production)
 
 - `AUTH_JWT_SECRET` and `AUTH_DATA_KEY`: 32+ random characters each, and different from each other. The API refuses to start in production with the dev values.
 - `AUTH_DATA_KEY` encrypts MFA secrets and keys the sign-in lookup table. **Rotating it logs out everyone and breaks MFA enrolment**, so plan a migration first.
 - Serve the admin app and the API over HTTPS. `COOKIE_SECURE` defaults to on in production; set `COOKIE_DOMAIN` when they live on sibling sub-domains.
+
+### File storage (Phase 2)
+
+- Set `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` for any S3-compatible service (S3, Cloudflare R2, MinIO). The bucket must be **private**; files are only shown through 1-hour signed links.
+- Without `S3_ENDPOINT`, production starts with uploads switched off (`STORAGE_PROVIDER=none`): logo and spreadsheet uploads say "File uploads are not set up yet" and the API logs a warning (DECISIONS D-027).
+
+### Background jobs (Phase 2)
+
+- The worker must run for **staff imports** (queue `imports`) and the **nightly roster top-up** (queue `roster`, 01:15 UTC, keeps every pattern 4 weeks ahead). Both use Redis with the key prefix `guardops`.
+- If imports sit at "Importing… 0 of N", the worker is not running or cannot reach Redis. Start it, and the queued job continues.
+- The top-up scan uses the platform role and writes `roster.nightly_top_up_scan` to `platform_audit_logs`; each company gets `schedule.roster_topped_up` in its own activity log. A failing company is logged and the others still run.
+
+### Maps and address search (Phase 2)
+
+- `NEXT_PUBLIC_MAP_STYLE_URL` (admin) picks the map tiles. The default is OpenFreeMap (OSM data, no key). It is read at build time, so rebuild the admin app after changing it.
+- `GEOCODER=nominatim` turns on address search through OpenStreetMap Nominatim (max 1 request a second, fine for a pilot). For real volume, use a paid geocoder behind the same interface (`apps/api/src/geo/geocoder.ts`). `GEOCODER=none` hides search; people move the map by hand.
