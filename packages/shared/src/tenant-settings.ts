@@ -102,6 +102,18 @@ export const PayRules = z.object({
   deductionWarningPercent: int(0, 100).default(30),
 });
 
+export const AttendanceSettings = z.object({
+  /** Clock-in selfies are deleted after this many days (spec §9.4, DECISIONS D-031). */
+  selfieRetentionDays: int(7, 730).default(90),
+  /** Guards' Help tab falls back to this number when their home site has no supervisor. */
+  helpPhone: z
+    .string()
+    .trim()
+    .regex(/^\+?[0-9 ()-]{6,24}$/, "Use a phone number like +232 76 123456")
+    .nullable()
+    .default(null),
+});
+
 export const TenantSettings = z.object({
   version: z.literal(1).default(1),
   workTypes: z.array(WorkType).min(1).max(3).default(["static"]),
@@ -110,6 +122,7 @@ export const TenantSettings = z.object({
   shiftRules: ShiftRules.prefault({}),
   patrols: PatrolSettings.prefault({}),
   pay: PayRules.prefault({}),
+  attendance: AttendanceSettings.prefault({}),
 });
 export type TenantSettings = z.infer<typeof TenantSettings>;
 export type TenantSettingsInput = z.input<typeof TenantSettings>;

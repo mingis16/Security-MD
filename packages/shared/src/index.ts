@@ -11,5 +11,6 @@ export * from "./sites";
 export * from "./staff";
 export * from "./schedule";
 export * from "./jobs";
+export * from "./attendance";
 export * as patrol from "./patrol";
 export * as payroll from "./payroll";
