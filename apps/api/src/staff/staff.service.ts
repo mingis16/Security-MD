@@ -20,6 +20,7 @@ import {
   eq,
   gte,
   ilike,
+  inArray,
   isNull,
   lt,
   notInArray,
@@ -491,7 +492,7 @@ export class StaffService {
         const people = await tx
           .select({ id: u.id, name: u.fullName })
           .from(u)
-          .where(sql`${u.id} = ANY(${creatorIds}::uuid[])`);
+          .where(inArray(u.id, creatorIds));
         for (const person of people) creators.set(person.id, person.name);
       }
       return {
