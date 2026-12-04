@@ -33,6 +33,7 @@ export const TENANT_PERMISSIONS = [
   "reports.read",
   "self.shifts",
   "self.pay",
+  "self.attendance",
   "portal.view",
 ] as const;
 export const TenantPermission = z.enum(TENANT_PERMISSIONS);
@@ -86,7 +87,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "reports.read",
   ],
   PAYROLL: ["company.read", "staff.read", "pay.read", "pay.write", "pay.export", "reports.read"],
-  GUARD: ["self.shifts", "self.pay"],
+  GUARD: ["self.shifts", "self.pay", "self.attendance"],
   CLIENT_VIEWER: ["portal.view"],
 };
 

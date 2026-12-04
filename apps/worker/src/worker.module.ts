@@ -2,9 +2,16 @@ import { BullModule } from "@nestjs/bullmq";
 import { Module } from "@nestjs/common";
 import { LoggerModule } from "nestjs-pino";
 import { JOB_QUEUES } from "@guardops/shared";
+import { SELFIE_PURGE_QUEUE } from "./attendance/selfie.processor.js";
 import { loadWorkerEnv } from "./config/env.js";
 import { Databases } from "./db/databases.js";
 import { RosterProcessor, RosterScheduler } from "./schedule/roster.processor.js";
+import {
+  ObjectStoreProvider,
+  SelfiePurgeProcessor,
+  SelfieScheduler,
+  SelfieStampProcessor,
+} from "./attendance/selfie.processor.js";
 import { StaffImportProcessor } from "./staff/import.processor.js";
 import { QUEUES } from "./queues.js";
 import { HeartbeatProcessor } from "./system/heartbeat.processor.js";
@@ -13,7 +20,8 @@ import { SystemScheduler } from "./system/system.scheduler.js";
 const env = () => loadWorkerEnv();
 
 /**
- * Worker root module. Phase 2: staff imports and the nightly roster top-up. Later phases add: outbox relay, location ingestion (Redis Streams),
+ * Worker root module. Phase 2: staff imports and the nightly roster top-up. Phase 3: selfie stamping
+ * and the nightly selfie clean-up. Later phases add: outbox relay, location ingestion (Redis Streams),
  * missed-patrol detector (sorted set), escalation scheduler, PDFs, payroll (spec §4, §10.5, §14, §15).
  */
 @Module({
@@ -48,6 +56,8 @@ const env = () => loadWorkerEnv();
       { name: QUEUES.system },
       { name: JOB_QUEUES.imports },
       { name: JOB_QUEUES.roster },
+      { name: JOB_QUEUES.selfies },
+      { name: SELFIE_PURGE_QUEUE },
     ),
   ],
   providers: [
@@ -57,6 +67,10 @@ const env = () => loadWorkerEnv();
     StaffImportProcessor,
     RosterProcessor,
     RosterScheduler,
+    ObjectStoreProvider,
+    SelfieStampProcessor,
+    SelfiePurgeProcessor,
+    SelfieScheduler,
   ],
 })
 export class WorkerModule {}

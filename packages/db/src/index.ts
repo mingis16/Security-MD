@@ -15,3 +15,18 @@ export {
   type ImportBatchOptions,
   type ImportBatchResult,
 } from "./jobs/staff-import";
+export {
+  purgeOldSelfies,
+  SELFIE_PURGE_CURSOR,
+  stampSelfie,
+  watermarkLines,
+  type PurgeResult,
+  type StampOutcome,
+} from "./jobs/selfies";
+export {
+  rawSelfieKey,
+  S3ObjectStore,
+  selfieKeys,
+  type ObjectStore,
+  type S3Config,
+} from "./storage";

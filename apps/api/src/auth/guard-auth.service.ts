@@ -13,6 +13,8 @@ import { DataCrypto, randomDigits } from "./crypto/secrets.js";
 import type { RequestCtx, TenantPrincipal } from "./principal.js";
 import { type IssuedSession, SessionsService } from "./sessions.service.js";
 import { ENV, type Env } from "../config/env.js";
+import { parseDeviceKey } from "../attendance/verify.js";
+import { fieldError } from "../common/validation.js";
 
 export const ACTIVATION_TTL_HOURS = 72;
 
@@ -28,7 +30,8 @@ export interface GuardSession extends IssuedSession {
  * - The guard types it on the phone with a new PIN: the phone is bound as the guard's ONE active device
  *   (any older phone is revoked) and a long-lived device session starts.
  * - After that: PIN on the bound device. 5 wrong PINs lock the account for 15 minutes.
- * Keypair binding + integrity checks are added to activation in Phase 3.
+ * - Phase 3: the phone sends its hardware public key (spec §9.3), checked here to be a valid P-256 key,
+ *   and the guard's photo consent (spec §9.4). Integrity verdicts are STUB until Phase 4 (D-034).
  */
 @Injectable()
 export class GuardAuthService {
@@ -110,6 +113,9 @@ export class GuardAuthService {
       );
     if (!lookup || !lookup.expiresAt || lookup.expiresAt < new Date())
       throw new AppProblem("CODE_INVALID");
+    if (input.device.publicKey && !parseDeviceKey(input.device.publicKey)) {
+      throw fieldError(["device", "publicKey"], "The phone's security key is not valid");
+    }
     const tenantId = lookup.tenantId;
     const pinHash = await hashSecret(input.pin);
 
@@ -143,11 +149,20 @@ export class GuardAuthService {
         model: input.device.model ?? null,
         osVersion: input.device.osVersion ?? null,
         appVersion: input.device.appVersion ?? null,
+        publicKey: input.device.publicKey ?? null,
         lastSeenAt: new Date(),
       });
       await tx
         .update(schema.users)
-        .set({ pinHash, ...AFTER_SUCCESS, lastLoginAt: new Date() })
+        .set({
+          pinHash,
+          ...AFTER_SUCCESS,
+          lastLoginAt: new Date(),
+          ...(input.photoConsentVersion && {
+            photoConsentAt: new Date(),
+            photoConsentVersion: input.photoConsentVersion,
+          }),
+        })
         .where(eq(schema.users.id, u.id));
       await tx
         .delete(schema.authLookups)
@@ -172,6 +187,8 @@ export class GuardAuthService {
           deviceId,
           platform: input.device.platform,
           model: input.device.model,
+          keyBound: !!input.device.publicKey,
+          photoConsentVersion: input.photoConsentVersion ?? null,
           replaced: old.map((d) => d.id),
         },
         ctx,

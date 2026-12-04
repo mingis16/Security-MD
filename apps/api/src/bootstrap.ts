@@ -43,6 +43,7 @@ export async function createApp(
       "x-csrf-token",
       "x-request-id",
       "x-file-name",
+      "x-app-version",
     ],
     exposedHeaders: ["x-request-id", "content-disposition"],
   });

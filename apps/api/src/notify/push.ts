@@ -4,7 +4,7 @@ export interface PushMessage {
   tenantId: string;
   userIds: string[];
   /** i18n key of the message, e.g. "push.shiftAdded". */
-  kind: "shift_added" | "shift_removed" | "shift_changed" | "open_shift";
+  kind: "shift_added" | "shift_removed" | "shift_changed" | "open_shift" | "sos";
   data: Record<string, string>;
 }
 

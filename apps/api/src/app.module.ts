@@ -1,6 +1,13 @@
 import { Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { LoggerModule } from "nestjs-pino";
+import { AppVersionGuard } from "./attendance/app-version.guard.js";
+import {
+  AppConfigController,
+  AttendanceAdminController,
+  MeAttendanceController,
+} from "./attendance/attendance.controller.js";
+import { AttendanceService } from "./attendance/attendance.service.js";
 import { AuditController } from "./audit/audit.controller.js";
 import { AuditService } from "./audit/audit.service.js";
 import { AuthController } from "./auth/auth.controller.js";
@@ -63,6 +70,7 @@ import { SiteScope } from "./tenancy/site-scope.service.js";
  * company settings + onboarding wizard, users & invitations, the audit log and the platform console API.
  * Phase 2 adds clients, sites, posts, checkpoints (sites/), staff, pay and imports (staff/) and the
  * roster (schedule/), plus file storage, the job queue, address search and push (STUB until Phase 7).
+ * Phase 3 adds attendance/: clock in/out + SOS from the guard app, time anchors, selfies, force update.
  * Feature folders: auth/ tenancy/ company/ users/ audit/ platform/ mail/ sites/ staff/ schedule/.
  */
 @Module({
@@ -125,9 +133,14 @@ import { SiteScope } from "./tenancy/site-scope.service.js";
     ShiftsController,
     AssignmentsController,
     MyShiftsController,
+    MeAttendanceController,
+    AttendanceAdminController,
+    AppConfigController,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ProblemFilter },
+    // Order matters: an outdated guard app is told to update before anything else.
+    { provide: APP_GUARD, useClass: AppVersionGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
     {
       provide: Mailer,
@@ -176,6 +189,7 @@ import { SiteScope } from "./tenancy/site-scope.service.js";
     StaffService,
     ImportsService,
     ScheduleService,
+    AttendanceService,
   ],
 })
 export class AppModule {}

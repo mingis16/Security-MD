@@ -12,6 +12,13 @@ export abstract class Storage {
   abstract delete(key: string): Promise<void>;
   /** A link that works for `seconds` (default 10 minutes), for showing a logo or downloading a file. */
   abstract signedUrl(key: string, seconds?: number): Promise<string>;
+  /** The object's bytes, or null if there is none. */
+  abstract get(key: string): Promise<Uint8Array | null>;
+  /**
+   * A link the phone can PUT one file to for `seconds` (spec §9.4: presigned upload straight to the
+   * private bucket). The server never trusts what arrives: it checks size and SHA-256 before use.
+   */
+  abstract signedPutUrl(key: string, seconds?: number): Promise<string>;
 }
 
 export function tenantKey(tenantId: string, ...parts: string[]): string {
@@ -68,6 +75,23 @@ export class S3Storage extends Storage {
     });
     return signed.url;
   }
+
+  async get(key: string): Promise<Uint8Array | null> {
+    const res = await this.client.fetch(this.url(key), { method: "GET" });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`Storage get failed (${res.status})`);
+    return new Uint8Array(await res.arrayBuffer());
+  }
+
+  async signedPutUrl(key: string, seconds = 600): Promise<string> {
+    const u = new URL(this.url(key));
+    u.searchParams.set("X-Amz-Expires", String(seconds));
+    const signed = await this.client.sign(u.toString(), {
+      method: "PUT",
+      aws: { signQuery: true, allHeaders: false },
+    });
+    return signed.url;
+  }
 }
 
 /** Tests only. Keeps objects in memory and returns fake links. */
@@ -84,6 +108,14 @@ export class MemoryStorage extends Storage {
 
   async signedUrl(key: string): Promise<string> {
     return `memory://${key}`;
+  }
+
+  async get(key: string): Promise<Uint8Array | null> {
+    return this.objects.get(key)?.body ?? null;
+  }
+
+  async signedPutUrl(key: string): Promise<string> {
+    return `memory-put://${key}`;
   }
 }
 
@@ -111,6 +143,17 @@ export class NoStorage extends Storage {
   async delete(): Promise<void> {}
 
   async signedUrl(): Promise<string> {
+    throw new AppProblem(
+      "SERVICE_UNAVAILABLE",
+      "File uploads are not set up yet. Please contact support.",
+    );
+  }
+
+  async get(): Promise<Uint8Array | null> {
+    return null;
+  }
+
+  async signedPutUrl(): Promise<string> {
     throw new AppProblem(
       "SERVICE_UNAVAILABLE",
       "File uploads are not set up yet. Please contact support.",

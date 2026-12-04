@@ -67,7 +67,20 @@ export const GuardActivateRequest = z.object({
     model: z.string().max(100).optional(),
     osVersion: z.string().max(40).optional(),
     appVersion: z.string().max(40).optional(),
+    /**
+     * The phone's hardware-backed public key (EC P-256, base64 SPKI DER), spec §9.3. Every event is
+     * signed with the matching private key, which never leaves the phone. Optional only so older test
+     * clients can still sign in; events from a device without a key are rejected.
+     */
+    publicKey: z
+      .string()
+      .min(80)
+      .max(400)
+      .regex(/^[A-Za-z0-9+/=]+$/)
+      .optional(),
   }),
+  /** The guard agreed to clock-in photos (spec §9.4); the version of the words they saw. */
+  photoConsentVersion: z.number().int().min(1).max(100).optional(),
 });
 
 export const GuardPinLoginRequest = z.object({
