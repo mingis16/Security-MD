@@ -4,7 +4,9 @@
  * Phase 10, when there's a collector to send to — listed as a known gap in docs/PROGRESS.md.
  */
 if (process.env.OTEL_EXPORTER_OTLP_ENDPOINT || process.env.SENTRY_DSN) {
-  console.warn("[STUB] telemetry: OTEL/Sentry env vars are set but exporters are not wired yet (Phase 10).");
+  console.warn(
+    "[STUB] telemetry: OTEL/Sentry env vars are set but exporters are not wired yet (Phase 10).",
+  );
 }
 
 export {};

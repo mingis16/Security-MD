@@ -17,8 +17,16 @@ describe("problem details (RFC 9457)", () => {
     expect(r.success).toBe(false);
     if (r.success) return;
     const errs = zodToFieldErrors(r.error);
-    expect(errs).toContainEqual({ path: "name", messageKey: "errors.field.tooShort", message: expect.any(String) });
-    expect(errs).toContainEqual({ path: "phone", messageKey: "errors.field.required", message: "Please fill this in" });
+    expect(errs).toContainEqual({
+      path: "name",
+      messageKey: "errors.field.tooShort",
+      message: expect.any(String),
+    });
+    expect(errs).toContainEqual({
+      path: "phone",
+      messageKey: "errors.field.required",
+      message: "Please fill this in",
+    });
     for (const e of errs) expect(t(enMessages, e.messageKey as never)).not.toBe(e.messageKey);
   });
 });

@@ -3,7 +3,12 @@ import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("rounded-lg border bg-card text-foreground shadow-sm", className)} {...props} />;
+  return (
+    <div
+      className={cn("rounded-lg border bg-card text-foreground shadow-sm", className)}
+      {...props}
+    />
+  );
 }
 
 export function CardHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
@@ -42,7 +47,12 @@ export function StatCard({
   return (
     <Card className="p-5">
       <div className="flex items-center gap-3">
-        <span className={cn("inline-flex size-10 items-center justify-center rounded-md [&_svg]:size-5", ACCENT[status])}>
+        <span
+          className={cn(
+            "inline-flex size-10 items-center justify-center rounded-md [&_svg]:size-5",
+            ACCENT[status],
+          )}
+        >
           <Icon aria-hidden />
         </span>
         <span className="text-sm font-medium text-muted-foreground">{label}</span>

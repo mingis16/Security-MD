@@ -1,7 +1,7 @@
 import { Processor, WorkerHost } from "@nestjs/bullmq";
 import { Logger } from "@nestjs/common";
 import type { Job } from "bullmq";
-import { HeartbeatJob, QUEUES } from "../queues";
+import { HeartbeatJob, QUEUES } from "../queues.js";
 
 /**
  * Example processor proving the worker ↔ Redis ↔ BullMQ path end to end. Runs every minute

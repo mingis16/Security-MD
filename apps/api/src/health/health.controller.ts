@@ -3,8 +3,9 @@ import { ApiOkResponse, ApiServiceUnavailableResponse, ApiTags } from "@nestjs/s
 import type { FastifyReply } from "fastify";
 import { Redis } from "ioredis";
 import type pg from "pg";
-import { ENV, type Env } from "../config/env";
-import { PG_POOL, REDIS } from "../infra/infra.module";
+import { ENV, type Env } from "../config/env.js";
+import { PG_POOL, REDIS } from "../infra/infra.module.js";
+import { Public } from "../auth/principal.js";
 
 type CheckResult = { ok: boolean; ms: number; error?: string };
 
@@ -22,6 +23,7 @@ async function timed(fn: () => Promise<unknown>, timeoutMs = 2000): Promise<Chec
 }
 
 @ApiTags("health")
+@Public()
 @Controller()
 export class HealthController {
   constructor(

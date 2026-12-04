@@ -1,0 +1,330 @@
+/**
+ * Tenant isolation suite (spec §7): "For every tenant table, try cross-tenant SELECT/INSERT/UPDATE/DELETE.
+ * Every attempt must fail. The suite runs in CI and is never skipped."
+ *
+ * It DISCOVERS tables from the live schema, so a new table without RLS — or without a fixture here —
+ * fails this suite. To add a tenant table: add a fixture below. To add a non-tenant table: add it to
+ * NON_TENANT_TABLES (src/schema) with a written reason.
+ */
+import pg from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { newId } from "../src/client";
+import { NON_TENANT_TABLES } from "../src/schema";
+import { asTenant, hasDocker, startTestDb, type TestDb } from "./support/pg";
+
+interface Deps {
+  tenantId: string;
+  userId: string;
+  deviceId: string;
+}
+
+/** One valid row per tenant table, for a given tenant. */
+type Fixture = (d: Deps) => { sql: string; params: unknown[]; id: string };
+
+const FIXTURES: Record<string, Fixture> = {
+  users: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: "insert into users (id, tenant_id, role, full_name) values ($1, $2, 'SUPERVISOR', 'Fixture User')",
+      params: [id, d.tenantId],
+    };
+  },
+  devices: (d) => {
+    const id = newId();
+    // A second active device per user is not allowed, so fixtures bind a fresh guard each time.
+    return {
+      id,
+      sql: `with g as (insert into users (id, tenant_id, role, full_name) values ($3, $2, 'GUARD', 'Fixture Guard') returning id)
+            insert into devices (id, tenant_id, user_id, platform) select $1, $2, g.id, 'android' from g`,
+      params: [id, d.tenantId, newId()],
+    };
+  },
+  sessions: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: `insert into sessions (id, tenant_id, user_id, kind, token_hash, expires_at)
+            values ($1, $2, $3, 'web', '\\x00', now() + interval '1 day')`,
+      params: [id, d.tenantId, d.userId],
+    };
+  },
+  invitations: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: `insert into invitations (id, tenant_id, email, full_name, role, token_hash, expires_at)
+            values ($1, $2, $3, 'Fixture Invite', 'SUPERVISOR', '\\x00', now() + interval '1 day')`,
+      params: [id, d.tenantId, `${id}@example.com`],
+    };
+  },
+  audit_logs: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: "insert into audit_logs (id, tenant_id, actor_type, action) values ($1, $2, 'system', 'fixture')",
+      params: [id, d.tenantId],
+    };
+  },
+};
+
+describe.skipIf(!hasDocker)("tenant isolation (every table)", () => {
+  let db: TestDb;
+  let app: pg.Client;
+  let A: Deps;
+  let B: Deps;
+  let tenantTables: string[] = [];
+
+  async function makeTenant(name: string): Promise<Deps> {
+    const tenantId = newId();
+    const userId = newId();
+    const guardId = newId();
+    const deviceId = newId();
+    await db.admin.query(
+      `insert into tenants (id, name, slug, country, timezone, currency) values ($1, $2, $3, 'SL', 'Africa/Freetown', 'SLE')`,
+      [tenantId, name, `${name.toLowerCase()}-${tenantId.slice(-6)}`],
+    );
+    await db.admin.query(
+      `insert into users (id, tenant_id, role, full_name) values ($1, $2, 'OWNER', 'Owner'), ($3, $2, 'GUARD', 'Guard')`,
+      [userId, tenantId, guardId],
+    );
+    await db.admin.query(
+      `insert into devices (id, tenant_id, user_id, platform) values ($1, $2, $3, 'android')`,
+      [deviceId, tenantId, guardId],
+    );
+    return { tenantId, userId, deviceId };
+  }
+
+  beforeAll(async () => {
+    db = await startTestDb();
+    app = new pg.Client({ connectionString: db.appUrl });
+    await app.connect();
+    A = await makeTenant("Alpha");
+    B = await makeTenant("Bravo");
+    const { rows } = await db.admin.query<{ table_name: string }>(`
+      select c.relname as table_name
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind in ('r', 'p')
+        and not exists (select 1 from pg_depend d where d.objid = c.oid and d.deptype = 'e')
+      order by 1`);
+    tenantTables = rows.map((r) => r.table_name).filter((t) => !(t in NON_TENANT_TABLES));
+  }, 600_000);
+
+  afterAll(async () => {
+    await app?.end();
+    await db?.stop();
+  });
+
+  it("has a fixture for every tenant table (new tables must join this suite)", () => {
+    expect(tenantTables.length).toBeGreaterThan(0);
+    expect(tenantTables.sort()).toEqual(Object.keys(FIXTURES).sort());
+  });
+
+  it("every tenant table has tenant_id NOT NULL, forced RLS and the standard policy", async () => {
+    for (const table of tenantTables) {
+      const col = await db.admin.query(
+        `select is_nullable from information_schema.columns where table_name = $1 and column_name = 'tenant_id'`,
+        [table],
+      );
+      expect(col.rows[0]?.is_nullable, `${table}.tenant_id`).toBe("NO");
+      const rls = await db.admin.query<{ relrowsecurity: boolean; relforcerowsecurity: boolean }>(
+        `select relrowsecurity, relforcerowsecurity from pg_class where oid = $1::regclass`,
+        [table],
+      );
+      expect(rls.rows[0], `${table} RLS`).toEqual({
+        relrowsecurity: true,
+        relforcerowsecurity: true,
+      });
+      const pol = await db.admin.query(
+        `select 1 from pg_policies where tablename = $1 and policyname = 'tenant_isolation'`,
+        [table],
+      );
+      expect(pol.rowCount, `${table} policy`).toBe(1);
+    }
+  });
+
+  it("every secondary index on a tenant table leads with tenant_id", async () => {
+    const { rows } = await db.admin.query<{ table: string; index: string; first_col: string }>(
+      `
+      select t.relname as table, i.relname as index, a.attname as first_col
+      from pg_index x
+      join pg_class t on t.oid = x.indrelid
+      join pg_class i on i.oid = x.indexrelid
+      join pg_attribute a on a.attrelid = t.oid and a.attnum = x.indkey[0]
+      where t.relname = any($1) and not x.indisprimary`,
+      [tenantTables],
+    );
+    for (const r of rows) expect(r.first_col, `${r.table}.${r.index}`).toBe("tenant_id");
+  });
+
+  for (const table of Object.keys(FIXTURES)) {
+    describe(table, () => {
+      let rowA: string;
+      let rowB: string;
+
+      beforeAll(async () => {
+        const fa = FIXTURES[table]!(A);
+        await db.admin.query(fa.sql, fa.params);
+        rowA = fa.id;
+        const fb = FIXTURES[table]!(B);
+        await db.admin.query(fb.sql, fb.params);
+        rowB = fb.id;
+      });
+
+      it("tenant A can see its own row (the test is not vacuous)", async () => {
+        const r = await asTenant(app, A.tenantId, () =>
+          app.query(`select id from ${table} where id = $1`, [rowA]),
+        );
+        expect(r.rowCount).toBe(1);
+      });
+
+      it("cross-tenant SELECT sees nothing", async () => {
+        const r = await asTenant(app, B.tenantId, () =>
+          app.query(`select id from ${table} where id = $1`, [rowA]),
+        );
+        expect(r.rowCount).toBe(0);
+      });
+
+      it("no tenant context sees nothing", async () => {
+        const r = await asTenant(app, null, () =>
+          app.query(`select count(*)::int as n from ${table}`),
+        );
+        expect(r.rows[0].n).toBe(0);
+      });
+
+      it("cross-tenant INSERT is refused", async () => {
+        const f = FIXTURES[table]!(A);
+        await expect(asTenant(app, B.tenantId, () => app.query(f.sql, f.params))).rejects.toThrow(
+          /row-level security|permission denied/,
+        );
+      });
+
+      it("cross-tenant UPDATE changes nothing", async () => {
+        const before = await db.admin.query(`select * from ${table} where id = $1`, [rowA]);
+        const attempt = asTenant(app, B.tenantId, () =>
+          app.query(`update ${table} set tenant_id = tenant_id where id = $1`, [rowA]),
+        );
+        await attempt.then(
+          (r) => expect(r.rowCount).toBe(0),
+          (e: Error) => expect(e.message).toMatch(/permission denied|append-only/),
+        );
+        const after = await db.admin.query(`select * from ${table} where id = $1`, [rowA]);
+        expect(after.rows).toEqual(before.rows);
+      });
+
+      it("a tenant cannot move its own row into another tenant", async () => {
+        await expect(
+          asTenant(app, B.tenantId, () =>
+            app.query(`update ${table} set tenant_id = $1 where id = $2`, [A.tenantId, rowB]),
+          ),
+        ).rejects.toThrow(/row-level security|permission denied|append-only/);
+      });
+
+      it("cross-tenant DELETE removes nothing", async () => {
+        const attempt = asTenant(app, B.tenantId, () =>
+          app.query(`delete from ${table} where id = $1`, [rowA]),
+        );
+        await attempt.then(
+          (r) => expect(r.rowCount).toBe(0),
+          (e: Error) => expect(e.message).toMatch(/permission denied|append-only/),
+        );
+        const still = await db.admin.query(`select 1 from ${table} where id = $1`, [rowA]);
+        expect(still.rowCount).toBe(1);
+      });
+    });
+  }
+
+  describe("tenants table", () => {
+    it("a tenant sees only its own company row", async () => {
+      const r = await asTenant(app, B.tenantId, () => app.query("select id from tenants"));
+      expect(r.rows).toEqual([{ id: B.tenantId }]);
+    });
+
+    it("the app role cannot create or delete companies", async () => {
+      await expect(
+        asTenant(app, B.tenantId, () =>
+          app.query(
+            `insert into tenants (id, name, slug, country, timezone, currency) values ($1, 'X', 'x-x', 'SL', 'Africa/Freetown', 'SLE')`,
+            [B.tenantId],
+          ),
+        ),
+      ).rejects.toThrow(/permission denied/);
+      await expect(
+        asTenant(app, B.tenantId, () => app.query("delete from tenants")),
+      ).rejects.toThrow(/permission denied/);
+    });
+
+    it("the app role cannot change status or plan, even for its own company", async () => {
+      await expect(
+        asTenant(app, B.tenantId, () =>
+          app.query("update tenants set status = 'active' where id = $1", [B.tenantId]),
+        ),
+      ).rejects.toThrow(/permission denied/);
+      await expect(
+        asTenant(app, B.tenantId, () =>
+          app.query("update tenants set plan_code = 'gold' where id = $1", [B.tenantId]),
+        ),
+      ).rejects.toThrow(/permission denied/);
+    });
+
+    it("the app role can edit its own settings but not another company's", async () => {
+      const own = await asTenant(app, B.tenantId, () =>
+        app.query("update tenants set settings = '{\"x\":1}' where id = $1", [B.tenantId]),
+      );
+      expect(own.rowCount).toBe(1);
+      const other = await asTenant(app, B.tenantId, () =>
+        app.query("update tenants set settings = '{\"x\":1}' where id = $1", [A.tenantId]),
+      );
+      expect(other.rowCount).toBe(0);
+    });
+  });
+
+  describe("non-tenant tables", () => {
+    it.each(["platform_users", "platform_sessions", "platform_audit_logs"])(
+      "the app role has no access to %s",
+      async (table) => {
+        await expect(
+          asTenant(app, A.tenantId, () => app.query(`select * from ${table}`)),
+        ).rejects.toThrow(/permission denied/);
+      },
+    );
+
+    it("auth_lookups can be read and written by the app role but never updated", async () => {
+      await asTenant(app, A.tenantId, async () => {
+        await app.query(
+          `insert into auth_lookups (kind, key_hash, tenant_id, user_id) values ('email', '\\x01', $1, $2)`,
+          [A.tenantId, A.userId],
+        );
+        await expect(app.query("update auth_lookups set user_id = user_id")).rejects.toThrow(
+          /permission denied/,
+        );
+      });
+    });
+
+    it("the platform role can read across tenants (and is the only one that can)", async () => {
+      const platform = new pg.Client({ connectionString: db.platformUrl });
+      await platform.connect();
+      try {
+        const r = await platform.query("select count(*)::int as n from tenants");
+        expect(r.rows[0].n).toBe(2);
+      } finally {
+        await platform.end();
+      }
+    });
+  });
+
+  describe("append-only audit log", () => {
+    it("rejects UPDATE and DELETE even for the platform role", async () => {
+      const platform = new pg.Client({ connectionString: db.platformUrl });
+      await platform.connect();
+      try {
+        await expect(platform.query("update audit_logs set action = 'x'")).rejects.toThrow(
+          /append-only/,
+        );
+        await expect(platform.query("delete from audit_logs")).rejects.toThrow(/append-only/);
+      } finally {
+        await platform.end();
+      }
+    });
+  });
+});

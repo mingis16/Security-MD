@@ -10,4 +10,4 @@
 ## Sessions
 
 | Date | Phase | Tester (anonymised) | Reading level | Phone | Task | Time | Passed? | What confused them | Fix |
-|---|---|---|---|---|---|---|---|---|---|
+| ---- | ----- | ------------------- | ------------- | ----- | ---- | ---- | ------- | ------------------ | --- |

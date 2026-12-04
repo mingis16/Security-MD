@@ -3,7 +3,15 @@ import { getTranslations } from "next-intl/server";
 import { StatusChip } from "@/components/ui/status-chip";
 import { StubBanner } from "./stub-banner";
 
-export async function ShellPlaceholder({ icon: Icon, title, body }: { icon: LucideIcon; title: string; body: string }) {
+export async function ShellPlaceholder({
+  icon: Icon,
+  title,
+  body,
+}: {
+  icon: LucideIcon;
+  title: string;
+  body: string;
+}) {
   const t = await getTranslations("shells");
   return (
     <main className="mx-auto flex min-h-dvh max-w-2xl flex-col justify-center p-6">

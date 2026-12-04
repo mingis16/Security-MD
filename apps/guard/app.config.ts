@@ -9,10 +9,9 @@ const config: ExpoConfig = {
   version: "0.0.1",
   orientation: "portrait",
   userInterfaceStyle: "automatic",
-  newArchEnabled: true,
   android: {
+    // Edge-to-edge is always on from Expo SDK 54+, so there is no flag for it any more.
     package: "app.guardops.guard",
-    edgeToEdgeEnabled: true,
   },
   ios: {
     bundleIdentifier: "app.guardops.guard",

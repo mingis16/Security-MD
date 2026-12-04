@@ -8,6 +8,12 @@ import { z } from "zod";
 export const ERROR_CODES = [
   "VALIDATION_FAILED",
   "UNAUTHENTICATED",
+  "INVALID_CREDENTIALS",
+  "ACCOUNT_LOCKED",
+  "MFA_CODE_WRONG",
+  "CODE_INVALID",
+  "LINK_EXPIRED",
+  "CSRF_FAILED",
   "FORBIDDEN",
   "NOT_FOUND",
   "CONFLICT",
@@ -45,6 +51,21 @@ export type ProblemDetails = z.infer<typeof ProblemDetails>;
 const TITLES: Record<ErrorCode, { status: number; title: string }> = {
   VALIDATION_FAILED: { status: 400, title: "Some information is missing or wrong" },
   UNAUTHENTICATED: { status: 401, title: "Please sign in again" },
+  INVALID_CREDENTIALS: { status: 401, title: "The email or password is wrong" },
+  ACCOUNT_LOCKED: {
+    status: 423,
+    title: "Too many wrong tries. Please wait 15 minutes and try again",
+  },
+  MFA_CODE_WRONG: { status: 401, title: "That code is wrong. Type the newest code from your app" },
+  CODE_INVALID: {
+    status: 400,
+    title: "This code is wrong or too old. Ask your manager for a new one",
+  },
+  LINK_EXPIRED: {
+    status: 410,
+    title: "This link is too old or was already used. Ask for a new one",
+  },
+  CSRF_FAILED: { status: 403, title: "Please reload the page and try again" },
   FORBIDDEN: { status: 403, title: "You are not allowed to do this" },
   NOT_FOUND: { status: 404, title: "We could not find this" },
   CONFLICT: { status: 409, title: "This was changed by someone else" },
@@ -61,7 +82,9 @@ export function problemStatus(code: ErrorCode): number {
 
 export function makeProblem(
   code: ErrorCode,
-  extra: Partial<Omit<ProblemDetails, "code" | "status" | "title" | "type">> & { status?: number } = {},
+  extra: Partial<Omit<ProblemDetails, "code" | "status" | "title" | "type">> & {
+    status?: number;
+  } = {},
 ): ProblemDetails {
   const base = TITLES[code];
   return {
@@ -86,7 +109,11 @@ export function zodToFieldErrors(error: z.ZodError): FieldError[] {
           ? { path, messageKey: "errors.field.required", message: "Please fill this in" }
           : { path, messageKey: "errors.field.invalid", message: "This does not look right" };
       case "too_small":
-        return { path, messageKey: "errors.field.tooShort", message: "This is too short or too small" };
+        return {
+          path,
+          messageKey: "errors.field.tooShort",
+          message: "This is too short or too small",
+        };
       case "too_big":
         return { path, messageKey: "errors.field.tooLong", message: "This is too long or too big" };
       default:

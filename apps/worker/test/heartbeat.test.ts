@@ -1,8 +1,8 @@
 import "reflect-metadata";
 import type { Job } from "bullmq";
 import { describe, expect, it } from "vitest";
-import { loadWorkerEnv } from "../src/config/env";
-import { HeartbeatProcessor } from "../src/system/heartbeat.processor";
+import { loadWorkerEnv } from "../src/config/env.js";
+import { HeartbeatProcessor } from "../src/system/heartbeat.processor.js";
 
 describe("worker", () => {
   it("heartbeat processor reports queue lag", async () => {

@@ -3,5 +3,8 @@ export * from "./enums";
 export * from "./errors/problem";
 export * from "./money";
 export * from "./i18n";
+export * from "./permissions";
+export * from "./tenant-settings";
+export * from "./auth";
 export * as patrol from "./patrol";
 export * as payroll from "./payroll";

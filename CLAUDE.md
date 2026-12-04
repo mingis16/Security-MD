@@ -13,6 +13,8 @@ Multi-tenant SaaS for private security agencies. It proves guards show up on tim
 - Stubs are named `STUB`, visible in the UI and logs, and listed in PROGRESS.md. Never fake functionality silently.
 - Commit in small working increments. Never commit secrets; keep `.env.example` current.
 
+**Repo location:** `C:\Users\USER\Projects\Security-MD`. The original folder under `INetCache` was wiped by Windows (DECISIONS D-020).
+
 ## Layout
 
 ```
@@ -30,19 +32,20 @@ tools/simulator     guard simulator (Phase 6)
 
 ## Commands
 
-| What | Command |
-|---|---|
-| Install | `pnpm install` |
-| Start dev services (Postgres+PostGIS+Timescale, Redis, MinIO, Mailpit) | `pnpm dev:services` |
-| Apply migrations | `pnpm db:migrate` |
-| Seed demo data | `pnpm db:seed` (STUB until Phase 6) |
-| Run everything in dev | `pnpm dev` (api :4000, admin :3000, worker, Expo) |
-| Guard app only | `pnpm --filter @guardops/guard dev` (scan the QR code with Expo Go in Phase 0) |
-| Lint / typecheck / unit tests | `pnpm lint` · `pnpm typecheck` · `pnpm test` |
-| DB integration tests (needs Docker) | `pnpm test:integration` |
-| Admin e2e (Playwright) | `pnpm --filter @guardops/admin test:e2e` |
-| Regenerate token CSS after editing tokens | `pnpm tokens:build` |
-| Simulator | `pnpm simulate` (STUB until Phase 6) |
+| What                                                                   | Command                                                                        |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Install                                                                | `pnpm install`                                                                 |
+| Start dev services (Postgres+PostGIS+Timescale, Redis, MinIO, Mailpit) | `pnpm dev:services`                                                            |
+| Apply migrations                                                       | `pnpm db:migrate`                                                              |
+| Seed demo data                                                         | `pnpm db:seed` (STUB until Phase 6)                                            |
+| Run everything in dev                                                  | `pnpm dev` (api :4000, admin :3000, worker, Expo)                              |
+| Guard app only                                                         | `pnpm --filter @guardops/guard dev` (scan the QR code with Expo Go in Phase 0) |
+| Lint / typecheck / unit tests                                          | `pnpm lint` · `pnpm typecheck` · `pnpm test`                                   |
+| DB integration tests (needs Docker)                                    | `pnpm test:integration`                                                        |
+| Admin e2e (Playwright)                                                 | `pnpm --filter @guardops/admin test:e2e`                                       |
+| Regenerate token CSS after editing tokens                              | `pnpm tokens:build`                                                            |
+| Simulator                                                              | `pnpm simulate` (STUB until Phase 6)                                           |
+| First platform super admin                                             | `pnpm --filter @guardops/api platform:bootstrap -- --email … --name "…"`       |
 
 ## Conventions (SPEC §17 plus our decisions)
 
@@ -57,7 +60,10 @@ tools/simulator     guard simulator (Phase 6)
 - **UI rules:** every action has an icon, a colour and 1–3 words. Status colours are fixed (green ok · amber warn · red danger · grey idle) and branding cannot override them. Never rely on colour alone.
 - **Guard app:** buttons ≥ 64 dp, text ≥ 18 sp, key numbers ≥ 28 sp, 🔊 read-aloud on every screen.
 - **External services** sit behind an interface with a console/dev implementation.
-- **pnpm** uses `node-linker=hoisted` because React Native needs a flat `node_modules`.
+- **pnpm 12** reads settings from `pnpm-workspace.yaml`, not `.npmrc`: `nodeLinker: hoisted` (React Native needs a flat `node_modules`) and `allowBuilds` (approved install scripts).
+- **API and worker are ES modules** (`"type": "module"`, TS `NodeNext`), so relative imports end in `.js`. NestJS injection needs real (non-type) imports for injected classes; ESLint is configured for decorator metadata.
+- **Auth in code:** every API route needs sign-in unless marked `@Public()`. Use `@Requires(...permissions)` (matrix in `packages/shared/src/permissions.ts`) and `@ForKind("tenant" | "platform")`. Tenant data goes through `TenantDb.run(tenantId, tx => …)` and is audited with `AuditService.record(tx, …)` in the same transaction. Cross-tenant access goes only through `PlatformDb.run(auditInfo, tx => …)`.
+- **New tenant table checklist:** `tenant_id uuid not null`, `call app.enable_tenant_rls(...)`, indexes lead with `tenant_id`, and a fixture in `packages/db/test/isolation.int.test.ts` (the suite fails without one).
 
 ## Environment notes
 

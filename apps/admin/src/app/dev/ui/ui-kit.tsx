@@ -57,9 +57,14 @@ function DemoForm() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  const nameErr = submitted && name.trim().length < 2 ? tErr(name ? "tooShort" : "required") : undefined;
-  const phoneErr = submitted && phone.replace(/\D/g, "").length < 6 ? tErr(phone ? "invalid" : "required") : undefined;
-  const salaryErr = submitted && !dailyWagePreview(salary) ? tErr(salary ? "invalid" : "required") : undefined;
+  const nameErr =
+    submitted && name.trim().length < 2 ? tErr(name ? "tooShort" : "required") : undefined;
+  const phoneErr =
+    submitted && phone.replace(/\D/g, "").length < 6
+      ? tErr(phone ? "invalid" : "required")
+      : undefined;
+  const salaryErr =
+    submitted && !dailyWagePreview(salary) ? tErr(salary ? "invalid" : "required") : undefined;
   const preview = dailyWagePreview(salary);
 
   return (
@@ -108,7 +113,9 @@ function DemoForm() {
             )}
           </Field>
           <fieldset className="flex flex-col gap-3 rounded-md border p-4">
-            <legend className="px-1 text-sm font-semibold text-muted-foreground">{t("formSection")}</legend>
+            <legend className="px-1 text-sm font-semibold text-muted-foreground">
+              {t("formSection")}
+            </legend>
             <Field label={t("salaryLabel")} help={t("salaryHelp")} error={salaryErr}>
               {({ inputId, describedBy, invalid }) => (
                 <div className="flex">
@@ -128,11 +135,18 @@ function DemoForm() {
                 </div>
               )}
             </Field>
-            <p aria-live="polite" className="min-h-12 rounded-md bg-status-ok-bg px-3 py-2 text-status-ok-fg">
+            <p
+              aria-live="polite"
+              className="min-h-12 rounded-md bg-status-ok-bg px-3 py-2 text-status-ok-fg"
+            >
               {preview ? (
                 <>
-                  <strong className="text-lg tabular-nums">{t("dailyWagePreview", { amount: preview.daily })}</strong>{" "}
-                  <span className="text-sm">{t("dailyWageExplain", { salary: preview.salary, days: 30 })}</span>
+                  <strong className="text-lg tabular-nums">
+                    {t("dailyWagePreview", { amount: preview.daily })}
+                  </strong>{" "}
+                  <span className="text-sm">
+                    {t("dailyWageExplain", { salary: preview.salary, days: 30 })}
+                  </span>
                 </>
               ) : (
                 <span className="text-sm opacity-70">{t("dailyWagePreview", { amount: "—" })}</span>
@@ -195,10 +209,21 @@ export function UiKit() {
 
       <Section title={t("devUi.cards")}>
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
-          <StatCard icon={ShieldCheck} label={t("admin.cards.onDutyNow")} value="1,284" status="ok" />
+          <StatCard
+            icon={ShieldCheck}
+            label={t("admin.cards.onDutyNow")}
+            value="1,284"
+            status="ok"
+          />
           <StatCard icon={Clock} label={t("admin.cards.late")} value="37" status="warn" />
           <StatCard icon={UserX} label={t("admin.cards.absent")} value="12" status="danger" />
-          <StatCard icon={Route} label={t("admin.cards.patrolsDoneToday")} value="92%" status="ok" hint="14,210 / 15,446" />
+          <StatCard
+            icon={Route}
+            label={t("admin.cards.patrolsDoneToday")}
+            value="92%"
+            status="ok"
+            hint="14,210 / 15,446"
+          />
           <StatCard icon={Bell} label={t("admin.cards.openAlerts")} value="5" status="danger" />
         </div>
       </Section>

@@ -1,5 +1,11 @@
 import type { UiStatus } from "@guardops/shared";
-import { CircleCheck, CircleDashed, OctagonAlert, TriangleAlert, type LucideIcon } from "lucide-react";
+import {
+  CircleCheck,
+  CircleDashed,
+  OctagonAlert,
+  TriangleAlert,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -36,7 +42,9 @@ export function StatusChip({ status, label, icon, size = "md", className }: Stat
       data-status={status}
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full border font-semibold",
-        size === "sm" ? "px-2 py-0.5 text-xs [&_svg]:size-3.5" : "px-2.5 py-1 text-sm [&_svg]:size-4",
+        size === "sm"
+          ? "px-2 py-0.5 text-xs [&_svg]:size-3.5"
+          : "px-2.5 py-1 text-sm [&_svg]:size-4",
         STYLES[status],
         className,
       )}

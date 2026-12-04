@@ -27,14 +27,19 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export default function KitScreen() {
   const { t } = useTranslation();
   const [clockedIn, setClockedIn] = useState(false);
-  const [patrol, setPatrol] = useState<{ done: number; state: PatrolButtonState }>({ done: 4, state: "due" });
+  const [patrol, setPatrol] = useState<{ done: number; state: PatrolButtonState }>({
+    done: 4,
+    state: "due",
+  });
 
   return (
     <SafeAreaView className="flex-1 bg-slate-50 dark:bg-slate-950">
       <ScrollView contentContainerClassName="gap-8 p-4 pb-16">
         <View className="flex-row items-center justify-between gap-4">
           <View className="flex-1">
-            <Text className="text-3xl font-extrabold text-slate-900 dark:text-slate-50">{t("kit.title")}</Text>
+            <Text className="text-3xl font-extrabold text-slate-900 dark:text-slate-50">
+              {t("kit.title")}
+            </Text>
             <Text className="text-lg text-slate-600 dark:text-slate-400">{t("kit.intro")}</Text>
           </View>
           <ReadAloudButton text={t("kit.readAloudSample")} />

@@ -33,9 +33,30 @@ export const palette = {
     900: "#1C3271",
     950: "#141F45",
   },
-  green: { 50: "#ECFDF3", 100: "#D1FADF", 500: "#22C55E", 600: "#15803D", 700: "#166534", 900: "#0B3B1F" },
-  amber: { 50: "#FFFBEB", 100: "#FEF3C7", 500: "#F59E0B", 600: "#B45309", 700: "#92400E", 900: "#4A2306" },
-  red: { 50: "#FEF2F2", 100: "#FEE2E2", 500: "#F87171", 600: "#DC2626", 700: "#B91C1C", 900: "#5C1010" },
+  green: {
+    50: "#ECFDF3",
+    100: "#D1FADF",
+    500: "#22C55E",
+    600: "#15803D",
+    700: "#166534",
+    900: "#0B3B1F",
+  },
+  amber: {
+    50: "#FFFBEB",
+    100: "#FEF3C7",
+    500: "#F59E0B",
+    600: "#B45309",
+    700: "#92400E",
+    900: "#4A2306",
+  },
+  red: {
+    50: "#FEF2F2",
+    100: "#FEE2E2",
+    500: "#F87171",
+    600: "#DC2626",
+    700: "#B91C1C",
+    900: "#5C1010",
+  },
 } as const;
 
 /**
@@ -45,21 +66,74 @@ export const palette = {
  */
 export const status = {
   light: {
-    ok: { solid: palette.green[600], onSolid: palette.white, bg: palette.green[50], fg: palette.green[700], border: palette.green[600] },
-    warn: { solid: palette.amber[500], onSolid: palette.slate[950], bg: palette.amber[50], fg: palette.amber[700], border: palette.amber[500] },
-    danger: { solid: palette.red[600], onSolid: palette.white, bg: palette.red[50], fg: palette.red[700], border: palette.red[600] },
-    idle: { solid: palette.slate[400], onSolid: palette.slate[950], bg: palette.slate[100], fg: palette.slate[600], border: palette.slate[300] },
+    ok: {
+      solid: palette.green[600],
+      onSolid: palette.white,
+      bg: palette.green[50],
+      fg: palette.green[700],
+      border: palette.green[600],
+    },
+    warn: {
+      solid: palette.amber[500],
+      onSolid: palette.slate[950],
+      bg: palette.amber[50],
+      fg: palette.amber[700],
+      border: palette.amber[500],
+    },
+    danger: {
+      solid: palette.red[600],
+      onSolid: palette.white,
+      bg: palette.red[50],
+      fg: palette.red[700],
+      border: palette.red[600],
+    },
+    idle: {
+      solid: palette.slate[400],
+      onSolid: palette.slate[950],
+      bg: palette.slate[100],
+      fg: palette.slate[600],
+      border: palette.slate[300],
+    },
   },
   dark: {
-    ok: { solid: palette.green[500], onSolid: palette.slate[950], bg: palette.green[900], fg: palette.green[100], border: palette.green[500] },
-    warn: { solid: palette.amber[500], onSolid: palette.slate[950], bg: palette.amber[900], fg: palette.amber[100], border: palette.amber[500] },
-    danger: { solid: palette.red[500], onSolid: palette.slate[950], bg: palette.red[900], fg: palette.red[100], border: palette.red[500] },
-    idle: { solid: palette.slate[500], onSolid: palette.white, bg: palette.slate[800], fg: palette.slate[300], border: palette.slate[600] },
+    ok: {
+      solid: palette.green[500],
+      onSolid: palette.slate[950],
+      bg: palette.green[900],
+      fg: palette.green[100],
+      border: palette.green[500],
+    },
+    warn: {
+      solid: palette.amber[500],
+      onSolid: palette.slate[950],
+      bg: palette.amber[900],
+      fg: palette.amber[100],
+      border: palette.amber[500],
+    },
+    danger: {
+      solid: palette.red[500],
+      onSolid: palette.slate[950],
+      bg: palette.red[900],
+      fg: palette.red[100],
+      border: palette.red[500],
+    },
+    idle: {
+      solid: palette.slate[500],
+      onSolid: palette.white,
+      bg: palette.slate[800],
+      fg: palette.slate[300],
+      border: palette.slate[600],
+    },
   },
 } as const;
 
 export type StatusKind = keyof (typeof status)["light"];
-export const STATUS_KINDS = ["ok", "warn", "danger", "idle"] as const satisfies readonly StatusKind[];
+export const STATUS_KINDS = [
+  "ok",
+  "warn",
+  "danger",
+  "idle",
+] as const satisfies readonly StatusKind[];
 
 /** Neutral surface colours (backgrounds, text, borders) per theme. */
 export const surface = {
@@ -139,5 +213,14 @@ export const guardApp = {
   screenGutter: 16,
 } as const;
 
-export const tokens = { palette, status, surface, defaultBrand, spacing, radii, typography, guardApp } as const;
+export const tokens = {
+  palette,
+  status,
+  surface,
+  defaultBrand,
+  spacing,
+  radii,
+  typography,
+  guardApp,
+} as const;
 export type Tokens = typeof tokens;

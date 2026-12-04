@@ -1,14 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { loadEnv } from "../src/config/env";
+import { loadEnv } from "../src/config/env.js";
 
 describe("env config", () => {
-  const base = { DATABASE_URL: "postgres://a:b@localhost:5432/db", REDIS_URL: "redis://localhost:6379" };
+  const base = {
+    DATABASE_URL: "postgres://a:b@localhost:5432/db",
+    DATABASE_PLATFORM_URL: "postgres://p:q@localhost:5432/db",
+    REDIS_URL: "redis://localhost:6379",
+    AUTH_JWT_SECRET: "a".repeat(40),
+    AUTH_DATA_KEY: "b".repeat(40),
+  };
 
   it("applies defaults", () => {
     const env = loadEnv(base);
     expect(env.API_PORT).toBe(4000);
     expect(env.APP_NAME).toBe("GuardOps");
     expect(env.CORS_ORIGINS).toEqual(["http://localhost:3000"]);
+    expect(env.MAIL_PROVIDER).toBe("console");
+    expect(env.COOKIE_SECURE).toBe(false);
   });
 
   it("APP_NAME rebrands without code changes", () => {
@@ -17,5 +25,27 @@ describe("env config", () => {
 
   it("explains missing settings in plain terms", () => {
     expect(() => loadEnv({})).toThrow(/DATABASE_URL[\s\S]*See \.env\.example/);
+  });
+
+  it("requires long auth secrets", () => {
+    expect(() => loadEnv({ ...base, AUTH_JWT_SECRET: "short" })).toThrow(/AUTH_JWT_SECRET/);
+  });
+
+  it("production refuses development secrets and turns secure cookies on", () => {
+    expect(() =>
+      loadEnv({
+        ...base,
+        NODE_ENV: "production",
+        AUTH_JWT_SECRET: "dev-jwt-secret-change-me-0123456789abcdef",
+      }),
+    ).toThrow(/AUTH_JWT_SECRET/);
+    expect(() =>
+      loadEnv({ ...base, NODE_ENV: "production", AUTH_DATA_KEY: base.AUTH_JWT_SECRET }),
+    ).toThrow(/AUTH_DATA_KEY/);
+    expect(loadEnv({ ...base, NODE_ENV: "production" }).COOKIE_SECURE).toBe(true);
+  });
+
+  it("SMTP needs a host", () => {
+    expect(() => loadEnv({ ...base, MAIL_PROVIDER: "smtp" })).toThrow(/SMTP_HOST/);
   });
 });

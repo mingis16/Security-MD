@@ -54,7 +54,9 @@ export function BigButton({
     >
       <Icon color={iconColor} size={giant ? 44 : 28} strokeWidth={2.5} />
       <View className="shrink items-start">
-        <Text className={`font-extrabold ${c.text} ${giant ? "text-4xl" : "text-xl"}`}>{label}</Text>
+        <Text className={`font-extrabold ${c.text} ${giant ? "text-4xl" : "text-xl"}`}>
+          {label}
+        </Text>
         {sublabel ? <Text className={`text-lg font-semibold ${c.text}`}>{sublabel}</Text> : null}
       </View>
     </Pressable>
