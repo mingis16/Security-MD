@@ -1,7 +1,11 @@
 import { BullModule } from "@nestjs/bullmq";
 import { Module } from "@nestjs/common";
 import { LoggerModule } from "nestjs-pino";
+import { JOB_QUEUES } from "@guardops/shared";
 import { loadWorkerEnv } from "./config/env.js";
+import { Databases } from "./db/databases.js";
+import { RosterProcessor, RosterScheduler } from "./schedule/roster.processor.js";
+import { StaffImportProcessor } from "./staff/import.processor.js";
 import { QUEUES } from "./queues.js";
 import { HeartbeatProcessor } from "./system/heartbeat.processor.js";
 import { SystemScheduler } from "./system/system.scheduler.js";
@@ -9,7 +13,7 @@ import { SystemScheduler } from "./system/system.scheduler.js";
 const env = () => loadWorkerEnv();
 
 /**
- * Worker root module. Later phases add: outbox relay, location ingestion (Redis Streams),
+ * Worker root module. Phase 2: staff imports and the nightly roster top-up. Later phases add: outbox relay, location ingestion (Redis Streams),
  * missed-patrol detector (sorted set), escalation scheduler, PDFs, payroll (spec §4, §10.5, §14, §15).
  */
 @Module({
@@ -40,8 +44,19 @@ const env = () => loadWorkerEnv();
         };
       },
     }),
-    BullModule.registerQueue({ name: QUEUES.system }),
+    BullModule.registerQueue(
+      { name: QUEUES.system },
+      { name: JOB_QUEUES.imports },
+      { name: JOB_QUEUES.roster },
+    ),
   ],
-  providers: [HeartbeatProcessor, SystemScheduler],
+  providers: [
+    Databases,
+    HeartbeatProcessor,
+    SystemScheduler,
+    StaffImportProcessor,
+    RosterProcessor,
+    RosterScheduler,
+  ],
 })
 export class WorkerModule {}

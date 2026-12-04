@@ -10,6 +10,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { ZodError } from "zod";
 import {
   type ErrorCode,
+  type FieldError,
   makeProblem,
   PROBLEM_CONTENT_TYPE,
   type ProblemDetails,
@@ -21,6 +22,8 @@ export class AppProblem extends Error {
   constructor(
     readonly code: ErrorCode,
     readonly detail?: string,
+    /** Extra plain-words reasons (e.g. every schedule conflict), shown next to the form. */
+    readonly errors?: FieldError[],
   ) {
     super(detail ?? code);
   }
@@ -56,6 +59,7 @@ export class ProblemFilter implements ExceptionFilter {
       problem = makeProblem(exception.code, {
         ...base,
         ...(exception.detail && { detail: exception.detail }),
+        ...(exception.errors && { errors: exception.errors }),
       });
     } else if (exception instanceof ZodError) {
       problem = makeProblem("VALIDATION_FAILED", { ...base, errors: zodToFieldErrors(exception) });

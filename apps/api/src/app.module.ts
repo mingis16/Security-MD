@@ -33,11 +33,37 @@ import {
   UsersController,
 } from "./users/users.controller.js";
 import { UsersService } from "./users/users.service.js";
+import { Geocoder, NoGeocoder, NominatimGeocoder } from "./geo/geocoder.js";
+import { ConsolePushNotifier, PushNotifier } from "./notify/push.js";
+import { BullJobQueue, JobQueue, MemoryJobQueue } from "./queue/job-queue.js";
+import {
+  AssignmentsController,
+  MyShiftsController,
+  RosterTemplatesController,
+  ScheduleController,
+  ShiftsController,
+} from "./schedule/schedule.controller.js";
+import { ScheduleService } from "./schedule/schedule.service.js";
+import {
+  CheckpointsController,
+  ClientsController,
+  GeoController,
+  PostsController,
+  SitesController,
+} from "./sites/sites.controller.js";
+import { SitesService } from "./sites/sites.service.js";
+import { ImportsService } from "./staff/imports.service.js";
+import { StaffController, UserScopesController } from "./staff/staff.controller.js";
+import { StaffService } from "./staff/staff.service.js";
+import { MemoryStorage, NoStorage, S3Storage, Storage } from "./storage/storage.js";
+import { SiteScope } from "./tenancy/site-scope.service.js";
 
 /**
  * Root module — a modular monolith (spec §4). Phase 1 adds: auth (staff, guards, platform), tenancy,
  * company settings + onboarding wizard, users & invitations, the audit log and the platform console API.
- * Feature folders: auth/ tenancy/ company/ users/ audit/ platform/ mail/.
+ * Phase 2 adds clients, sites, posts, checkpoints (sites/), staff, pay and imports (staff/) and the
+ * roster (schedule/), plus file storage, the job queue, address search and push (STUB until Phase 7).
+ * Feature folders: auth/ tenancy/ company/ users/ audit/ platform/ mail/ sites/ staff/ schedule/.
  */
 @Module({
   imports: [
@@ -87,6 +113,18 @@ import { UsersService } from "./users/users.service.js";
     AuditController,
     PlatformAuthController,
     PlatformTenantsController,
+    ClientsController,
+    SitesController,
+    PostsController,
+    CheckpointsController,
+    GeoController,
+    StaffController,
+    UserScopesController,
+    RosterTemplatesController,
+    ScheduleController,
+    ShiftsController,
+    AssignmentsController,
+    MyShiftsController,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ProblemFilter },
@@ -96,6 +134,29 @@ import { UsersService } from "./users/users.service.js";
       inject: [ENV],
       useFactory: (env: Env) =>
         env.MAIL_PROVIDER === "smtp" ? new SmtpMailer(env) : new ConsoleMailer(),
+    },
+    {
+      provide: Storage,
+      inject: [ENV],
+      useFactory: (env: Env) =>
+        env.STORAGE_PROVIDER === "s3"
+          ? new S3Storage(env)
+          : env.STORAGE_PROVIDER === "none"
+            ? new NoStorage()
+            : new MemoryStorage(),
+    },
+    {
+      provide: Geocoder,
+      inject: [ENV],
+      useFactory: (env: Env) =>
+        env.GEOCODER === "nominatim" ? new NominatimGeocoder(env) : new NoGeocoder(),
+    },
+    { provide: PushNotifier, useClass: ConsolePushNotifier },
+    {
+      provide: JobQueue,
+      inject: [ENV],
+      useFactory: (env: Env) =>
+        env.QUEUE_PROVIDER === "bull" ? new BullJobQueue(env.REDIS_URL) : new MemoryJobQueue(),
     },
     TokensService,
     TenantDb,
@@ -110,6 +171,11 @@ import { UsersService } from "./users/users.service.js";
     PlatformDb,
     PlatformAuthService,
     PlatformTenantsService,
+    SiteScope,
+    SitesService,
+    StaffService,
+    ImportsService,
+    ScheduleService,
   ],
 })
 export class AppModule {}

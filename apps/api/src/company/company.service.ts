@@ -1,5 +1,5 @@
-import { Injectable } from "@nestjs/common";
-import { schema, type Tx } from "@guardops/db";
+import { Inject, Injectable } from "@nestjs/common";
+import { newId, schema, type Tx } from "@guardops/db";
 import {
   CompanyProfile,
   ONBOARDING_STEPS,
@@ -12,9 +12,20 @@ import type { z } from "zod";
 import { AuditService, diff } from "../audit/audit.service.js";
 import type { RequestCtx, TenantPrincipal } from "../auth/principal.js";
 import { AppProblem } from "../common/problem.filter.js";
+import { Storage, tenantKey } from "../storage/storage.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
 
 type TenantRow = typeof schema.tenants.$inferSelect;
+
+const MAX_LOGO_BYTES = 1024 * 1024;
+const LOGO_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
+
+/** Checks the first bytes, so a renamed file can't pretend to be a picture. */
+function looksLike(ext: string, b: Buffer): boolean {
+  if (ext === "png") return b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  if (ext === "jpg") return b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+  return b.subarray(0, 4).toString() === "RIFF" && b.subarray(8, 12).toString() === "WEBP";
+}
 
 export function companyView(t: TenantRow) {
   return {
@@ -48,6 +59,7 @@ export class CompanyService {
   constructor(
     private readonly tenantDb: TenantDb,
     private readonly audit: AuditService,
+    @Inject(Storage) private readonly storage: Storage,
   ) {}
 
   private async load(tx: Tx, tenantId: string): Promise<TenantRow> {
@@ -116,6 +128,41 @@ export class CompanyService {
         branding: input.branding,
       });
     });
+  }
+
+  /** Logo upload (PNG, JPEG or WebP, ≤ 1 MB). Stored privately; shown through a short-lived link. */
+  async setLogo(p: TenantPrincipal, contentType: string, body: Buffer, ctx: RequestCtx) {
+    const ext = LOGO_TYPES[contentType];
+    if (!ext) throw new AppProblem("VALIDATION_FAILED", "Use a PNG, JPG or WebP picture");
+    if (body.length > MAX_LOGO_BYTES) throw new AppProblem("VALIDATION_FAILED", "The picture is too big (most: 1 MB)");
+    if (!looksLike(ext, body)) throw new AppProblem("VALIDATION_FAILED", "This file is not a picture");
+    const key = tenantKey(p.tenantId, "branding", `logo-${newId()}.${ext}`);
+    await this.storage.put(key, body, contentType);
+    const view = await this.tenantDb.run(p.tenantId, async (tx) => {
+      const before = await this.load(tx, p.tenantId);
+      return this.save(tx, p, ctx, "company.logo_changed", before, {
+        branding: { primaryColor: before.branding?.primaryColor ?? null, logoKey: key },
+      }).then((v) => ({ v, old: before.branding?.logoKey ?? null }));
+    });
+    if (view.old) await this.storage.delete(view.old).catch(() => undefined);
+    return { logoUrl: await this.storage.signedUrl(key, 3600) };
+  }
+
+  async removeLogo(p: TenantPrincipal, ctx: RequestCtx) {
+    const old = await this.tenantDb.run(p.tenantId, async (tx) => {
+      const before = await this.load(tx, p.tenantId);
+      await this.save(tx, p, ctx, "company.logo_removed", before, {
+        branding: { primaryColor: before.branding?.primaryColor ?? null, logoKey: null },
+      });
+      return before.branding?.logoKey ?? null;
+    });
+    if (old) await this.storage.delete(old).catch(() => undefined);
+  }
+
+  async logoUrl(p: TenantPrincipal) {
+    const t = await this.tenantDb.run(p.tenantId, (tx) => this.load(tx, p.tenantId));
+    const key = t.branding?.logoKey;
+    return { logoUrl: key ? await this.storage.signedUrl(key, 3600) : null };
   }
 
   updateSettings(p: TenantPrincipal, input: unknown, ctx: RequestCtx) {

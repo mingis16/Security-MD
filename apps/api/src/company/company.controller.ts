@@ -1,7 +1,9 @@
-import { Body, Controller, Get, Param, Put } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Put, Req } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { CompanyProfile, ONBOARDING_STEPS } from "@guardops/shared";
+import type { FastifyRequest } from "fastify";
 import { z } from "zod";
+import { AppProblem } from "../common/problem.filter.js";
 import {
   assertTenant,
   CurrentPrincipal,
@@ -34,6 +36,30 @@ export class CompanyController {
   profile(@CurrentPrincipal() p: Principal, @Body() body: unknown, @ReqCtx() ctx: RequestCtx) {
     assertTenant(p);
     return this.company.updateProfile(p, CompanyProfile.parse(body), ctx);
+  }
+
+  @Get("logo")
+  @Requires("company.read")
+  logo(@CurrentPrincipal() p: Principal) {
+    assertTenant(p);
+    return this.company.logoUrl(p);
+  }
+
+  /** Upload the picture as the request body (image/png, image/jpeg or image/webp). */
+  @Put("logo")
+  @Requires("company.write")
+  setLogo(@CurrentPrincipal() p: Principal, @Req() req: FastifyRequest, @ReqCtx() ctx: RequestCtx) {
+    assertTenant(p);
+    if (!Buffer.isBuffer(req.body)) throw new AppProblem("VALIDATION_FAILED", "Choose a picture to upload");
+    return this.company.setLogo(p, String(req.headers["content-type"] ?? ""), req.body, ctx);
+  }
+
+  @Delete("logo")
+  @Requires("company.write")
+  async removeLogo(@CurrentPrincipal() p: Principal, @ReqCtx() ctx: RequestCtx) {
+    assertTenant(p);
+    await this.company.removeLogo(p, ctx);
+    return { ok: true };
   }
 
   /** Full settings document (Settings → Shift rules / Patrols / Pay rules). */

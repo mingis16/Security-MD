@@ -37,11 +37,27 @@ export async function createApp(
   app.enableCors({
     origin: env.CORS_ORIGINS,
     credentials: true,
-    allowedHeaders: ["content-type", "authorization", "x-csrf-token", "x-request-id"],
-    exposedHeaders: ["x-request-id"],
+    allowedHeaders: ["content-type", "authorization", "x-csrf-token", "x-request-id", "x-file-name"],
+    exposedHeaders: ["x-request-id", "content-disposition"],
   });
 
   const fastify = app.getHttpAdapter().getInstance();
+  // File uploads arrive as the raw body: staff spreadsheets (≤ 5 MB) and logos (≤ 1 MB, checked in
+  // the company service). The file name travels in the x-file-name header.
+  fastify.addContentTypeParser(
+    [
+      "text/csv",
+      "application/csv",
+      "application/vnd.ms-excel",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "application/octet-stream",
+      "image/png",
+      "image/jpeg",
+      "image/webp",
+    ],
+    { parseAs: "buffer", bodyLimit: 5 * 1024 * 1024 },
+    (_req, body, done) => done(null, body),
+  );
   fastify.addHook("onSend", async (req, reply) => {
     void reply.header("x-request-id", req.id);
   });

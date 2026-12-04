@@ -48,10 +48,38 @@ export const EnvSchema = z
     SMTP_HOST: z.string().optional(),
     SMTP_PORT: z.coerce.number().int().positive().default(1025),
     SMTP_FROM: z.string().default("GuardOps <no-reply@guardops.local>"),
+
+    // ── Object storage (S3-compatible: MinIO locally) ─────────────────────
+    /**
+     * s3 = MinIO/S3/R2; memory = in-process (tests and a bare local checkout); none = uploads switched off.
+     * Default: s3 when S3_ENDPOINT is set; otherwise memory, or none in production.
+     */
+    STORAGE_PROVIDER: z.enum(["s3", "memory", "none"]).optional(),
+    S3_ENDPOINT: z.string().url().optional(),
+    S3_REGION: z.string().default("us-east-1"),
+    S3_BUCKET: z.string().default("guardops-private"),
+    S3_ACCESS_KEY_ID: z.string().optional(),
+    S3_SECRET_ACCESS_KEY: z.string().optional(),
+    S3_FORCE_PATH_STYLE: z
+      .enum(["true", "false"])
+      .default("true")
+      .transform((v) => v === "true"),
+
+    /** bull = BullMQ on Redis (the worker runs jobs); memory = tests only. Defaults to memory when NODE_ENV=test. */
+    QUEUE_PROVIDER: z.enum(["bull", "memory"]).optional(),
+
+    // ── Address search for the site map ───────────────────────────────────
+    /** nominatim = OpenStreetMap's search (fine for development; use a paid provider at scale). */
+    GEOCODER: z.enum(["nominatim", "none"]).default("none"),
+    NOMINATIM_URL: z.string().url().default("https://nominatim.openstreetmap.org"),
   })
   .transform((env) => ({
     ...env,
     COOKIE_SECURE: env.COOKIE_SECURE ?? env.NODE_ENV === "production",
+    STORAGE_PROVIDER:
+      env.STORAGE_PROVIDER ??
+      (env.S3_ENDPOINT && env.NODE_ENV !== "test" ? "s3" : env.NODE_ENV === "production" ? "none" : "memory"),
+    QUEUE_PROVIDER: env.QUEUE_PROVIDER ?? (env.NODE_ENV === "test" ? "memory" : "bull"),
   }))
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production") {
@@ -71,6 +99,16 @@ export const EnvSchema = z
           message: "must differ from AUTH_JWT_SECRET",
         });
       }
+    }
+    if (env.STORAGE_PROVIDER === "s3") {
+      for (const key of ["S3_ENDPOINT", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"] as const) {
+        if (!env[key]) {
+          ctx.addIssue({ code: "custom", path: [key], message: "is required when STORAGE_PROVIDER=s3" });
+        }
+      }
+    }
+    if (env.NODE_ENV === "production" && env.STORAGE_PROVIDER === "memory") {
+      ctx.addIssue({ code: "custom", path: ["STORAGE_PROVIDER"], message: "memory is for tests only" });
     }
     if (env.MAIL_PROVIDER === "smtp" && !env.SMTP_HOST) {
       ctx.addIssue({

@@ -10,5 +10,6 @@ export * from "./time";
 export * from "./sites";
 export * from "./staff";
 export * from "./schedule";
+export * from "./jobs";
 export * as patrol from "./patrol";
 export * as payroll from "./payroll";
