@@ -5,7 +5,7 @@
 **Current phase:** 2 · Sites, staff (with salary), scheduling, patrol settings — **built on branch `phase-2` (from `phase-1`), awaiting founder review.** The founder approved the Phase 2 plan and its five choices on 2026-12-04 (DECISIONS D-021 … D-025).
 **Next phase:** 3 · Guard app core. **Do not start without explicit OK.**
 
-**Branches:** `main` ← `phase-1` is merged only after `pnpm test:integration` passes on the dev PC (D-021). `phase-2` builds on `phase-1`.
+**Branches:** `phase-1` was merged into `main` on 2026-12-04, after `pnpm test:integration` passed on the dev PC (D-021). `phase-2` builds on `phase-1` and waits for your review.
 
 **Founder to-do:** Phase 0 UI-kit approval is still outstanding. Read the ⚠️ items D-012 … D-016 in DECISIONS.md, which are hard to reverse. Then do the Phase 2 checklist at the bottom.
 
@@ -159,14 +159,14 @@
 
 ## Verification status (what actually ran)
 
-| Check                                                                                             | Where              | Result                                                                               |
-| ------------------------------------------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------ |
-| `pnpm format:check`, `lint`, `typecheck` (all 26 turbo tasks)                                     | dev PC             | ✅                                                                                   |
-| Unit tests (shared 94 · api 51 · admin 23 · ui-tokens 14 · guard 6 · worker 3 · db 2)             | dev PC             | ✅                                                                                   |
-| `next build` (admin, 26 routes)                                                                   | dev PC             | ✅                                                                                   |
-| CI on `phase-2` (lint, typecheck, unit, build, DB + API integration incl. **Phase 2 end to end**) | GitHub CI (Docker) | ✅ (run 47297303821, commit 31dec0b)                                                 |
-| Integration tests on the dev PC (needed before merging `phase-1` → `main`, D-021)                 | dev PC             | ⏳ the Postgres/Timescale image (1.5 GB) is still downloading on the slow connection |
-| Manual click-through in a browser                                                                 | —                  | ⏳ founder checklist below                                                           |
+| Check                                                                                             | Where              | Result                                                              |
+| ------------------------------------------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------- |
+| `pnpm format:check`, `lint`, `typecheck` (all 26 turbo tasks)                                     | dev PC             | ✅                                                                  |
+| Unit tests (shared 94 · api 51 · admin 23 · ui-tokens 14 · guard 6 · worker 3 · db 2)             | dev PC             | ✅                                                                  |
+| `next build` (admin, 26 routes)                                                                   | dev PC             | ✅                                                                  |
+| CI on `phase-2` (lint, typecheck, unit, build, DB + API integration incl. **Phase 2 end to end**) | GitHub CI (Docker) | ✅ (run 47297303821, commit 31dec0b)                                |
+| Integration tests on the dev PC (needed before merging `phase-1` → `main`, D-021)                 | dev PC             | ✅ 2026-12-04: DB 131 + API 38 tests (1,000-guard import in 12.7 s) |
+| Manual click-through in a browser                                                                 | —                  | ⏳ founder checklist below                                          |
 
 ## Stubs (STUB-labelled, visible in UI/logs)
 
