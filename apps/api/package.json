@@ -41,6 +41,7 @@
   },
   "devDependencies": {
     "@guardops/config": "workspace:*",
+    "@guardops/simulator": "workspace:*",
     "@nestjs/testing": "^12.6.3",
     "@swc/core": "^1.16.22",
     "@testcontainers/postgresql": "^12.2.2",

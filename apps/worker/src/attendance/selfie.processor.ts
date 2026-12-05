@@ -2,6 +2,7 @@ import { InjectQueue, Processor, WorkerHost } from "@nestjs/bullmq";
 import { Inject, Injectable, Logger, type OnApplicationBootstrap } from "@nestjs/common";
 import {
   type ObjectStore,
+  processPatrolPhoto,
   processReferencePhoto,
   purgeLeftGuardPhotos,
   purgeOldSelfies,
@@ -11,7 +12,7 @@ import {
   type ReferenceOutcome,
   type StampOutcome,
 } from "@guardops/db";
-import { JOB_QUEUES, ReferencePhotoJob, SelfieStampJob } from "@guardops/shared";
+import { JOB_QUEUES, PatrolPhotoJob, ReferencePhotoJob, SelfieStampJob } from "@guardops/shared";
 import type { Job, Queue } from "bullmq";
 import { loadWorkerEnv } from "../config/env.js";
 import { Databases } from "../db/databases.js";
@@ -36,7 +37,10 @@ export const ObjectStoreProvider = {
   },
 };
 
-/** Stamps each clock-in selfie (watermark + no EXIF) shortly after the event is stored (spec §9.4). */
+/**
+ * Stamps each clock-in selfie (watermark + no EXIF) shortly after the event is stored (spec §9.4);
+ * also cleans registered face photos (Phase 4) and patrol photos (Phase 5).
+ */
 @Processor(JOB_QUEUES.selfies, { concurrency: 4 })
 export class SelfieStampProcessor extends WorkerHost {
   private readonly logger = new Logger(SelfieStampProcessor.name);
@@ -55,6 +59,14 @@ export class SelfieStampProcessor extends WorkerHost {
       const r = await processReferencePhoto(this.store, ref);
       if (r === "missing" || r === "mismatch")
         this.logger.warn({ ...ref, outcome: r }, "registered photo could not be saved");
+      return r;
+    }
+    if (job.name === "patrol-photo") {
+      // A photo taken after a patrol (Phase 5): shrunk, EXIF removed, raw upload deleted.
+      const ph = PatrolPhotoJob.parse(job.data);
+      const r = await processPatrolPhoto(this.store, ph);
+      if (r === "missing" || r === "mismatch")
+        this.logger.warn({ ...ph, outcome: r }, "patrol photo could not be saved");
       return r;
     }
     const data = SelfieStampJob.parse(job.data);

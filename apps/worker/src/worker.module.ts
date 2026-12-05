@@ -12,6 +12,7 @@ import {
   SelfieScheduler,
   SelfieStampProcessor,
 } from "./attendance/selfie.processor.js";
+import { PatrolProcessor, PatrolScheduler } from "./patrols/patrol.processor.js";
 import { StaffImportProcessor } from "./staff/import.processor.js";
 import { QUEUES } from "./queues.js";
 import { HeartbeatProcessor } from "./system/heartbeat.processor.js";
@@ -21,8 +22,9 @@ const env = () => loadWorkerEnv();
 
 /**
  * Worker root module. Phase 2: staff imports and the nightly roster top-up. Phase 3: selfie stamping
- * and the nightly selfie clean-up. Later phases add: outbox relay, location ingestion (Redis Streams),
- * missed-patrol detector (sorted set), escalation scheduler, PDFs, payroll (spec §4, §10.5, §14, §15).
+ * and the nightly selfie clean-up. Phase 5: the missed-patrol detector (Redis sorted set), patrol
+ * photos and the patrol media clean-up. Later phases add: outbox relay, location ingestion (Redis
+ * Streams), escalation scheduler, PDFs, payroll (spec §4, §14, §15).
  */
 @Module({
   imports: [
@@ -58,6 +60,7 @@ const env = () => loadWorkerEnv();
       { name: JOB_QUEUES.roster },
       { name: JOB_QUEUES.selfies },
       { name: SELFIE_PURGE_QUEUE },
+      { name: JOB_QUEUES.patrols },
     ),
   ],
   providers: [
@@ -71,6 +74,8 @@ const env = () => loadWorkerEnv();
     SelfieStampProcessor,
     SelfiePurgeProcessor,
     SelfieScheduler,
+    PatrolProcessor,
+    PatrolScheduler,
   ],
 })
 export class WorkerModule {}
