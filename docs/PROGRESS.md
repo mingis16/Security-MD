@@ -2,12 +2,73 @@
 
 **Where the code lives:** `C:\Users\USER\Projects\Security-MD` (moved 2026-12-02 after Windows wiped the old folder under `INetCache` — see DECISIONS D-020). GitHub: `mingis16/Security-MD`.
 
-**Current phase:** 2 · Sites, staff (with salary), scheduling, patrol settings — **built on branch `phase-2` (from `phase-1`), awaiting founder review.** The founder approved the Phase 2 plan and its five choices on 2026-12-04 (DECISIONS D-021 … D-025).
-**Next phase:** 3 · Guard app core. **Do not start without explicit OK.**
+**Current phase:** 3 · Guard app core — **built on branch `phase-3` (from `phase-2`), awaiting founder review and the real-phone test.** The founder approved the Phase 3 plan and its five choices on 2026-12-04 (DECISIONS D-030 … D-039).
+**Next phase:** 4 · Verification engine. **Do not start without explicit OK.**
 
-**Branches:** `phase-1` was merged into `main` on 2026-12-04, after `pnpm test:integration` passed on the dev PC (D-021). `phase-2` builds on `phase-1` and waits for your review.
+**Branches:** `phase-1` is merged into `main`. `phase-2` waits for review; `phase-3` builds on it.
 
-**Founder to-do:** Phase 0 UI-kit approval is still outstanding. Read the ⚠️ items D-012 … D-016 in DECISIONS.md, which are hard to reverse. Then do the Phase 2 checklist at the bottom.
+**Founder to-do:** (1) Phase 0 UI-kit approval and the ⚠️ items D-012 … D-016 are still outstanding. (2) Phase 2 checklist further down. (3) **Phase 3:** make the free Expo account, do the first EAS build (RUNBOOK §2), run the 5-guard session (docs/UX_TEST.md), and get a Krio speaker to review `apps/guard/messages/kri.json`.
+
+---
+
+## Phase 3 — built (real-phone test pending)
+
+**"Done when" (SPEC §18):** a real low-end Android guard clocks in/out, including in airplane mode, and the first usability test is recorded in `docs/UX_TEST.md`. **The code side is done and tested; the real-phone part needs you** (phone + 5 guards + the first EAS build). Everything a phone does is covered end to end through the real API in `apps/api/test/phase3.int.test.ts`, with real P-256 signatures, offline times across a restart, and selfie upload + stamping.
+
+**Database** (`0003_attendance.sql`)
+
+- `attendance_events`: append-only (no updates or deletes, even for the owner role), RLS, location (PostGIS), trusted time and its source, selfie key + hash, liveness, decision, score, reasons.
+- `device_time_anchors` (one per phone per boot), `job_cursors` (nightly photo purge), photo consent on `users`.
+
+**Shared** (107 tests): the signed event format, trusted-time maths, phone-clock check, distance to boundary in metres, version compare, attendance settings.
+
+**API**
+
+- `POST /v1/me/clock`: up to 50 signed events at once (the phone's offline queue). Each is checked on its own: duplicate → `duplicate`; bad signature / unlinked phone / fake GPS → `rejected`; unclear → `flagged` with reasons; otherwise `accepted`. Clock-in marks the shift **On duty** (with minutes late); clock-out marks it **Done** (with minutes early).
+- `POST /v1/me/selfies` (signed upload link), `GET /v1/me/today`, `GET /v1/me/help`, `GET /v1/app/config`.
+- SOS: stored and pushed (STUB) to owners, admins, ops managers and the site's supervisors.
+- Force update (426) for apps older than `MIN_GUARD_APP_VERSION`.
+- Admin: `GET /v1/staff/:id/attendance` (with signed photo links, or "deleted" after the retention time), `GET /v1/attendance/sos`.
+- Activation now binds the phone's hardware key and records photo consent.
+
+**Worker:** stamps every photo (name, badge, time, site; EXIF removed) and deletes the raw upload; deletes old photos nightly (02:45 UTC).
+
+**Guard app** (18 tests)
+
+- Language picker (English, French, Krio DRAFT), 4-picture guide, 🔊 on every screen (Krio speaks English, D-037).
+- Activation: code → PIN twice → photo consent → location and camera explained → hardware key made and sent.
+- PIN unlock that works offline (5 tries, then 15 min).
+- Home: site, post, shift times, GPS and battery, "N waiting to send / All sent ✓", the giant CLOCK IN / CLOCK OUT button, SOS bar (hold 2 s).
+- Clock flow: waits for good GPS (or "send anyway"), live selfie with one random challenge checked on the phone, signed, saved to the phone first, sent when there is signal.
+- My Shifts (2 weeks + open shifts to take), Help (supervisor → office phone), My Pay (STUB), force-update screen.
+- EAS profiles: development, pilot (APK), production (AAB).
+
+**Admin**
+
+- Guard profile: **Send the app** (8-digit code, WhatsApp and SMS buttons) and a **Clock-ins** tab (photo, OK / Check / Not accepted, reasons in plain words, distance, GPS accuracy, time source, "sent later").
+- Schedule cells show **On duty** (amber if late) and **Done**.
+- Settings → **Clock-ins**: keep face photos for N days; office help phone.
+- Home: red SOS card for the last 24 hours (refreshes every 30 s).
+
+### Phase 3 manual checklist
+
+_In a browser (with `pnpm dev` running):_
+
+1. `pnpm db:migrate` (adds the Phase 3 tables).
+2. **Settings → Clock-ins:** set "Keep face photos" to 30 and an office phone → Save. Try 3 days: refused.
+3. **Guard profile → Send the app → Make a code.** Check the WhatsApp button opens WhatsApp with the code and a link (the link is a STUB until `NEXT_PUBLIC_GUARD_APP_URL` is set).
+4. As a Supervisor: the Clock-ins tab shows only guards of their sites, and **Send the app** is hidden (only owners, admins and ops managers can send it).
+
+_On the real phone (RUNBOOK §2):_
+
+5. Make the Expo account → `eas init` → paste the project id → set the API address in `eas.json` → `eas build --profile pilot --platform android`. If the build fails in the native module, send me the log (it has never been compiled — no Android SDK here).
+6. Install, activate, clock in at the site. Admin: Clock-ins shows the stamped photo; Schedule shows **On duty**.
+7. Airplane mode → clock out → wait 5 min → airplane mode off → "All sent ✓". Admin: "Sent later (no signal)", "Time checked (phone timer)".
+8. Restart the phone while in airplane mode before sending: the time must still be right.
+9. Hold SOS for 2 seconds: the red card appears on admin Home; the API log shows `STUB push`.
+10. Install a fake-GPS app and turn it on: the clock-in is **Not accepted**.
+11. Set `MIN_GUARD_APP_VERSION=9.0.0` on the API: the app shows "Please update the app". Set it back.
+12. Run the 5-guard session and fill in `docs/UX_TEST.md`.
 
 ---
 
@@ -159,38 +220,46 @@
 
 ## Verification status (what actually ran)
 
-| Check                                                                                             | Where              | Result                                                              |
-| ------------------------------------------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------- |
-| `pnpm format:check`, `lint`, `typecheck` (all 26 turbo tasks)                                     | dev PC             | ✅                                                                  |
-| Unit tests (shared 94 · api 51 · admin 23 · ui-tokens 14 · guard 6 · worker 3 · db 2)             | dev PC             | ✅                                                                  |
-| `next build` (admin, 26 routes)                                                                   | dev PC             | ✅                                                                  |
-| CI on `phase-2` (lint, typecheck, unit, build, DB + API integration incl. **Phase 2 end to end**) | GitHub CI (Docker) | ✅ (run 47297303821, commit 31dec0b)                                |
-| Integration tests on the dev PC (needed before merging `phase-1` → `main`, D-021)                 | dev PC             | ✅ 2026-12-04: DB 131 + API 38 tests (1,000-guard import in 12.7 s) |
-| Manual click-through in a browser                                                                 | —                  | ⏳ founder checklist below                                          |
+| Check                                                                                   | Where     | Result                                            |
+| --------------------------------------------------------------------------------------- | --------- | ------------------------------------------------- |
+| `pnpm format:check`, `lint`, `typecheck` (all 26 turbo tasks) — phase-3                 | dev PC    | ✅ 2026-12-05                                     |
+| Unit tests (shared 107 · api 57 · admin 28 · guard 18 · ui-tokens 14 · worker 3 · db 2) | dev PC    | ✅ 2026-12-05                                     |
+| `next build` (admin, 27 routes)                                                         | dev PC    | ✅ 2026-12-05                                     |
+| Integration (Testcontainers): DB 152 + API 51 tests, incl. **Phase 3 end to end** (13)  | dev PC    | ✅ 2026-12-05                                     |
+| CI on `phase-3`                                                                         | GitHub CI | see below                                         |
+| Guard native module (Kotlin/Swift) compiled                                             | EAS       | ⏳ first EAS build (no Android SDK on the dev PC) |
+| Real phone, airplane mode, 5-guard usability session                                    | founder   | ⏳                                                |
+| Phase 2: CI run 47297303821 (commit 31dec0b) ✅ · local integration 2026-12-04 ✅       |           |                                                   |
 
 ## Stubs (STUB-labelled, visible in UI/logs)
 
-| Stub                                          | Where                                            | Real work in |
-| --------------------------------------------- | ------------------------------------------------ | ------------ |
-| Demo seed                                     | `pnpm db:seed` → `packages/db/scripts/seed.ts`   | Phase 6      |
-| Simulator                                     | `pnpm simulate` → `tools/simulator`              | Phase 6      |
-| Telemetry exporters (OTel/Sentry)             | `apps/api/src/telemetry.ts` logs STUB if env set | Phase 10     |
-| Admin Home numbers ("—") + banner             | `(agency)/home`                                  | Phases 3–7   |
-| Client portal page                            | placeholder with STUB banner                     | Phase 8      |
-| Platform plans, billing, usage, impersonation | not built                                        | Phase 9      |
-| Settings → Notifications / Alerts / Holidays  | cards marked "Coming in a later phase (STUB)"    | Phases 7–8   |
-| Guard app sign-in screens (activation + PIN)  | API only                                         | Phase 3      |
-| Push to guards (new shift, open shift, moved) | `ConsolePushNotifier` logs `STUB push`           | Phase 7      |
-| Guard app: my shifts / claim open shift       | API only (`/v1/me/shifts`, `/v1/me/open-shifts`) | Phase 3      |
-| Guard kit screen (no server calls)            | `apps/guard/app/index.tsx`                       | Phase 3      |
+| Stub                                             | Where                                                 | Real work in                  |
+| ------------------------------------------------ | ----------------------------------------------------- | ----------------------------- |
+| Demo seed                                        | `pnpm db:seed` → `packages/db/scripts/seed.ts`        | Phase 6                       |
+| Simulator                                        | `pnpm simulate` → `tools/simulator`                   | Phase 6                       |
+| Telemetry exporters (OTel/Sentry)                | `apps/api/src/telemetry.ts` logs STUB if env set      | Phase 10                      |
+| Admin Home numbers ("—") + banner                | `(agency)/home`                                       | Phases 3–7                    |
+| Client portal page                               | placeholder with STUB banner                          | Phase 8                       |
+| Platform plans, billing, usage, impersonation    | not built                                             | Phase 9                       |
+| Settings → Notifications / Alerts / Holidays     | cards marked "Coming in a later phase (STUB)"         | Phases 7–8                    |
+| Push to guards (new shift, open shift, moved)    | `ConsolePushNotifier` logs `STUB push`                | Phase 7                       |
+| Clock-in checks (accept / flag / reject)         | `apps/api/src/attendance/verify.ts` (D-030)           | Phase 4                       |
+| Face match, Play Integrity / App Attest          | not built; reasons reserved                           | Phase 4 or later              |
+| Krio read-aloud → English voice; Krio text DRAFT | `apps/guard/src/components/read-aloud-button.tsx`     | review before pilot           |
+| SOS push + admin card polling (no live map)      | `ConsolePushNotifier`, `components/home/sos-card.tsx` | Phases 6 + 7                  |
+| Guard app download link in "Send the app"        | `NEXT_PUBLIC_GUARD_APP_URL`                           | when the APK/Play link exists |
+| Guard app My Pay tab                             | `apps/guard/app/(tabs)/pay.tsx`                       | Phase 8                       |
+| Admin Home numbers except SOS ("—")              | `(agency)/home`                                       | Phase 6                       |
 
 ## Known gaps / decisions to revisit
 
 - An access token stays valid up to 15 minutes after a role change or switch-off (sessions are revoked; refresh then fails).
 - The tenant status cache is per API process (15 s), so a suspension takes effect within 15 s.
-- The guard activation code is issued by the API, but there is no button for it on the staff profile yet. It comes with the guard app sign-in screens in Phase 3.
+- The guard app's native module (hardware key, boot clock, face check) has never been compiled; the first EAS build may need small fixes (D-039).
+- The worker needs a font installed on the server for the photo stamp (RUNBOOK, Phase 3 section).
+- Liveness is a light on-phone check (one random challenge), not proof against a good video replay; face matching is planned for Phase 4 or later.
 - Address search uses public OpenStreetMap Nominatim (1 request a second). Fine for a pilot; switch to a paid geocoder before scale (D-022).
-- The schedule grid shows one site at a time. A multi-site view comes with Today/Live in Phase 4.
+- The schedule grid shows one site at a time. A multi-site view comes with live operations in Phase 6.
 - Allowances can be stored with a salary (API), but the Pay tab doesn't edit them yet. They are needed for payroll in Phase 8.
 - One email = one company (D-012).
 
@@ -244,4 +313,4 @@
 
 ## Next
 
-Phase 3: guard app core (language picker and read-aloud, activation and device binding, the Home screen with the giant button, clock in/out with selfie + liveness). **Waiting for the founder's OK.**
+Phase 4: verification engine (full server checks, integrity and signature checks, scoring and reasons, the "Needs checking" queue, corrections; tests for every cheating method). **Waiting for the founder's OK.**

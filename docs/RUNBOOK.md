@@ -53,7 +53,39 @@ It prints a one-time password. Sign in at `/platform/login`; MFA setup is requir
 ## 2. Guard app
 
 - **Phase 0 (Expo Go):** run `pnpm --filter @guardops/guard dev`, then scan the QR code with the Expo Go app. The phone and PC must be on the same Wi-Fi network. If they aren't, use `npx expo start --tunnel`.
-- **From Phase 3 (EAS dev builds):** instructions will be added here. They will cover `eas build --profile development --platform android` and installing the APK on a test phone.
+- **From Phase 3 the app needs a real build.** It has its own native part (`apps/guard/modules/guard-device`: hardware signing key, phone timer, face check). Expo Go does not have it, so in Expo Go the app stops at "This app copy is missing its security part". Builds run in the cloud on EAS; no Android Studio is needed on the PC.
+
+### 2.1 One-time setup
+
+1. Make a free account at expo.dev (the founder's own account).
+2. On the PC: `npm i -g eas-cli`, then `eas login`.
+3. In `apps/guard`: `eas init`. It prints a project id. Paste it into `apps/guard/app.config.ts` (`EAS_PROJECT_ID`, replacing `process.env.EAS_PROJECT_ID || undefined` with the id in quotes) and commit. It is not a secret; cloud builds need it in the repo.
+4. In `apps/guard/eas.json`, change `EXPO_PUBLIC_API_URL` in the `pilot` and `production` profiles from `https://api.example.invalid` to the real API address (it must be **https** for a real phone). It is baked into the app at build time.
+
+### 2.2 Builds
+
+| Profile       | Command (run in `apps/guard`)                        | What you get                                                                       | Use it for                                         |
+| ------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `development` | `eas build --profile development --platform android` | APK with the dev menu; loads JS from your PC (`pnpm --filter @guardops/guard dev`) | Changing the app                                   |
+| `pilot`       | `eas build --profile pilot --platform android`       | Normal APK, about 25–35 MB (check on the build page)                               | The 5-guard test and agencies that install by link |
+| `production`  | `eas build --profile production --platform android`  | AAB for the Play Store                                                             | Later                                              |
+
+- The build page gives a link and a QR code. Open it on the phone and install. Android asks to allow "install unknown apps" for the browser once.
+- The development profile talks to `http://10.0.2.2:4000` (the Android emulator's address for the PC). For a real phone on the same Wi-Fi, build with the PC's LAN address instead, e.g. `EXPO_PUBLIC_API_URL=http://192.168.1.20:4000` in the `development` profile. Windows Firewall must allow port 4000.
+- Before each pilot/production build, raise `version` (e.g. 1.0.1) **and** `android.versionCode` (+1) in `app.config.ts`. Android refuses to install a lower versionCode over a higher one.
+- The admin "Send the app" message uses `NEXT_PUBLIC_GUARD_APP_URL`. Set it to the pilot APK link (or Play Store link later) and rebuild the admin app. Until then the message shows a STUB link.
+
+### 2.3 Forcing an update
+
+- Set `MIN_GUARD_APP_VERSION` on the API (e.g. `1.0.1`). Older apps get "Please update the app" on their next call, with a button to `EXPO_PUBLIC_UPDATE_URL` (baked in at build time; defaults to the Play Store page). Missing version counts as 0.0.0.
+- Clock-ins already saved on the phone stay saved; they send once the guard has the new app.
+
+### 2.4 Test on the real phone (Phase 3 "done when")
+
+1. Activate: admin → guard profile → **Send the app** → **Make a code**. Type the 8 numbers in the app, set a PIN, agree to photos, allow location and camera.
+2. Clock in at the site with signal. The admin profile → **Clock-ins** shows it with the photo; the schedule cell shows **On duty**.
+3. Turn on airplane mode, clock out, wait a few minutes, turn airplane mode off. The app says "All sent ✓"; the clock-out shows "Sent later (no signal)" and "Time checked".
+4. Write the session in `docs/UX_TEST.md`.
 
 ## 3. Production
 
@@ -97,3 +129,11 @@ Extensions are created by a superuser before the first migration: `postgis`, `ti
 
 - `NEXT_PUBLIC_MAP_STYLE_URL` (admin) picks the map tiles. The default is OpenFreeMap (OSM data, no key). It is read at build time, so rebuild the admin app after changing it.
 - `GEOCODER=nominatim` turns on address search through OpenStreetMap Nominatim (max 1 request a second, fine for a pilot). For real volume, use a paid geocoder behind the same interface (`apps/api/src/geo/geocoder.ts`). `GEOCODER=none` hides search; people move the map by hand.
+
+### Guard clock-ins and face photos (Phase 3)
+
+- Phones upload face photos straight to the bucket through 10-minute signed upload links (max 300 KB, SHA-256 checked). The bucket therefore needs **CORS-free PUT** (S3/R2/MinIO accept signed PUTs from apps without CORS; browsers are not involved).
+- The **worker** needs the same `S3_*` settings as the API. It stamps every photo (name, badge, time, site; the phone's metadata is removed) and deletes the raw upload. It also deletes photos older than the company's "Keep face photos" setting (default 90 days) every night at 02:45 UTC.
+- The worker server must have a **font** installed for the stamp text, e.g. `apt-get install fonts-dejavu-core` (Debian/Ubuntu) or `apk add font-dejavu` (Alpine). Without one, the stamp band shows empty boxes.
+- An SOS sends a push (console STUB until Phase 7) to owners, admins, ops managers and the site's supervisors, and shows a red card on the admin Home for 24 hours.
+- Server checks are a STUB until Phase 4 (DECISIONS D-030): a fake-GPS app, a wrong signature or an unlinked phone are refused; everything else unclear is saved and marked **Check**.

@@ -3,6 +3,11 @@ import type { ExpoConfig } from "expo/config";
 const APP_NAME = process.env.APP_NAME ?? "GuardOps";
 /** Bump for every release; the API's MIN_GUARD_APP_VERSION forces older apps to update. */
 const VERSION = "1.0.0";
+/**
+ * From `eas init` (RUNBOOK §2.1). Not a secret: paste it here and commit it, so EAS cloud builds see
+ * it too (they don't get your local .env). EAS_PROJECT_ID overrides it.
+ */
+const EAS_PROJECT_ID: string | undefined = process.env.EAS_PROJECT_ID || undefined;
 
 const config: ExpoConfig = {
   name: APP_NAME,
@@ -60,7 +65,7 @@ const config: ExpoConfig = {
     ],
   ],
   experiments: { typedRoutes: true },
-  extra: { eas: { projectId: process.env.EAS_PROJECT_ID } },
+  extra: { eas: { projectId: EAS_PROJECT_ID } },
 };
 
 export default config;

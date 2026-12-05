@@ -5,7 +5,7 @@ import Constants from "expo-constants";
  * Where the API is. Set EXPO_PUBLIC_API_URL at build time (eas.json profiles); the default suits the
  * Android emulator talking to an API on the same computer.
  */
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? "http://10.0.2.2:3001").replace(
+export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? "http://10.0.2.2:4000").replace(
   /\/$/,
   "",
 );

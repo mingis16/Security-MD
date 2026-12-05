@@ -32,20 +32,20 @@ tools/simulator     guard simulator (Phase 6)
 
 ## Commands
 
-| What                                                                   | Command                                                                        |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Install                                                                | `pnpm install`                                                                 |
-| Start dev services (Postgres+PostGIS+Timescale, Redis, MinIO, Mailpit) | `pnpm dev:services`                                                            |
-| Apply migrations                                                       | `pnpm db:migrate`                                                              |
-| Seed demo data                                                         | `pnpm db:seed` (STUB until Phase 6)                                            |
-| Run everything in dev                                                  | `pnpm dev` (api :4000, admin :3000, worker, Expo)                              |
-| Guard app only                                                         | `pnpm --filter @guardops/guard dev` (scan the QR code with Expo Go in Phase 0) |
-| Lint / typecheck / unit tests                                          | `pnpm lint` · `pnpm typecheck` · `pnpm test`                                   |
-| DB integration tests (needs Docker)                                    | `pnpm test:integration`                                                        |
-| Admin e2e (Playwright)                                                 | `pnpm --filter @guardops/admin test:e2e`                                       |
-| Regenerate token CSS after editing tokens                              | `pnpm tokens:build`                                                            |
-| Simulator                                                              | `pnpm simulate` (STUB until Phase 6)                                           |
-| First platform super admin                                             | `pnpm --filter @guardops/api platform:bootstrap -- --email … --name "…"`       |
+| What                                                                   | Command                                                                   |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Install                                                                | `pnpm install`                                                            |
+| Start dev services (Postgres+PostGIS+Timescale, Redis, MinIO, Mailpit) | `pnpm dev:services`                                                       |
+| Apply migrations                                                       | `pnpm db:migrate`                                                         |
+| Seed demo data                                                         | `pnpm db:seed` (STUB until Phase 6)                                       |
+| Run everything in dev                                                  | `pnpm dev` (api :4000, admin :3000, worker, Expo)                         |
+| Guard app only                                                         | `pnpm --filter @guardops/guard dev` (needs an EAS dev build on the phone) |
+| Lint / typecheck / unit tests                                          | `pnpm lint` · `pnpm typecheck` · `pnpm test`                              |
+| DB integration tests (needs Docker)                                    | `pnpm test:integration`                                                   |
+| Admin e2e (Playwright)                                                 | `pnpm --filter @guardops/admin test:e2e`                                  |
+| Regenerate token CSS after editing tokens                              | `pnpm tokens:build`                                                       |
+| Simulator                                                              | `pnpm simulate` (STUB until Phase 6)                                      |
+| First platform super admin                                             | `pnpm --filter @guardops/api platform:bootstrap -- --email … --name "…"`  |
 
 ## Conventions (SPEC §17 plus our decisions)
 
@@ -66,9 +66,11 @@ tools/simulator     guard simulator (Phase 6)
 - **Site scoping (Phase 2):** SUPERVISOR and CLIENT_VIEWER see only their sites. Every list or read of sites, shifts or staff must go through `SiteScope` (`siteCondition`, `assertSite`, `staffCondition`); `null` from `siteIds()` means "not scoped" and `[]` means "sees nothing" (D-026).
 - **Files** go through the `Storage` interface with keys from `tenantKey(tenantId, …)`. Never accept a storage key from the browser.
 - **Roster maths** (`expandRoster`, `checkConflicts`, `resolvePatrolSettings`, `payroll.dailyWage`) live in `packages/shared` and are used by both the API and the UI, so previews match what is saved.
+- **Guard events (Phase 3):** the payload format, trusted-time maths and distance-to-boundary live in `packages/shared/src/attendance.ts`, used by the API and the app. The server verifies the signature over the **exact payload string** it received — never re-serialise it before checking. `attendance_events` is append-only: corrections in Phase 4 are new rows, never updates.
+- **Guard app code:** native calls go only through `apps/guard/modules/guard-device/index.ts` (`isAvailable` is false in Expo Go/Jest). Everything a guard sends goes into the SQLite outbox first (`src/lib/outbox.ts`) and the `SyncEngine` delivers it; never call the clock API directly from a screen. Every guard string needs en, fr and kri (Krio is a DRAFT until reviewed, D-037).
 - **New tenant table checklist:** `tenant_id uuid not null`, `call app.enable_tenant_rls(...)`, indexes lead with `tenant_id`, and a fixture in `packages/db/test/isolation.int.test.ts` (the suite fails without one).
 
 ## Environment notes
 
 - Windows dev machine. Docker Desktop needs Windows 11 22H2 or newer, plus WSL2. Without Docker, unit tests run but DB integration tests skip locally. In CI they are mandatory.
-- The guard app's Phase 0 kit runs in Expo Go. From Phase 3 the app needs EAS dev builds, because of native modules (keystore signing, integrity, ML Kit).
+- The guard app needs EAS builds from Phase 3 (native module: hardware key, boot clock, ML Kit face check). Expo Go shows "missing its security part". Build steps: RUNBOOK §2. There is no Android SDK on the dev PC, so the Kotlin/Swift code only compiles on EAS.

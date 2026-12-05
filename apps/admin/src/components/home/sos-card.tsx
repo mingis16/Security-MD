@@ -21,7 +21,7 @@ const REFRESH_MS = 30_000;
 
 /**
  * Home: SOS from guards in the last 24 h. Polls every 30 s (live map + real-time push arrive in
- * Phase 4 — STUB until then). Hidden when there is nothing to show.
+ * Phases 6–7 — STUB until then). Hidden when there is nothing to show.
  */
 export function SosCard() {
   const t = useTranslations("attendance.sos");

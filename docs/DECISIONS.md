@@ -192,3 +192,45 @@ Windows wiped the original folder under `INetCache` on 2026-12-02. The repo now 
 ### D-029 · Patrol settings inherit company → site → post
 
 **Decision.** Sites and posts store only the fields they change (`patrolOverrides`, a partial object). The effective settings are worked out by one shared function (`resolvePatrolSettings`), which also reports where each value came from. Saving a site re-checks every post under it, so "early + grace < interval" still holds after inheritance.
+
+## Phase 3 · Guard app core (approved by the founder 2026-12-04)
+
+### D-030 · Clock-in checks are a STUB until Phase 4
+
+**Decision.** The server checks every clock in/out/SOS and answers **accepted**, **flagged** (a person should check) or **rejected**, with reasons. **Refused outright** (high-certainty fraud): bad signature, phone not linked, phone unlinked, fake-GPS app (`MOCK_LOCATION`). **Flagged:** outside the boundary, weak GPS, no GPS, time not checkable, phone clock more than 2 min off, missing/mismatched selfie, face challenge not passed, no shift, far from shift time. Score = 100 minus a penalty per reason (stored, not yet shown). A rejected event is stored but never changes the shift. Honest guards are never locked out: "send anyway" exists on weak GPS. **Why.** Founder choice 3. Phase 4 (verification engine) adds the full scoring, integrity checks, the "Needs checking" queue and corrections; the reasons and table columns are already in place.
+
+### D-031 · Face photos: kept 90 days by default, per company
+
+**Decision.** `settings.attendance.selfieRetentionDays` (7–730, default 90), editable in Settings → Clock-ins. A worker job deletes older photos nightly at 02:45 UTC (cursor in `job_cursors`, so a crash resumes). The event row stays; the admin sees "Photo deleted". Guards agree to photos at activation (`users.photo_consent_at/version`, version 1). **Why.** Founder choice 2; data protection: keep personal biometrics no longer than needed.
+
+### D-032 · Photos go straight from the phone to storage
+
+**Decision.** The phone asks `POST /v1/me/selfies` for a 10-minute signed PUT link to a raw key, uploads the JPEG (≤ 300 KB, resized on the phone to 640 px), then sends the event with the photo's SHA-256. The server checks size, hash and that the photo id was never used before. The worker then stamps it (name, badge, time, site in a band; EXIF removed; re-encoded) to the final key and deletes the raw file. **Why.** The API never carries image bytes (cheap, scales); the hash ties the photo to the signed event, and the stamp makes a leaked photo useless as a "clean" picture.
+
+### D-033 · Hardware key per install; events are signed
+
+**Decision.** At activation the app makes an EC P-256 key in the Android Keystore (StrongBox if present) / iOS Secure Enclave; the private key never leaves the chip. The public key (SPKI) is stored on `devices`. Every event's payload JSON string is signed (ECDSA-SHA256, DER) and the server verifies the **exact bytes** received (no re-serialising). Activating again or "Unlink phone" replaces/revokes the key. **Why.** Stops copied tokens or a script on another phone from clocking in for a guard. Phase 4 adds Play Integrity / App Attest (STUB until then).
+
+### D-034 · Offline time comes from the phone's boot timer
+
+**Decision.** Each event carries the phone's boot id and "milliseconds since boot" (can't be changed by the user). On sync, the server works out the real time: same boot as now → server time minus the gap (`server` if sent within 30 s, else `monotonic_anchor`); a later boot → a stored anchor for that boot (`device_time_anchors`, saved on every sync); otherwise the GPS fix time (`gnss`); otherwise `unverified` (flagged). Times more than 60 s in the future or older than 14 days are not believed. **Why.** Airplane mode must work, and changing the phone's clock must not move a clock-in.
+
+### D-035 · Offline PIN unlock
+
+**Decision.** The PIN is checked by the server when online. A salted SHA-256 of the PIN is also kept in the phone's secure store, so the app opens without signal; 5 wrong tries lock it for 15 minutes. Unlocking offline only opens the app — sending still needs the hardware key, and the server still checks the session. **Why.** Guards often have no signal at the gate; a 4-digit PIN on its own is weak, so the real protection stays the hardware key plus server checks.
+
+### D-036 · Help = home-site supervisor, then the office phone
+
+**Decision.** The Help tab shows the supervisor of the guard's main site (call / WhatsApp). If there is none, it shows `settings.attendance.helpPhone`; if that is empty too, "No phone number is set yet. Ask your manager." **Why.** Founder choice 4.
+
+### D-037 · Krio read-aloud falls back to English (STUB)
+
+**Decision.** Phones have no Krio text-to-speech voice. When the app language is Krio, the read-aloud button speaks the English text. The Krio translations themselves are a **DRAFT** and need a native speaker's review before the pilot. Recorded Krio audio is a later option. **Why.** Founder choice 5.
+
+### D-038 · Force update
+
+**Decision.** Every guard call sends `x-app-version`. If it is older than `MIN_GUARD_APP_VERSION` (missing = 0.0.0), `/v1/me*` and `/v1/auth/guard*` answer 426 and the app shows only "Please update the app". `GET /v1/app/config` is public. Events already saved on the phone stay queued. **Why.** Spec §12.1; lets us retire a broken build quickly.
+
+### D-039 · Guard app builds on EAS (cloud)
+
+**Decision.** Development, pilot (APK) and production (AAB) profiles in `apps/guard/eas.json`. ARM-only, minified, with microphone and background location blocked in the manifest. The native module is a local Expo module (`apps/guard/modules/guard-device`, Kotlin + Swift). It has not been compiled on the dev PC (no Android SDK there); the first EAS build is its first compile. **Why.** Founder choice 1; no Android Studio needed.
