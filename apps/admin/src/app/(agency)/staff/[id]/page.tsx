@@ -15,6 +15,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
+import { ReferencePhoto } from "@/components/checking/reference-photo";
 import { ClockIns } from "@/components/staff/clock-ins";
 import { SendAppCard } from "@/components/staff/send-app-card";
 import { WagePreview } from "@/components/staff/wage-preview";
@@ -630,7 +631,10 @@ export default function GuardPage() {
           {tab === "details" ? (
             <Details key={version} guard={guard} sites={sites} onSaved={load} />
           ) : tab === "clockins" ? (
-            <ClockIns guardId={guard.id} />
+            <div className="flex flex-col gap-4">
+              <ReferencePhoto guardId={guard.id} canReview />
+              <ClockIns guardId={guard.id} canCorrect={can("attendance.correct")} />
+            </div>
           ) : (
             <PayTab guardId={guard.id} />
           )}

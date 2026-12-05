@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { SettingsEditor } from "@/components/company/settings-editor";
 import { Field, Input } from "@/components/ui/field";
 
-/** Settings → Clock-ins (Phase 3): how long face photos are kept, and the office help phone. */
+/** Settings → Clock-ins: how long face photos are kept, random checks (Phase 4), and the office help phone. */
 export default function AttendanceSettingsPage() {
   const t = useTranslations("settings");
   const f = useTranslations("settings.attendanceForm");
@@ -29,6 +29,22 @@ export default function AttendanceSettingsPage() {
                 value={Number.isFinite(a.selfieRetentionDays) ? a.selfieRetentionDays : ""}
                 onChange={(e) =>
                   set({ ...a, selfieRetentionDays: Math.trunc(Number(e.target.value)) })
+                }
+                className="w-28 text-right tabular-nums"
+              />
+            )}
+          </Field>
+          <Field label={f("samplePercent")} help={f("samplePercentHelp")}>
+            {({ inputId }) => (
+              <Input
+                id={inputId}
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={100}
+                value={Number.isFinite(a.reviewSamplePercent) ? a.reviewSamplePercent : ""}
+                onChange={(e) =>
+                  set({ ...a, reviewSamplePercent: Math.trunc(Number(e.target.value)) })
                 }
                 className="w-28 text-right tabular-nums"
               />

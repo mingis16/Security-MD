@@ -86,7 +86,8 @@
     "signOut": "Sign out",
     "readOnly": "Your company account is paused. You can look, but not change anything.",
     "unitMin": "min",
-    "unitHours": "hours"
+    "unitHours": "hours",
+    "reason": "Reason"
   },
   "auth": {
     "title": "Sign in",
@@ -247,7 +248,9 @@
       "retention": "Keep face photos for (days)",
       "retentionHelp": "Older photos are deleted every night. Between 7 and 730 days.",
       "helpPhone": "Office help phone",
-      "helpPhoneHelp": "Guards call this when their site has no supervisor. Include the country code."
+      "helpPhoneHelp": "Guards call this when their site has no supervisor. Include the country code.",
+      "samplePercent": "Random checks (% of good clock-ins)",
+      "samplePercentHelp": "Even clock-ins that look fine are sometimes sent to “Needs checking”, so cheating can't hide. 5% is a good start. 0 turns it off."
     }
   },
   "users": {
@@ -697,12 +700,108 @@
       "SELFIE_MISMATCH": "Face photo does not match",
       "LIVENESS_FAILED": "Face check not passed",
       "NO_SHIFT": "No shift at this time",
-      "OUTSIDE_SHIFT_TIME": "Far from shift time"
+      "OUTSIDE_SHIFT_TIME": "Far from shift time",
+      "INTEGRITY_FAILED": "Phone failed Google's safety check",
+      "IMPOSSIBLE_TRAVEL": "Moved too fast between two clock-ins",
+      "QR_INVALID": "Scanned code is not one of ours",
+      "QR_WRONG_SITE": "Scanned code belongs to another site",
+      "QR_ONLY": "Only the post's code proves the place (weak GPS)",
+      "QR_MISSING": "Post's code not scanned"
     },
     "sos": {
       "title": "{count, plural, one {SOS from a guard} other {# SOS from guards}}",
       "map": "Map",
       "call": "Call"
+    },
+    "review": {
+      "approved": "Checked: OK",
+      "rejected": "Checked: refused",
+      "waiting": "Waiting to be checked"
+    },
+    "sampled": "Random check",
+    "fixTimes": "Fix times"
+  },
+  "checking": {
+    "title": "Needs checking",
+    "description": "Clock-ins the app was not sure about, a few random ones, and new face photos. Look, then approve or refuse.",
+    "empty": "Nothing to check. Well done!",
+    "allSites": "All sites",
+    "allReasons": "All reasons",
+    "kind": {
+      "all": "Everything",
+      "flagged": "Problems only",
+      "sampled": "Random checks only"
+    },
+    "select": "Select",
+    "selectAll": "Select all",
+    "approveSelected": "{count, plural, one {Approve 1} other {Approve #}}",
+    "approvedMany": "{count, plural, one {1 approved.} other {# approved.}}",
+    "pick": "Pick one from the list to see the photos and the map.",
+    "noSite": "No site",
+    "score": "Score {score}/100",
+    "selfie": "Photo at clock-in",
+    "registered": "Registered photo",
+    "noRegistered": "No registered photo yet",
+    "where": "Where they were",
+    "noLocation": "No GPS sent",
+    "guardHere": "Guard",
+    "why": "Why it needs checking",
+    "noReasons": "Nothing looked wrong. This is a random check.",
+    "details": "Details",
+    "phoneTime": "Phone time",
+    "challenge": "Face check",
+    "challengePassed": "Passed",
+    "challengeFailed": "Not passed",
+    "shift": "Shift {start} – {end}",
+    "history": "Checked before",
+    "approve": "Approve",
+    "reject": "Refuse",
+    "note": "Reason",
+    "noteHint": "Needed to refuse. The guard's manager can see it.",
+    "notePlaceholder": "For example: not the same person",
+    "saved": "Saved.",
+    "older": "Show older",
+    "photos": {
+      "title": "New face photos",
+      "body": "The guard took this when setting up the phone. Approve it if it's really them.",
+      "submitted": "Sent {when}",
+      "approve": "It's them",
+      "reject": "Not right",
+      "rejectHint": "The guard will be asked to take a new one.",
+      "current": "Current photo",
+      "waiting": "New photo, waiting",
+      "none": "No face photo yet. The guard takes it in the app.",
+      "status": {
+        "none": "No photo",
+        "pending": "Waiting for approval",
+        "approved": "Approved",
+        "rejected": "Refused — guard will retake"
+      }
+    },
+    "fix": {
+      "title": "Fix times",
+      "body": "The guard's own clock-ins are never changed. Your fix is saved beside them, with your name and reason.",
+      "original": "From the app",
+      "final": "Used for pay",
+      "corrected": "Fixed",
+      "none": "None",
+      "in": "Clock in",
+      "out": "Clock out",
+      "kind": {
+        "set_in": "Set clock-in time",
+        "set_out": "Set clock-out time",
+        "clear_in": "Remove clock-in",
+        "clear_out": "Remove clock-out"
+      },
+      "action": "What to change",
+      "time": "New time",
+      "reason": "Reason",
+      "reasonHint": "For example: phone was broken, supervisor saw them arrive",
+      "save": "Save fix",
+      "history": "Changes",
+      "late": "{minutes} min late",
+      "early": "Left {minutes} min early",
+      "noShift": "This clock-in is not linked to a shift."
     }
   }
 }

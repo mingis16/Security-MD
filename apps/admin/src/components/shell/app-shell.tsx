@@ -35,33 +35,35 @@ function NavLinks({ onNavigate, alertCount, checkingCount, hidden }: NavProps) {
           {items
             .filter((i) => !hidden.includes(i.key))
             .map(({ key, href, icon: Icon }) => {
-            const active = pathname === href || pathname.startsWith(`${href}/`);
-            return (
-              <Link
-                key={key}
-                href={href}
-                onClick={onNavigate}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors [&_svg]:size-5",
-                  active ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted",
-                )}
-              >
-                <Icon aria-hidden />
-                <span className="flex-1">{t(key)}</span>
-                {key === "alerts" && alertCount > 0 ? (
-                  <span className="rounded-full bg-status-danger px-2 py-0.5 text-xs font-bold text-status-danger-on tabular-nums">
-                    {alertCount}
-                  </span>
-                ) : null}
-                {key === "checking" && checkingCount > 0 ? (
-                  <span className="rounded-full bg-status-warn px-2 py-0.5 text-xs font-bold text-status-warn-on tabular-nums">
-                    {checkingCount > 99 ? "99+" : checkingCount}
-                  </span>
-                ) : null}
-              </Link>
-            );
-          })}
+              const active = pathname === href || pathname.startsWith(`${href}/`);
+              return (
+                <Link
+                  key={key}
+                  href={href}
+                  onClick={onNavigate}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors [&_svg]:size-5",
+                    active
+                      ? "bg-primary text-primary-foreground"
+                      : "text-foreground hover:bg-muted",
+                  )}
+                >
+                  <Icon aria-hidden />
+                  <span className="flex-1">{t(key)}</span>
+                  {key === "alerts" && alertCount > 0 ? (
+                    <span className="rounded-full bg-status-danger px-2 py-0.5 text-xs font-bold text-status-danger-on tabular-nums">
+                      {alertCount}
+                    </span>
+                  ) : null}
+                  {key === "checking" && checkingCount > 0 ? (
+                    <span className="rounded-full bg-status-warn px-2 py-0.5 text-xs font-bold text-status-warn-on tabular-nums">
+                      {checkingCount > 99 ? "99+" : checkingCount}
+                    </span>
+                  ) : null}
+                </Link>
+              );
+            })}
         </div>
       ))}
     </nav>

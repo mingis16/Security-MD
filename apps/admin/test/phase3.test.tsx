@@ -67,6 +67,10 @@ const item = (over: Partial<ClockInItem>): ClockInItem => ({
   score: 100,
   reasons: [],
   selfie: { status: "kept", url: "https://files.example/selfie.jpg" },
+  assignmentId: null,
+  sampled: false,
+  qrResult: null,
+  review: null,
   ...over,
 });
 

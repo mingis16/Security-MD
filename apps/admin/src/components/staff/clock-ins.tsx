@@ -7,9 +7,10 @@ import {
   type UiStatus,
   type VerificationReason,
 } from "@guardops/shared";
-import { Camera, CloudOff, ImageOff, LogIn, LogOut, Siren } from "lucide-react";
+import { Camera, CloudOff, ImageOff, LogIn, LogOut, PencilLine, Siren } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
+import { FixTimes } from "@/components/checking/fix-times";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FormError } from "@/components/ui/form-error";
@@ -33,6 +34,11 @@ export interface ClockInItem {
   score: number | null;
   reasons: string[];
   selfie: { status: "kept"; url: string } | { status: "deleted"; url: null } | null;
+  assignmentId: string | null;
+  sampled: boolean;
+  qrResult: string | null;
+  /** Latest manager check, if any. */
+  review: "approved" | "rejected" | null;
 }
 
 const DECISION: Record<ClockInItem["decision"], UiStatus> = {
@@ -44,11 +50,21 @@ const isReason = (r: string): r is VerificationReason =>
   (VERIFICATION_REASONS as readonly string[]).includes(r);
 const isSource = (r: string): r is TimeSource => (TIME_SOURCES as readonly string[]).includes(r);
 
-/** Guard profile → Clock-ins: newest first, selfie, the decision and the reasons in plain words. */
-export function ClockIns({ guardId }: { guardId: string }) {
+/**
+ * Guard profile → Clock-ins: newest first with the selfie, the decision, the reasons in plain words and
+ * the manager's check. `canCorrect` shows "Fix times" (D-042: not supervisors; the API checks again).
+ */
+export function ClockIns({
+  guardId,
+  canCorrect = false,
+}: {
+  guardId: string;
+  canCorrect?: boolean;
+}) {
   const t = useTranslations("attendance");
   const tc = useTranslations("common");
   const format = useFormatter();
+  const [fixing, setFixing] = useState<string | null>(null);
   const [items, setItems] = useState<ClockInItem[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -111,6 +127,18 @@ export function ClockIns({ guardId }: { guardId: string }) {
                       status={DECISION[e.decision]}
                       label={t(`decision.${e.decision}`)}
                     />
+                    {e.review ? (
+                      <StatusChip
+                        size="sm"
+                        status={e.review === "approved" ? "ok" : "danger"}
+                        label={t(`review.${e.review}`)}
+                      />
+                    ) : e.decision === "flagged" || e.sampled ? (
+                      <span className="text-xs text-muted-foreground">{t("review.waiting")}</span>
+                    ) : null}
+                    {e.sampled ? (
+                      <span className="text-xs text-muted-foreground">{t("sampled")}</span>
+                    ) : null}
                     {e.wasOffline ? (
                       <span className="flex items-center gap-1 text-xs text-muted-foreground">
                         <CloudOff aria-hidden className="size-3.5" />
@@ -147,8 +175,26 @@ export function ClockIns({ guardId }: { guardId: string }) {
                       ))}
                     </ul>
                   ) : null}
+                  {canCorrect && e.assignmentId && e.type !== "SOS" ? (
+                    <div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        icon={PencilLine}
+                        aria-expanded={fixing === e.id}
+                        onClick={() => setFixing((f) => (f === e.id ? null : e.id))}
+                      >
+                        {t("fixTimes")}
+                      </Button>
+                    </div>
+                  ) : null}
                 </div>
               </Card>
+              {fixing === e.id && e.assignmentId ? (
+                <div className="mt-2">
+                  <FixTimes assignmentId={e.assignmentId} />
+                </div>
+              ) : null}
             </li>
           );
         })}
