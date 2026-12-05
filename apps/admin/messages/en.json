@@ -235,12 +235,15 @@
       "rule": "Early time plus on-time minutes must be shorter than the time between patrols.",
       "mode": "How guards prove a patrol",
       "tick": "Tap a button inside the site boundary",
-      "checkpoints": "Scan the post's tags in order",
+      "checkpoints": "Scan every tag on the post's route",
       "alertAfter": "Alert the supervisor after this many missed patrols in a row",
       "note": "Note after a patrol",
       "note_optional": "Optional",
       "note_required_on_issue": "Needed when a problem is reported",
-      "lowMovement": "Flag patrols when the guard hardly moved"
+      "lowMovement": "Flag patrols when the guard hardly moved",
+      "photoNotes": "Guards can add a photo after a patrol",
+      "voiceNotes": "Guards can add a short voice note (up to 30 seconds)",
+      "lowMovementMeters": "Hardly moved means less than (metres)"
     },
     "attendance": "Clock-ins",
     "attendanceBody": "Face photos and the office help phone.",
@@ -809,5 +812,72 @@
       "early": "Left {minutes} min early",
       "noShift": "This clock-in is not linked to a shift."
     }
+  },
+  "patrols": {
+    "title": "Patrols",
+    "description": "Did guards do their rounds? Green on time, amber late, red missed.",
+    "export": "Download spreadsheet",
+    "tab": {
+      "shifts": "Shifts",
+      "summary": "Completion",
+      "issues": "Problems reported",
+      "alerts": "Alerts"
+    },
+    "day": "Day",
+    "allSites": "All sites",
+    "groupBy": "Group by",
+    "allIssues": "All problems",
+    "by": {
+      "site": "Site",
+      "guard": "Guard",
+      "day": "Day"
+    },
+    "last7": "Last 7 days up to this day",
+    "noShifts": "No patrols for this day yet.",
+    "noIssues": "No problems reported.",
+    "noAlerts": "No open alerts.",
+    "pick": "Pick a shift to see its rounds.",
+    "doneOf": "{done}/{expected}",
+    "issuesCount": "{count, plural, one {# problem} other {# problems}}",
+    "missedCount": "{count} missed",
+    "col": {
+      "shifts": "Shifts",
+      "done": "Done",
+      "late": "Late",
+      "missed": "Missed",
+      "completion": "Completion"
+    },
+    "timeline": "Rounds this shift",
+    "dot": {
+      "ON_TIME": "On time",
+      "LATE": "Late",
+      "MISSED": "Missed",
+      "DUE": "Open now",
+      "UPCOMING": "Later",
+      "NOT_COUNTED": "Doesn't count"
+    },
+    "status": {
+      "ON_TIME": "On time",
+      "LATE": "Late",
+      "REFUSED": "Not counted"
+    },
+    "issue": {
+      "light": "Light not working",
+      "door": "Door or gate open",
+      "suspicious": "Someone suspicious",
+      "damage": "Something damaged",
+      "fire": "Fire or smoke",
+      "other": "Something else"
+    },
+    "photo": "Patrol photo",
+    "voice": "Voice note",
+    "noTicks": "No patrol ticks yet.",
+    "mediaKept": "Photos and voice notes are kept for 90 days.",
+    "alert": {
+      "patrol_missed": "Missed patrols",
+      "patrol_issue": "Problem reported"
+    },
+    "alertMissed": "{count} missed in a row",
+    "resolve": "Mark as handled"
   }
 }

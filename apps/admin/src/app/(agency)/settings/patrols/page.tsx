@@ -147,6 +147,37 @@ export default function PatrolSettingsPage() {
             />
             {f("lowMovement")}
           </label>
+          {p.lowMovementCheck ? (
+            <Field label={f("lowMovementMeters")}>
+              {({ inputId }) => (
+                <Num
+                  id={inputId}
+                  min={10}
+                  max={500}
+                  value={p.lowMovementMeters}
+                  onChange={(n) => set({ ...p, lowMovementMeters: n })}
+                />
+              )}
+            </Field>
+          ) : null}
+          <label className="flex items-center gap-3 text-base">
+            <input
+              type="checkbox"
+              className="size-6"
+              checked={p.photoNotes}
+              onChange={(e) => set({ ...p, photoNotes: e.target.checked })}
+            />
+            {f("photoNotes")}
+          </label>
+          <label className="flex items-center gap-3 text-base">
+            <input
+              type="checkbox"
+              className="size-6"
+              checked={p.voiceNotes}
+              onChange={(e) => set({ ...p, voiceNotes: e.target.checked })}
+            />
+            {f("voiceNotes")}
+          </label>
         </div>
       )}
     </SettingsEditor>
