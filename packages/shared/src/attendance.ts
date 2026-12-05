@@ -65,6 +65,14 @@ export const GuardEventPayload = z.object({
   /** True if the phone had no connection when the event happened. */
   offline: z.boolean(),
   appVersion: z.string().max(40),
+  /**
+   * The post's QR poster, scanned at clock-in (Phase 4, spec §9.6). Required at Maximum strictness;
+   * at other levels it is the fallback when GPS is weak. Supporting evidence only, never proof alone.
+   */
+  qr: z
+    .object({ code: z.string().min(1).max(128) })
+    .nullable()
+    .optional(),
 });
 export type GuardEventPayload = z.infer<typeof GuardEventPayload>;
 
@@ -109,6 +117,13 @@ export const VERIFICATION_REASONS = [
   "LIVENESS_FAILED",
   "NO_SHIFT",
   "OUTSIDE_SHIFT_TIME",
+  // Phase 4
+  "INTEGRITY_FAILED",
+  "IMPOSSIBLE_TRAVEL",
+  "QR_INVALID",
+  "QR_WRONG_SITE",
+  "QR_ONLY",
+  "QR_MISSING",
 ] as const;
 export type VerificationReason = (typeof VERIFICATION_REASONS)[number];
 
@@ -117,7 +132,127 @@ export const HARD_REJECT_REASONS: ReadonlySet<VerificationReason> = new Set([
   "DEVICE_NOT_BOUND",
   "DEVICE_REVOKED",
   "MOCK_LOCATION",
+  "INTEGRITY_FAILED",
 ]);
+
+/**
+ * How much each reason lowers the score (spec §9: every event gets a 0–100 score). The score orders
+ * the "Needs checking" list (lowest first); the decision itself comes from the reason kinds.
+ */
+export const REASON_PENALTY: Record<VerificationReason, number> = {
+  BAD_SIGNATURE: 100,
+  DEVICE_NOT_BOUND: 100,
+  DEVICE_REVOKED: 100,
+  MOCK_LOCATION: 100,
+  INTEGRITY_FAILED: 100,
+  IMPOSSIBLE_TRAVEL: 50,
+  SELFIE_MISMATCH: 50,
+  OUTSIDE_BOUNDARY: 40,
+  NO_LOCATION: 40,
+  SELFIE_MISSING: 40,
+  LIVENESS_FAILED: 40,
+  QR_INVALID: 40,
+  QR_WRONG_SITE: 40,
+  NO_SHIFT: 30,
+  QR_ONLY: 30,
+  QR_MISSING: 30,
+  TIME_UNVERIFIED: 25,
+  CLOCK_TAMPERED: 25,
+  POOR_ACCURACY: 20,
+  OUTSIDE_SHIFT_TIME: 20,
+};
+
+export type Decision = "accepted" | "flagged" | "rejected";
+
+export interface Verdict {
+  decision: Decision;
+  score: number;
+  reasons: VerificationReason[];
+}
+
+/**
+ * The verdict (spec §9): any high-certainty fraud reason ⇒ rejected (score 0); any other reason ⇒
+ * flagged — accepted for now, a person checks it; no reasons ⇒ accepted (100). Reasons are
+ * de-duplicated and kept in the order found.
+ */
+export function verdictFor(reasons: Iterable<VerificationReason>): Verdict {
+  const list = [...new Set(reasons)];
+  if (list.some((r) => HARD_REJECT_REASONS.has(r))) {
+    return { decision: "rejected", score: 0, reasons: list };
+  }
+  const score = Math.max(0, 100 - list.reduce((sum, r) => sum + REASON_PENALTY[r], 0));
+  return { decision: list.length ? "flagged" : "accepted", score, reasons: list };
+}
+
+// ── Location evidence (spec §9.1, §9.6) ─────────────────────────────────────────────────────────────
+
+export interface LocationEvidence {
+  /** Event location, or null when the phone had no fix. */
+  location: { accuracyM: number; mocked: boolean } | null;
+  /** Metres outside the site boundary (0 = inside); null without a location or a site. */
+  distanceM: number | null;
+  accuracyThresholdM: number;
+  boundaryBufferM: number;
+  /** Result of looking up a scanned QR code; null when none was scanned. */
+  qr: "valid" | "invalid" | "wrong_site" | null;
+  /** Maximum strictness needs a QR scan at clock-in/out. */
+  qrRequired: boolean;
+}
+
+/**
+ * Location-related reasons for a clock-in/out. A valid QR scan stands in for a missing or weak GPS
+ * fix, but only as supporting evidence: such an event is flagged QR_ONLY (and always needs a selfie,
+ * checked by the caller). A mock location is always a hard reject.
+ */
+export function locationReasons(e: LocationEvidence): VerificationReason[] {
+  const out: VerificationReason[] = [];
+  if (e.location?.mocked) out.push("MOCK_LOCATION");
+  if (e.qr === "invalid") out.push("QR_INVALID");
+  if (e.qr === "wrong_site") out.push("QR_WRONG_SITE");
+  if (e.qrRequired && e.qr === null) out.push("QR_MISSING");
+  const weak = !e.location || e.location.accuracyM > e.accuracyThresholdM;
+  if (weak && e.qr === "valid") {
+    out.push("QR_ONLY");
+    return out;
+  }
+  if (!e.location) {
+    out.push("NO_LOCATION");
+    return out;
+  }
+  if (e.location.accuracyM > e.accuracyThresholdM) out.push("POOR_ACCURACY");
+  if (e.distanceM !== null && e.distanceM > e.boundaryBufferM) out.push("OUTSIDE_BOUNDARY");
+  return out;
+}
+
+/** Default "impossible travel" speed (spec §9.1). */
+export const DEFAULT_MAX_SPEED_KMH = 150;
+
+/**
+ * True when getting from the previous known point to this one would need an unrealistic speed
+ * (spec §9.1). GPS error is forgiven: the distance is reduced by both accuracies first, and very
+ * short gaps (< 60 s) only count if the jump is huge (> 2 km after the reduction).
+ */
+export function impossibleTravel(args: {
+  distanceM: number;
+  accuracyM: number;
+  previousAccuracyM: number;
+  seconds: number;
+  maxSpeedKmh: number;
+}): boolean {
+  const d = Math.max(0, args.distanceM - args.accuracyM - args.previousAccuracyM);
+  if (d === 0) return false;
+  const secs = Math.abs(args.seconds);
+  if (secs < 60) return d > 2000;
+  return d / 1000 / (secs / 3600) > args.maxSpeedKmh;
+}
+
+/**
+ * Random check (spec §9.4: "random sampling of a configurable percentage of clock-ins"). `roll` is a
+ * uniform integer 0–9999 from a CSPRNG, so the result can't be predicted or replayed by the phone.
+ */
+export function sampledForReview(percent: number, roll: number): boolean {
+  return roll < Math.round(percent * 100);
+}
 
 /** Per-event result. `duplicate` = already stored earlier (safe to drop from the phone's queue). */
 export const EVENT_RESULT_STATUSES = [
@@ -299,6 +434,10 @@ export interface GuardToday {
   guard: { id: string; fullName: string; preferredLanguage: string };
   strictness: "standard" | "strict" | "maximum";
   selfieRequired: boolean;
+  /** Maximum strictness: scan the post's QR poster at clock-in/out (Phase 4). */
+  qrRequired: boolean;
+  /** The guard's registered face photo (Phase 4): "none"/"rejected" ⇒ the app asks for a new one. */
+  referencePhoto: ReferencePhotoStatus;
   boundaryBufferM: number;
   /** The shift to act on now (on duty, or the next one to start), then later ones today/tomorrow. */
   current: GuardShiftCard | null;
@@ -327,3 +466,44 @@ export const SelfieUploadRequest = z.object({
 
 /** Selfies are ~640 px JPEGs, target < 100 KB (§9.4); anything over this is refused. */
 export const MAX_SELFIE_BYTES = 300_000;
+
+// ── Registered face photo (Phase 4, spec §9.4; DECISIONS D-041) ──────────────────────────────────────
+
+export const REFERENCE_PHOTO_STATUSES = ["none", "pending", "approved", "rejected"] as const;
+export type ReferencePhotoStatus = (typeof REFERENCE_PHOTO_STATUSES)[number];
+
+/** POST /v1/me/reference-photo — after uploading through POST /v1/me/selfies. */
+export const ReferencePhotoRequest = z.object({
+  photoId: z.uuid(),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+});
+
+/** Registered photos of guards who left are deleted this many days after they leave. */
+export const REFERENCE_PHOTO_KEEP_AFTER_LEAVING_DAYS = 30;
+
+// ── Device integrity (Phase 4, spec §9.3; DECISIONS D-040) ───────────────────────────────────────────
+
+export const INTEGRITY_STATUSES = ["unchecked", "passed", "failed"] as const;
+export type IntegrityStatus = (typeof INTEGRITY_STATUSES)[number];
+
+/** The app re-checks the phone about once a day when it is online. */
+export const INTEGRITY_RECHECK_MS = 24 * 3600_000;
+
+/** POST /v1/me/integrity — `nonce` comes from POST /v1/me/integrity/nonce (valid 10 minutes). */
+export const IntegrityReport = z.discriminatedUnion("outcome", [
+  z.object({
+    outcome: z.literal("token"),
+    nonce: z.string().min(16).max(500),
+    token: z.string().min(10).max(20_000),
+  }),
+  /** The phone could not get a token (no Google Play services, no network, iPhone…). Recorded only. */
+  z.object({ outcome: z.literal("unavailable"), error: z.string().max(200) }),
+]);
+export type IntegrityReport = z.infer<typeof IntegrityReport>;
+
+export interface IntegrityResult {
+  status: IntegrityStatus;
+  checkedAt: string;
+  /** True while the server has no Google credentials (STUB): the check is recorded, not enforced. */
+  stub: boolean;
+}

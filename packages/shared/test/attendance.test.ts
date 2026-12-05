@@ -173,6 +173,7 @@ describe("attendance settings", () => {
     expect(defaultTenantSettings().attendance).toEqual({
       selfieRetentionDays: 90,
       helpPhone: null,
+      reviewSamplePercent: 5,
     });
   });
 

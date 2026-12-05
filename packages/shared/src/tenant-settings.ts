@@ -21,6 +21,8 @@ export const VerificationSettings = z.object({
   boundaryBufferM: int(0, 300).default(100),
   /** GPS fixes worse than this ask the guard to wait or use QR (§9.1). */
   accuracyThresholdM: int(10, 200).default(50),
+  /** Faster than this between two known points ⇒ "impossible travel", flagged (§9.1). */
+  maxSpeedKmh: int(50, 1000).default(150),
 });
 
 export const DOUBLE_SHIFT_POLICIES = ["allowed", "needs_approval", "not_allowed"] as const;
@@ -112,6 +114,8 @@ export const AttendanceSettings = z.object({
     .regex(/^\+?[0-9 ()-]{6,24}$/, "Use a phone number like +232 76 123456")
     .nullable()
     .default(null),
+  /** Share of normal clock-ins sent to "Needs checking" at random (§9.4; DECISIONS D-043). */
+  reviewSamplePercent: int(0, 100).default(5),
 });
 
 export const TenantSettings = z.object({

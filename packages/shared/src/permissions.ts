@@ -29,6 +29,8 @@ export const TENANT_PERMISSIONS = [
   "schedule.write",
   "live.view",
   "attendance.review",
+  /** Change clock-in/out times, add a missed one or cancel one (DECISIONS D-042). Not supervisors. */
+  "attendance.correct",
   "alerts.manage",
   "reports.read",
   "self.shifts",
@@ -66,6 +68,7 @@ const OPERATIONS: TenantPermission[] = [
   "schedule.write",
   "live.view",
   "attendance.review",
+  "attendance.correct",
   "alerts.manage",
   "reports.read",
 ];
