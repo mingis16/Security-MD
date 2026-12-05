@@ -87,6 +87,15 @@ It prints a one-time password. Sign in at `/platform/login`; MFA setup is requir
 3. Turn on airplane mode, clock out, wait a few minutes, turn airplane mode off. The app says "All sent ✓"; the clock-out shows "Sent later (no signal)" and "Time checked".
 4. Write the session in `docs/UX_TEST.md`.
 
+### 2.5 Build a test APK on this PC (no EAS) — Phase 5
+
+The Android tools are installed on this PC by `C:\Users\USER\Tools\install-android.ps1` (it downloads slowly and resumes; progress in `C:\Users\USER\Tools\android-install.log`, last line `DONE`). It puts Java 17 in `C:\Users\USER\Tools\jdk-17` and the Android SDK in `C:\Users\USER\AppData\Local\Android\Sdk` (platform 37, build-tools 37.0.0, NDK 27.1.12297006, CMake 3.22.1), and sets `JAVA_HOME` / `ANDROID_HOME` for your user. Open a **new** terminal afterwards so the settings apply.
+
+1. In `apps/guard`: `npx expo prebuild --platform android --clean` (makes the `android/` folder; it is not committed).
+2. `cd android` then `./gradlew assembleDebug -Dorg.gradle.jvmargs=-Xmx3g` (the first build downloads Gradle and libraries — slow on a slow line; later builds are quick).
+3. The APK is `apps/guard/android/app/build/outputs/apk/debug/app-debug.apk`. Copy it to the phone (USB, or send it to yourself) and install. A debug APK loads its JavaScript from your PC (`pnpm --filter @guardops/guard dev`, same Wi-Fi).
+4. For a stand-alone test copy use `./gradlew assembleRelease` (signed with the debug key — fine for testing, not for the Play Store). EAS (§2.2) stays the normal way to make pilot builds.
+
 ## 3. Production
 
 - **Start:** one VPS running Docker Compose, with nightly `pg_dump` backups to object storage.
@@ -162,3 +171,11 @@ Until this is done, `INTEGRITY_PROVIDER=none`: nothing is enforced and every pho
 7. **Check:** restart the API, open the guard app on a real phone (or set it up again). In the database `devices.attestation_status` turns `passed`. A rooted phone or emulator turns `failed`, and its clock-ins are refused.
 
 If Google is down or the key is wrong, nothing breaks: phones are recorded as "could not check" and keep working (the API logs a warning). iPhones are not checked yet (STUB).
+
+### Patrols (Phase 5)
+
+- **Settings → Patrols:** how often, early / grace minutes, tick or checkpoint (QR tags), alert after N missed in a row, note rule, "hardly moved" check, photo and voice notes (off by default). A change applies from the next clock-in; running shifts keep their settings. Sites and posts can override.
+- **Missed patrols** are found by the worker every minute from a Redis sorted set (`guardops:patrol:due`). If Redis is wiped, restart the worker: it rebuilds the set from the database. One alert per missed streak shows under **Patrols → Alerts**; the push to the supervisor's phone is a STUB until Phase 7 (the worker logs `STUB push: missed patrols`).
+- **Patrol ticks** (`patrol_logs`) are kept 12 months (Timescale retention job) and are not compressed (D-056). Photos and voice notes are deleted after 90 days (worker, 03:15 UTC).
+- **Checkpoint mode:** print the post's tags (Sites → a site → posts → checkpoints → Print QR posters) and stick them along the route. Guards must scan every tag of the post each round, in any order. NFC is not built (Phase 9).
+- **Simulator:** `pnpm --filter @guardops/simulator start patrols --guards 1000` prints a planned shift; `apps/api/test/phase5-simulator.int.test.ts` plays it into the real engine.

@@ -275,3 +275,49 @@ Windows wiped the original folder under `INetCache` on 2026-12-02. The repo now 
 ### D-047 · Final decision rules in one place
 
 **Decision.** `verdictFor(reasons)` in `packages/shared/src/attendance.ts`: any hard reason (`BAD_SIGNATURE`, `DEVICE_NOT_BOUND`, `DEVICE_REVOKED`, `MOCK_LOCATION`, `INTEGRITY_FAILED`) ⇒ refused; any other reason ⇒ flagged (counts for now, a person checks); none ⇒ accepted. Score = 100 minus a fixed penalty per reason (`REASON_PENALTY`). The cheating matrix in `apps/api/test/phase4.int.test.ts` pins each case. **Why.** One rule table the founder can read; tests stop silent drift.
+
+## Phase 5 · Patrols (approved by the founder 2026-12-04; built 2026-12-05)
+
+### D-050 · NFC tags deferred to Phase 9
+
+**Decision.** Checkpoint mode uses the printed QR tags only (the same `guardops:cp:v1:<tag id>` codes as D-044). NFC (plain NTAG and tamper-proof NTAG 424 DNA) is not built. **Founder asked to be reminded about NFC at Phase 9.** **Why.** Founder choice: skip NFC for now; QR works on every phone with a camera and costs nothing to print.
+
+### D-051 · Android only for now
+
+**Decision.** The patrol screens, reminders and voice notes are built and tested for Android. iPhone builds (and App Attest) stay a STUB. **Why.** Founder choice; guards use cheap Android phones.
+
+### D-052 · Which rounds count
+
+**Decision.** Round k of a shift is due at start + k × interval (while before the shift end, max 128). It can be done from (due − early) until the next round opens (due + interval − early); on time until due + grace. Only rounds **due at or after the clock-in and at or before the clock-out** count (lateness and leaving early are already in pay). When a correction moves the clock times, the counted range and the counts (done / on time / late / missed) are recalculated; ticks outside the range stay in the history (greyed "doesn't count"). **Why.** Spec §10.2; never punish twice for the same lateness.
+
+### D-053 · Patrol decision rules
+
+**Decision.** `patrolVerdictFor(reasons)` in `packages/shared/src/attendance.ts`. **Refused** (not counted, kept as evidence): the clock-in hard reasons plus `OUTSIDE_BOUNDARY`, `POOR_ACCURACY`, `NO_LOCATION`, `NOT_ON_DUTY`, `OUTSIDE_SLOT`, `CHECKPOINTS_INCOMPLETE`, `PATROLS_OFF`. **Counted but flagged:** `TIME_UNVERIFIED`, `CLOCK_TAMPERED`, `LOW_MOVEMENT`. Unlike a clock-in, a patrol from outside the site is refused, not flagged: a patrol only means something if the guard was there. The phone shows "try again" on weak GPS instead of "send anyway". **Why.** Spec §10.4.
+
+### D-054 · Checkpoint mode: one event, every tag, any order
+
+**Decision.** The guard scans the post's tags, then sends one PATROL event listing every scan with its boot-clock time. Every tag on the post's route must be scanned inside that round's window; the order is not enforced. Weak or no GPS is fine (the tags prove the place), but a phone that reports being outside the site is still refused. A post with no tags falls back to tick mode. The phone can't tell tags apart (the codes are secret), so it only counts them. **Why.** One event = one atomic count; enforcing order would refuse honest guards who walk the route differently.
+
+### D-055 · Patrol photos and voice notes
+
+**Decision.** Company-wide switches in Settings → Patrols, **off by default**. Photo: back camera only, uploaded like a selfie, then the worker shrinks it to 1024 px and removes phone details (EXIF). Voice: up to 30 s, AAC `.m4a`, ≤ 600 KB, uploaded through `POST /v1/me/voice-notes`. Both are **deleted after 90 days** by the nightly worker job (the tick row stays). A broken or missing file never refuses the tick; it's just not attached. **Why.** Founder choice (photo + voice, off by default); storage cost and privacy.
+
+### D-056 · Patrol ticks: hypertable, no compression, no continuous aggregate
+
+**Decision.** `patrol_logs` is a Timescale hypertable (weekly chunks, append-only, RLS, kept 12 months). **Not compressed:** Timescale refuses compression on tables with row-level security, and tenant isolation comes first. **No continuous aggregate** either (they don't support RLS): reports read the one-row-per-shift `patrol_status` table, which already holds the counts. Revisit both in the Phase 10 load test. **Why.** Security over storage savings.
+
+### D-057 · Missed-patrol detection
+
+**Decision.** A Redis sorted set (`guardops:patrol:due`): member = company + shift, score = when the shift's current round becomes missed. The worker sweeps every minute, looks only at overdue members (8 in parallel, keeps going up to 45 s), marks closed un-ticked rounds missed and schedules the next look. Ticks never touch the set. The API's "watch" jobs only bring a look forward (`ZADD LT`). The set is rebuilt from the database when the worker starts. **One alert per missed streak** (≥ the company's "alert after" count, high priority); a new tick ends the streak, but an old offline tick for an earlier round does not. An offline tick arriving after its round was marked missed is still counted and the missed mark is removed. The push itself is a STUB log until Phase 7; the alert is stored and shown in the admin. **Why.** Spec §10.5: the work grows with overdue patrols, not with the number of guards.
+
+### D-058 · Double taps
+
+**Decision.** One atomic UPDATE per tick sets the round's bit only if it is still 0. A second tick in the same round answers "duplicate" and is not stored (anything attached to it is dropped); the phone's button is already disabled after a tick. The same event sent twice is also "duplicate". **Why.** Counting must be exact under retries and races (the simulator races double taps on purpose).
+
+### D-059 · Who sees patrols
+
+**Decision.** Patrol pages and alerts need `live.view` (owners, admins, ops managers, supervisors — supervisors only their sites). The spreadsheet export also needs `reports.read`. Marking an alert handled needs `alerts.manage` (audit-logged). Payroll staff don't see patrols. **Why.** Same circle as the live view; payroll has no need.
+
+### D-060 · The 1,000-guard simulator is a test for now
+
+**Decision.** `tools/simulator` plans a seeded shift of patrols for N guards (on time, late, skipping, offline, double-tapping, wandering outside, arriving late) with its own answer key. `apps/api/test/phase5-simulator.int.test.ts` plays 1,000 guards into the real patrol engine and checks every guard's counts (first run: 17,197 ticks, 103 sweeps, slowest sweep 7.8 s, ~3 minutes). The live demo mode against a running API is still a STUB for Phase 6. **Why.** Spec §18 "done when", without waiting for Phase 6's live simulator.
