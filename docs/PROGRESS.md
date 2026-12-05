@@ -226,7 +226,7 @@ _On the real phone (RUNBOOK §2):_
 | Unit tests (shared 107 · api 57 · admin 28 · guard 18 · ui-tokens 14 · worker 3 · db 2) | dev PC    | ✅ 2026-12-05                                     |
 | `next build` (admin, 27 routes)                                                         | dev PC    | ✅ 2026-12-05                                     |
 | Integration (Testcontainers): DB 152 + API 51 tests, incl. **Phase 3 end to end** (13)  | dev PC    | ✅ 2026-12-05                                     |
-| CI on `phase-3`                                                                         | GitHub CI | see below                                         |
+| CI on `phase-3` (lint, typecheck, unit, build, dependency scan, DB + API integration)   | GitHub CI | ✅ run 47491771499 (commit 1adda85)               |
 | Guard native module (Kotlin/Swift) compiled                                             | EAS       | ⏳ first EAS build (no Android SDK on the dev PC) |
 | Real phone, airplane mode, 5-guard usability session                                    | founder   | ⏳                                                |
 | Phase 2: CI run 47297303821 (commit 31dec0b) ✅ · local integration 2026-12-04 ✅       |           |                                                   |
