@@ -10,10 +10,11 @@
  * parses them, so no "canonical JSON" rules are needed on either side.
  */
 import { z } from "zod";
+import { PatrolPayload } from "./patrol";
 import { Lat, Lon, type GeoPolygon, type Position } from "./sites";
 
 /** Event types the guard app can send in Phase 3. The rest of ATTENDANCE_EVENT_TYPES come later. */
-export const GUARD_EVENT_TYPES = ["CLOCK_IN", "CLOCK_OUT", "SOS"] as const;
+export const GUARD_EVENT_TYPES = ["CLOCK_IN", "CLOCK_OUT", "SOS", "PATROL"] as const;
 export const GuardEventType = z.enum(GUARD_EVENT_TYPES);
 export type GuardEventType = z.infer<typeof GuardEventType>;
 
@@ -49,31 +50,38 @@ export const DeviceClock = z.object({
 export type DeviceClock = z.infer<typeof DeviceClock>;
 
 /** The signed body of one event. */
-export const GuardEventPayload = z.object({
-  v: z.literal(1),
-  /** UUID made on the phone; also the idempotency key (sending twice stores once). */
-  id: z.uuid(),
-  type: GuardEventType,
-  deviceId: z.uuid(),
-  /** The shift the guard is clocking for (null for SOS outside a shift). */
-  assignmentId: z.uuid().nullable(),
-  /** The phone's wall clock (ISO 8601). Only used to spot a wrong phone clock — never trusted. */
-  clientTime: z.iso.datetime({ offset: true }),
-  clock: DeviceClock,
-  location: EventLocation.nullable(),
-  selfie: EventSelfie.nullable(),
-  /** True if the phone had no connection when the event happened. */
-  offline: z.boolean(),
-  appVersion: z.string().max(40),
-  /**
-   * The post's QR poster, scanned at clock-in (Phase 4, spec §9.6). Required at Maximum strictness;
-   * at other levels it is the fallback when GPS is weak. Supporting evidence only, never proof alone.
-   */
-  qr: z
-    .object({ code: z.string().min(1).max(128) })
-    .nullable()
-    .optional(),
-});
+export const GuardEventPayload = z
+  .object({
+    v: z.literal(1),
+    /** UUID made on the phone; also the idempotency key (sending twice stores once). */
+    id: z.uuid(),
+    type: GuardEventType,
+    deviceId: z.uuid(),
+    /** The shift the guard is clocking for (null for SOS outside a shift). */
+    assignmentId: z.uuid().nullable(),
+    /** The phone's wall clock (ISO 8601). Only used to spot a wrong phone clock — never trusted. */
+    clientTime: z.iso.datetime({ offset: true }),
+    clock: DeviceClock,
+    location: EventLocation.nullable(),
+    selfie: EventSelfie.nullable(),
+    /** True if the phone had no connection when the event happened. */
+    offline: z.boolean(),
+    appVersion: z.string().max(40),
+    /**
+     * The post's QR poster, scanned at clock-in (Phase 4, spec §9.6). Required at Maximum strictness;
+     * at other levels it is the fallback when GPS is weak. Supporting evidence only, never proof alone.
+     */
+    qr: z
+      .object({ code: z.string().min(1).max(128) })
+      .nullable()
+      .optional(),
+    /** PATROL only (Phase 5, spec §10): the quick report, checkpoint scans, optional photo / voice. */
+    patrol: PatrolPayload.nullable().optional(),
+  })
+  .refine((e) => (e.type === "PATROL") === !!e.patrol, {
+    message: "Patrol details belong to PATROL events only, and PATROL events need them",
+    path: ["patrol"],
+  });
 export type GuardEventPayload = z.infer<typeof GuardEventPayload>;
 
 export const MAX_EVENTS_PER_BATCH = 50;
@@ -124,6 +132,12 @@ export const VERIFICATION_REASONS = [
   "QR_WRONG_SITE",
   "QR_ONLY",
   "QR_MISSING",
+  // Phase 5 — patrols (spec §10.4)
+  "NOT_ON_DUTY",
+  "OUTSIDE_SLOT",
+  "CHECKPOINTS_INCOMPLETE",
+  "LOW_MOVEMENT",
+  "PATROLS_OFF",
 ] as const;
 export type VerificationReason = (typeof VERIFICATION_REASONS)[number];
 
@@ -160,6 +174,11 @@ export const REASON_PENALTY: Record<VerificationReason, number> = {
   CLOCK_TAMPERED: 25,
   POOR_ACCURACY: 20,
   OUTSIDE_SHIFT_TIME: 20,
+  NOT_ON_DUTY: 100,
+  OUTSIDE_SLOT: 100,
+  CHECKPOINTS_INCOMPLETE: 100,
+  PATROLS_OFF: 100,
+  LOW_MOVEMENT: 20,
 };
 
 export type Decision = "accepted" | "flagged" | "rejected";
@@ -178,6 +197,31 @@ export interface Verdict {
 export function verdictFor(reasons: Iterable<VerificationReason>): Verdict {
   const list = [...new Set(reasons)];
   if (list.some((r) => HARD_REJECT_REASONS.has(r))) {
+    return { decision: "rejected", score: 0, reasons: list };
+  }
+  const score = Math.max(0, 100 - list.reduce((sum, r) => sum + REASON_PENALTY[r], 0));
+  return { decision: list.length ? "flagged" : "accepted", score, reasons: list };
+}
+
+/**
+ * Patrol ticks (spec §10.4) are stricter than clock-ins: a tick "only works inside the site", so being
+ * outside, or having no usable GPS in tick mode, refuses it (the app asks the guard to step outside and
+ * try again; nothing is lost). No open slot, not on duty, or missing checkpoints also refuse it.
+ */
+export const PATROL_HARD_REJECT_REASONS: ReadonlySet<VerificationReason> = new Set([
+  ...HARD_REJECT_REASONS,
+  "OUTSIDE_BOUNDARY",
+  "POOR_ACCURACY",
+  "NO_LOCATION",
+  "NOT_ON_DUTY",
+  "OUTSIDE_SLOT",
+  "CHECKPOINTS_INCOMPLETE",
+  "PATROLS_OFF",
+]);
+
+export function patrolVerdictFor(reasons: Iterable<VerificationReason>): Verdict {
+  const list = [...new Set(reasons)];
+  if (list.some((r) => PATROL_HARD_REJECT_REASONS.has(r))) {
     return { decision: "rejected", score: 0, reasons: list };
   }
   const score = Math.max(0, 100 - list.reduce((sum, r) => sum + REASON_PENALTY[r], 0));
@@ -426,6 +470,26 @@ export interface GuardShiftCard {
   post: { id: string; name: string; instructions: string | null } | null;
   clockedInAt: string | null;
   clockedOutAt: string | null;
+  /** Patrols for this shift (Phase 5); null when patrols are off. */
+  patrol: GuardPatrolInfo | null;
+}
+
+export interface GuardPatrolInfo {
+  intervalMinutes: number;
+  earlyWindowMinutes: number;
+  graceMinutes: number;
+  mode: "tick" | "checkpoints";
+  note: "optional" | "required_on_issue";
+  photoNotes: boolean;
+  voiceNotes: boolean;
+  /** Counting slots (before the guard clocks in this is a preview from the schedule). */
+  first: number;
+  last: number;
+  completed: number[];
+  late: number[];
+  missed: number[];
+  /** Checkpoint mode: the post's route, in order. */
+  checkpoints: { id: string; label: string; order: number }[];
 }
 
 export interface GuardToday {

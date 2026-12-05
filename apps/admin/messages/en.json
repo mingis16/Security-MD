@@ -673,7 +673,8 @@
     "type": {
       "CLOCK_IN": "Clock in",
       "CLOCK_OUT": "Clock out",
-      "SOS": "SOS"
+      "SOS": "SOS",
+      "PATROL": "Patrol"
     },
     "decision": {
       "accepted": "OK",
@@ -706,7 +707,12 @@
       "QR_INVALID": "Scanned code is not one of ours",
       "QR_WRONG_SITE": "Scanned code belongs to another site",
       "QR_ONLY": "Only the post's code proves the place (weak GPS)",
-      "QR_MISSING": "Post's code not scanned"
+      "QR_MISSING": "Post's code not scanned",
+      "NOT_ON_DUTY": "Not clocked in for this shift",
+      "OUTSIDE_SLOT": "Not patrol time (too early or too late)",
+      "CHECKPOINTS_INCOMPLETE": "Not all checkpoints scanned",
+      "LOW_MOVEMENT": "Hardly moved since the last patrol",
+      "PATROLS_OFF": "Patrols are switched off here"
     },
     "sos": {
       "title": "{count, plural, one {SOS from a guard} other {# SOS from guards}}",

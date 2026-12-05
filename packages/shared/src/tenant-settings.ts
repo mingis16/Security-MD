@@ -51,6 +51,11 @@ export const PatrolSettings = z
     note: z.enum(["optional", "required_on_issue"]).default("optional"),
     alertAfterMissed: int(1, 5).default(2),
     lowMovementCheck: z.boolean().default(false),
+    /** Metres: a tick is flagged LOW_MOVEMENT if the guard moved less since the last tick. */
+    lowMovementMeters: int(10, 500).default(30),
+    /** Photo / voice notes after a patrol (spec §10.3; plan features, off by default). Company-wide. */
+    photoNotes: z.boolean().default(false),
+    voiceNotes: z.boolean().default(false),
   })
   .refine((p) => p.earlyWindowMinutes + p.graceMinutes < p.intervalMinutes, {
     message: "Early time plus grace must be shorter than the time between patrols",

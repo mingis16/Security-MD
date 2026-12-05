@@ -580,3 +580,94 @@ export const NON_TENANT_TABLES: Record<string, string> = {
   platform_sessions: "Platform staff sessions; the app role has no access.",
   platform_audit_logs: "Platform actions across tenants; the app role has no access.",
 };
+
+// ── Phase 5: patrols (spec §10) ─────────────────────────────────────────────────────────────────
+/** Postgres bit(128) as a '0'/'1' string (bit k−1 = slot k). */
+export const bits128 = customType<{ data: string; driverData: string }>({
+  dataType: () => "bit(128)",
+});
+
+/** One row per shift assignment: settings copied at clock-in, counts and slot bitmaps (spec §10.5). */
+export const patrolStatus = pgTable("patrol_status", {
+  assignmentId: uuid("assignment_id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  guardId: uuid("guard_id").notNull(),
+  siteId: uuid("site_id").notNull(),
+  postId: uuid("post_id"),
+  startAt: tz("start_at").notNull(),
+  endAt: tz("end_at").notNull(),
+  intervalMin: smallint("interval_min").notNull(),
+  earlyMin: smallint("early_min").notNull(),
+  graceMin: smallint("grace_min").notNull(),
+  mode: text("mode", { enum: ["tick", "checkpoints"] }).notNull(),
+  noteRule: text("note_rule", { enum: ["optional", "required_on_issue"] }).notNull(),
+  alertAfter: smallint("alert_after").notNull(),
+  lowMovementM: smallint("low_movement_m"),
+  photoNotes: boolean("photo_notes").notNull().default(false),
+  voiceNotes: boolean("voice_notes").notNull().default(false),
+  slotCount: smallint("slot_count").notNull(),
+  firstSlot: smallint("first_slot").notNull().default(1),
+  lastSlot: smallint("last_slot").notNull().default(0),
+  expectedCount: smallint("expected_count").notNull().default(0),
+  completedCount: smallint("completed_count").notNull().default(0),
+  onTimeCount: smallint("on_time_count").notNull().default(0),
+  lateCount: smallint("late_count").notNull().default(0),
+  missedCount: smallint("missed_count").notNull().default(0),
+  completedSlots: bits128("completed_slots").notNull(),
+  lateSlots: bits128("late_slots").notNull(),
+  missedSlots: bits128("missed_slots").notNull(),
+  lastPatrolAt: tz("last_patrol_at"),
+  lastPoint: geometry("last_point", "Point"),
+  nextDueAt: tz("next_due_at"),
+  alertedStreak: smallint("alerted_streak").notNull().default(0),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** One small row per tick, refused ones included (Timescale hypertable, append-only). */
+export const patrolLogs = pgTable(
+  "patrol_logs",
+  {
+    time: tz("time").notNull(),
+    id: uuid("id").notNull(),
+    tenantId: uuid("tenant_id").notNull(),
+    assignmentId: uuid("assignment_id"),
+    guardId: uuid("guard_id").notNull(),
+    siteId: uuid("site_id"),
+    deviceId: uuid("device_id"),
+    slot: smallint("slot"),
+    status: text("status", { enum: ["ON_TIME", "LATE", "REFUSED"] }).notNull(),
+    decision: text("decision", { enum: ["accepted", "flagged", "rejected"] }).notNull(),
+    point: geometry("point", "Point"),
+    accuracyM: real("accuracy_m"),
+    distanceM: real("distance_m"),
+    timeSource: text("time_source").notNull(),
+    receivedAt: tz("received_at").notNull(),
+    verificationScore: smallint("verification_score").notNull(),
+    reasons: jsonb("reasons").$type<string[]>().notNull().default([]),
+    issueCodes: smallint("issue_codes").notNull().default(0),
+    comment: text("comment"),
+    photoKey: text("photo_key"),
+    voiceKey: text("voice_key"),
+    voiceSeconds: real("voice_seconds"),
+    checkpointIds: uuid("checkpoint_ids").array(),
+    payload: text("payload").notNull(),
+    signature: text("signature").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id, t.time] })],
+);
+
+/** Things a supervisor must see. Phase 5: missed patrols and reported issues (Phase 7: the ladder). */
+export const alerts = pgTable("alerts", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  kind: text("kind", { enum: ["patrol_missed", "patrol_issue"] }).notNull(),
+  priority: text("priority", { enum: ["high", "low"] }).notNull(),
+  siteId: uuid("site_id"),
+  guardId: uuid("guard_id"),
+  assignmentId: uuid("assignment_id"),
+  data: jsonb("data").$type<Record<string, unknown>>().notNull().default({}),
+  createdAt: createdAt(),
+  resolvedAt: tz("resolved_at"),
+  resolvedBy: uuid("resolved_by"),
+});

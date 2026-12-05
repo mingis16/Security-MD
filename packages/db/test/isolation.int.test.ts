@@ -219,6 +219,42 @@ const FIXTURES: Record<string, Fixture> = {
       params: [id, d.tenantId, newId(), newId(), newId(), newId()],
     };
   },
+  // ── Phase 5 ──
+  patrol_status: (d) => {
+    const id = newId(); // = assignment_id (the key of this table)
+    return {
+      id,
+      sql: `with s as (insert into sites ${SITE_COLUMNS} values (${SITE_VALUES("$3", "$2")}) returning id),
+                 sh as (insert into shifts (id, tenant_id, site_id, start_at, end_at)
+                        select $4, $2, s.id, now(), now() + interval '12 hours' from s returning id, site_id, start_at, end_at),
+                 g as (insert into users (id, tenant_id, role, full_name) values ($5, $2, 'GUARD', 'Fixture Guard') returning id),
+                 a as (insert into shift_assignments (id, tenant_id, shift_id, guard_id, start_at, end_at)
+                       select $1, $2, sh.id, g.id, sh.start_at, sh.end_at from sh, g returning id, guard_id)
+            insert into patrol_status (assignment_id, tenant_id, guard_id, site_id, start_at, end_at, interval_min,
+                                       early_min, grace_min, mode, note_rule, alert_after, slot_count)
+            select a.id, $2, a.guard_id, sh.site_id, sh.start_at, sh.end_at, 30, 5, 10, 'tick', 'optional', 2, 23
+            from a, sh`,
+      params: [id, d.tenantId, newId(), newId(), newId()],
+    };
+  },
+  patrol_logs: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: `insert into patrol_logs (time, id, tenant_id, guard_id, device_id, status, decision, time_source,
+                                     received_at, verification_score, payload, signature)
+            values (now(), $1, $2, $3, $4, 'ON_TIME', 'accepted', 'server', now(), 100, '{}', 'sig')`,
+      params: [id, d.tenantId, d.userId, d.deviceId],
+    };
+  },
+  alerts: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: "insert into alerts (id, tenant_id, kind, priority) values ($1, $2, 'patrol_missed', 'low')",
+      params: [id, d.tenantId],
+    };
+  },
   job_cursors: (d) => {
     const id = newId();
     return {
@@ -228,6 +264,10 @@ const FIXTURES: Record<string, Fixture> = {
     };
   },
 };
+
+/** Tables whose key column isn't called `id`. */
+const KEY_COLUMN: Record<string, string> = { patrol_status: "assignment_id" };
+const keyOf = (table: string) => KEY_COLUMN[table] ?? "id";
 
 const SITE_COLUMNS = "(id, tenant_id, name, timezone, geofence, center)";
 /** A ~110 m square in Freetown. */
@@ -332,6 +372,7 @@ describe.skipIf(!hasDocker)("tenant isolation (every table)", () => {
 
   for (const table of Object.keys(FIXTURES)) {
     describe(table, () => {
+      const key = keyOf(table);
       let rowA: string;
       let rowB: string;
 
@@ -346,14 +387,14 @@ describe.skipIf(!hasDocker)("tenant isolation (every table)", () => {
 
       it("tenant A can see its own row (the test is not vacuous)", async () => {
         const r = await asTenant(app, A.tenantId, () =>
-          app.query(`select id from ${table} where id = $1`, [rowA]),
+          app.query(`select ${key} from ${table} where ${key} = $1`, [rowA]),
         );
         expect(r.rowCount).toBe(1);
       });
 
       it("cross-tenant SELECT sees nothing", async () => {
         const r = await asTenant(app, B.tenantId, () =>
-          app.query(`select id from ${table} where id = $1`, [rowA]),
+          app.query(`select ${key} from ${table} where ${key} = $1`, [rowA]),
         );
         expect(r.rowCount).toBe(0);
       });
@@ -373,35 +414,35 @@ describe.skipIf(!hasDocker)("tenant isolation (every table)", () => {
       });
 
       it("cross-tenant UPDATE changes nothing", async () => {
-        const before = await db.admin.query(`select * from ${table} where id = $1`, [rowA]);
+        const before = await db.admin.query(`select * from ${table} where ${key} = $1`, [rowA]);
         const attempt = asTenant(app, B.tenantId, () =>
-          app.query(`update ${table} set tenant_id = tenant_id where id = $1`, [rowA]),
+          app.query(`update ${table} set tenant_id = tenant_id where ${key} = $1`, [rowA]),
         );
         await attempt.then(
           (r) => expect(r.rowCount).toBe(0),
           (e: Error) => expect(e.message).toMatch(/permission denied|append-only/),
         );
-        const after = await db.admin.query(`select * from ${table} where id = $1`, [rowA]);
+        const after = await db.admin.query(`select * from ${table} where ${key} = $1`, [rowA]);
         expect(after.rows).toEqual(before.rows);
       });
 
       it("a tenant cannot move its own row into another tenant", async () => {
         await expect(
           asTenant(app, B.tenantId, () =>
-            app.query(`update ${table} set tenant_id = $1 where id = $2`, [A.tenantId, rowB]),
+            app.query(`update ${table} set tenant_id = $1 where ${key} = $2`, [A.tenantId, rowB]),
           ),
         ).rejects.toThrow(/row-level security|permission denied|append-only/);
       });
 
       it("cross-tenant DELETE removes nothing", async () => {
         const attempt = asTenant(app, B.tenantId, () =>
-          app.query(`delete from ${table} where id = $1`, [rowA]),
+          app.query(`delete from ${table} where ${key} = $1`, [rowA]),
         );
         await attempt.then(
           (r) => expect(r.rowCount).toBe(0),
           (e: Error) => expect(e.message).toMatch(/permission denied|append-only/),
         );
-        const still = await db.admin.query(`select 1 from ${table} where id = $1`, [rowA]);
+        const still = await db.admin.query(`select 1 from ${table} where ${key} = $1`, [rowA]);
         expect(still.rowCount).toBe(1);
       });
     });
