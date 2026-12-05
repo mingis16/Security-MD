@@ -16,9 +16,132 @@
   "clock": {
     "tooFar": "Too far from site",
     "away": "{distance} away",
+    "clockIn": "CLOCK IN",
+    "clockOut": "CLOCK OUT",
     "clockedIn": "Clocked in ✓",
     "clockedOut": "Clocked out ✓",
-    "sosSent": "SOS sent. Help is coming."
+    "noShift": "No shift now",
+    "nextShift": "Next shift {when}",
+    "sosSent": "SOS sent. Help is coming.",
+    "sosSaved": "SOS saved. It will send when there is signal.",
+    "gpsWait": "Finding your place…",
+    "gpsAccuracy": "GPS {meters} m",
+    "gpsPoor": "GPS is weak. Step outside and wait.",
+    "gpsNone": "No GPS. Turn on location.",
+    "tryAgain": "Try again",
+    "sendAnyway": "Send anyway",
+    "saving": "Saving…",
+    "savedWillSend": "Saved — will send",
+    "sent": "Sent ✓",
+    "resultAccepted": "Done. Your manager can see it.",
+    "resultFlagged": "Saved. Your manager will check it.",
+    "resultRejected": "Not accepted. Call your supervisor.",
+    "resultQueued": "Saved on your phone. It will send when there is signal.",
+    "back": "Back to home"
+  },
+  "selfie": {
+    "title": "Take a photo of your face",
+    "lookStraight": "Look at the camera",
+    "challenge": {
+      "turn_left": "Now turn your head",
+      "turn_right": "Now turn your head",
+      "smile": "Now smile",
+      "blink": "Now close your eyes"
+    },
+    "noFace": "We can't see your face. Hold the phone in front of you.",
+    "manyFaces": "Only you in the photo, please.",
+    "tooFar": "Hold the phone closer.",
+    "notStraight": "Look straight at the camera.",
+    "failed": "We could not check. Try again.",
+    "take": "Take photo",
+    "cameraNeeded": "The camera is needed for the photo."
+  },
+  "home": {
+    "site": "Site",
+    "post": "Post",
+    "startsIn": "Starts in {time}",
+    "endsIn": "Ends in {time}",
+    "navigate": "Navigate",
+    "instructions": "Your duties",
+    "noInstructions": "No duties written for this post.",
+    "offline": "No signal",
+    "battery": "Battery {pct}%",
+    "waiting": "{count} waiting to send",
+    "allSent": "All sent ✓"
+  },
+  "tabs": {
+    "home": "Home",
+    "shifts": "My Shifts",
+    "pay": "My Pay",
+    "help": "Help"
+  },
+  "shifts": {
+    "title": "My shifts",
+    "none": "No shifts in the next 2 weeks.",
+    "open": "Open shifts",
+    "take": "Take this shift",
+    "taken": "This shift is yours ✓"
+  },
+  "pay": {
+    "title": "My pay",
+    "soon": "Your pay will show here soon."
+  },
+  "help": {
+    "title": "Help",
+    "call": "Call my supervisor",
+    "whatsapp": "WhatsApp my supervisor",
+    "callCompany": "Call the office",
+    "noNumber": "No phone number is set yet. Ask your manager.",
+    "tutorial": "Show the picture guide",
+    "language": "Change language",
+    "signOut": "Lock the app"
+  },
+  "lang": {
+    "title": "Choose your language"
+  },
+  "tutorial": {
+    "skip": "Skip",
+    "next": "Next",
+    "done": "Start",
+    "s1": "Go to your site. Press the big green button to clock in.",
+    "s2": "Take a photo of your face when the app asks.",
+    "s3": "No signal? It is OK. The app saves it and sends it later.",
+    "s4": "In danger? Hold the red SOS button for 2 seconds."
+  },
+  "activate": {
+    "title": "Set up this phone",
+    "code": "Type the 8 numbers from your manager",
+    "pin": "Make a PIN (4 to 6 numbers)",
+    "pinAgain": "Type the same PIN again",
+    "pinMismatch": "The PINs are not the same. Try again.",
+    "consentTitle": "Photos of your face",
+    "consentBody": "When you clock in, the app may take a photo of your face. Your company uses it only to check that it is really you. Photos are deleted after some time.",
+    "agree": "I agree",
+    "permTitleLocation": "Your location",
+    "permBodyLocation": "The app checks that you are at your site when you clock in.",
+    "permTitleCamera": "Your camera",
+    "permBodyCamera": "The app takes a photo of your face when you clock in.",
+    "allow": "OK",
+    "working": "Setting up…",
+    "noSecurity": "This app copy is missing its security part. Install the app from your company's link.",
+    "codeWrong": "This code is wrong or too old. Ask your manager for a new one."
+  },
+  "pin": {
+    "title": "Type your PIN",
+    "wrong": "Wrong PIN. Try again.",
+    "locked": "Too many tries. Wait 15 minutes.",
+    "replaced": "This phone is no longer set up. Ask your manager for a new code."
+  },
+  "update": {
+    "title": "Please update the app",
+    "body": "This app is too old. Get the new one to keep working.",
+    "button": "Get the update"
+  },
+  "common": {
+    "error": "Something went wrong. Try again.",
+    "noSignal": "No signal. Try again when you have signal.",
+    "delete": "Delete",
+    "ok": "OK"
   },
   "patrol": {
     "notTimeYet": "Not time yet — {minutes} min",

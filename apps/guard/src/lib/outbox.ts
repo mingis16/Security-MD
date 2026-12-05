@@ -1,0 +1,177 @@
+import type * as SQLite from "expo-sqlite";
+
+/**
+ * The offline queue (spec §12.1 "offline-first"): every event is written here first — signed, with its
+ * UUID — and only removed once the server has answered for it. Survives app restarts and phone reboots.
+ */
+export interface OutboxItem {
+  id: string;
+  payload: string;
+  signature: string;
+  /** Selfie to upload before the event (photo bytes stay on the phone until then). */
+  photoId: string | null;
+  photoUri: string | null;
+  sha256: string | null;
+  photoUploaded: boolean;
+  createdAt: number;
+  attempts: number;
+}
+
+export interface Outbox {
+  add(item: Omit<OutboxItem, "attempts" | "photoUploaded">): Promise<void>;
+  /** Oldest first. */
+  pending(limit: number): Promise<OutboxItem[]>;
+  markPhotoUploaded(id: string): Promise<void>;
+  bumpAttempts(ids: string[]): Promise<void>;
+  remove(ids: string[]): Promise<void>;
+  count(): Promise<number>;
+}
+
+/** Small key-value store next to the queue (time anchor, language, tutorial seen…). */
+export interface Kv {
+  get(key: string): Promise<string | null>;
+  set(key: string, value: string): Promise<void>;
+}
+
+const SCHEMA = `
+  PRAGMA journal_mode = WAL;
+  CREATE TABLE IF NOT EXISTS outbox (
+    id TEXT PRIMARY KEY NOT NULL,
+    payload TEXT NOT NULL,
+    signature TEXT NOT NULL,
+    photo_id TEXT,
+    photo_uri TEXT,
+    sha256 TEXT,
+    photo_uploaded INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
+`;
+
+interface Row {
+  id: string;
+  payload: string;
+  signature: string;
+  photo_id: string | null;
+  photo_uri: string | null;
+  sha256: string | null;
+  photo_uploaded: number;
+  created_at: number;
+  attempts: number;
+}
+
+export function sqliteStores(db: SQLite.SQLiteDatabase): {
+  outbox: Outbox;
+  kv: Kv;
+  ready: Promise<void>;
+} {
+  const ready = db.execAsync(SCHEMA);
+  const marks = (ids: string[]) => ids.map(() => "?").join(",");
+  const outbox: Outbox = {
+    async add(i) {
+      await ready;
+      await db.runAsync(
+        `INSERT OR IGNORE INTO outbox (id, payload, signature, photo_id, photo_uri, sha256, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [i.id, i.payload, i.signature, i.photoId, i.photoUri, i.sha256, i.createdAt],
+      );
+    },
+    async pending(limit) {
+      await ready;
+      const rows = await db.getAllAsync<Row>(
+        "SELECT * FROM outbox ORDER BY created_at ASC LIMIT ?",
+        [limit],
+      );
+      return rows.map((r) => ({
+        id: r.id,
+        payload: r.payload,
+        signature: r.signature,
+        photoId: r.photo_id,
+        photoUri: r.photo_uri,
+        sha256: r.sha256,
+        photoUploaded: r.photo_uploaded === 1,
+        createdAt: r.created_at,
+        attempts: r.attempts,
+      }));
+    },
+    async markPhotoUploaded(id) {
+      await db.runAsync("UPDATE outbox SET photo_uploaded = 1 WHERE id = ?", [id]);
+    },
+    async bumpAttempts(ids) {
+      if (ids.length)
+        await db.runAsync(
+          `UPDATE outbox SET attempts = attempts + 1 WHERE id IN (${marks(ids)})`,
+          ids,
+        );
+    },
+    async remove(ids) {
+      if (ids.length) await db.runAsync(`DELETE FROM outbox WHERE id IN (${marks(ids)})`, ids);
+    },
+    async count() {
+      await ready;
+      const r = await db.getFirstAsync<{ n: number }>("SELECT COUNT(*) AS n FROM outbox");
+      return r?.n ?? 0;
+    },
+  };
+  const kv: Kv = {
+    async get(key) {
+      await ready;
+      const r = await db.getFirstAsync<{ value: string }>("SELECT value FROM kv WHERE key = ?", [
+        key,
+      ]);
+      return r?.value ?? null;
+    },
+    async set(key, value) {
+      await ready;
+      await db.runAsync("INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)", [key, value]);
+    },
+  };
+  return { outbox, kv, ready };
+}
+
+/** In-memory versions for tests. */
+export function memoryStores(): {
+  outbox: Outbox & { items: OutboxItem[] };
+  kv: Kv & { map: Map<string, string> };
+} {
+  const items: OutboxItem[] = [];
+  const map = new Map<string, string>();
+  return {
+    outbox: {
+      items,
+      async add(i) {
+        if (!items.some((x) => x.id === i.id))
+          items.push({ ...i, attempts: 0, photoUploaded: false });
+      },
+      async pending(limit) {
+        return [...items].sort((a, b) => a.createdAt - b.createdAt).slice(0, limit);
+      },
+      async markPhotoUploaded(id) {
+        const it = items.find((x) => x.id === id);
+        if (it) it.photoUploaded = true;
+      },
+      async bumpAttempts(ids) {
+        for (const it of items) if (ids.includes(it.id)) it.attempts += 1;
+      },
+      async remove(ids) {
+        for (const id of ids) {
+          const i = items.findIndex((x) => x.id === id);
+          if (i >= 0) items.splice(i, 1);
+        }
+      },
+      async count() {
+        return items.length;
+      },
+    },
+    kv: {
+      map,
+      async get(k) {
+        return map.get(k) ?? null;
+      },
+      async set(k, v) {
+        map.set(k, v);
+      },
+    },
+  };
+}

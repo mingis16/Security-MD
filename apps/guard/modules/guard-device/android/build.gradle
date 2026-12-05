@@ -1,0 +1,21 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'app.guardops'
+version = '1.0.0'
+
+android {
+  namespace "app.guardops.device"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // Unbundled ML Kit face detection: the model comes from Google Play services, so the APK stays small
+  // (spec §5.2 "keep the APK small"). ~0.8 MB instead of ~16 MB bundled.
+  implementation "com.google.android.gms:play-services-mlkit-face-detection:17.1.0"
+}

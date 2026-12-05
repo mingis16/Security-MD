@@ -1,0 +1,141 @@
+{
+  "actions": {
+    "sos": "SOS",
+    "holdForSos": "Appuyez 2 secondes",
+    "readAloud": "Écouter"
+  },
+  "clock": {
+    "tooFar": "Trop loin du site",
+    "away": "à {distance}",
+    "clockIn": "J'ARRIVE",
+    "clockOut": "JE PARS",
+    "clockedIn": "Arrivée notée ✓",
+    "clockedOut": "Départ noté ✓",
+    "noShift": "Pas de service maintenant",
+    "nextShift": "Prochain service {when}",
+    "sosSent": "SOS envoyé. L'aide arrive.",
+    "sosSaved": "SOS gardé. Il partira quand il y aura du réseau.",
+    "gpsWait": "Recherche de votre position…",
+    "gpsAccuracy": "GPS {meters} m",
+    "gpsPoor": "GPS faible. Sortez et attendez.",
+    "gpsNone": "Pas de GPS. Activez la localisation.",
+    "tryAgain": "Réessayer",
+    "sendAnyway": "Envoyer quand même",
+    "saving": "Enregistrement…",
+    "savedWillSend": "Gardé — sera envoyé",
+    "sent": "Envoyé ✓",
+    "resultAccepted": "C'est fait. Votre chef peut le voir.",
+    "resultFlagged": "Gardé. Votre chef va vérifier.",
+    "resultRejected": "Refusé. Appelez votre superviseur.",
+    "resultQueued": "Gardé sur le téléphone. Il partira quand il y aura du réseau.",
+    "back": "Retour à l'accueil"
+  },
+  "selfie": {
+    "title": "Photo de votre visage",
+    "lookStraight": "Regardez la caméra",
+    "challenge": {
+      "turn_left": "Tournez la tête",
+      "turn_right": "Tournez la tête",
+      "smile": "Souriez",
+      "blink": "Fermez les yeux"
+    },
+    "noFace": "On ne voit pas votre visage. Tenez le téléphone devant vous.",
+    "manyFaces": "Vous seul sur la photo, s'il vous plaît.",
+    "tooFar": "Approchez le téléphone.",
+    "notStraight": "Regardez droit la caméra.",
+    "failed": "Échec de la vérification. Réessayez.",
+    "take": "Prendre la photo",
+    "cameraNeeded": "La caméra est nécessaire pour la photo."
+  },
+  "home": {
+    "site": "Site",
+    "post": "Poste",
+    "startsIn": "Commence dans {time}",
+    "endsIn": "Finit dans {time}",
+    "navigate": "Itinéraire",
+    "instructions": "Vos consignes",
+    "noInstructions": "Pas de consignes pour ce poste.",
+    "offline": "Pas de réseau",
+    "battery": "Batterie {pct}%",
+    "waiting": "{count} en attente d'envoi",
+    "allSent": "Tout est envoyé ✓"
+  },
+  "tabs": {
+    "home": "Accueil",
+    "shifts": "Mes services",
+    "pay": "Ma paie",
+    "help": "Aide"
+  },
+  "shifts": {
+    "title": "Mes services",
+    "none": "Pas de service dans les 2 semaines.",
+    "open": "Services libres",
+    "take": "Prendre ce service",
+    "taken": "Ce service est à vous ✓"
+  },
+  "pay": {
+    "title": "Ma paie",
+    "soon": "Votre paie sera bientôt ici."
+  },
+  "help": {
+    "title": "Aide",
+    "call": "Appeler mon superviseur",
+    "whatsapp": "WhatsApp mon superviseur",
+    "callCompany": "Appeler le bureau",
+    "noNumber": "Pas encore de numéro. Demandez à votre chef.",
+    "tutorial": "Revoir le guide en images",
+    "language": "Changer de langue",
+    "signOut": "Verrouiller l'appli"
+  },
+  "lang": {
+    "title": "Choisissez votre langue"
+  },
+  "tutorial": {
+    "skip": "Passer",
+    "next": "Suivant",
+    "done": "Commencer",
+    "s1": "Allez à votre site. Appuyez sur le gros bouton vert pour noter votre arrivée.",
+    "s2": "Prenez une photo de votre visage quand l'appli le demande.",
+    "s3": "Pas de réseau ? Ce n'est pas grave. L'appli garde tout et l'envoie plus tard.",
+    "s4": "En danger ? Appuyez 2 secondes sur le bouton rouge SOS."
+  },
+  "activate": {
+    "title": "Préparer ce téléphone",
+    "code": "Tapez les 8 chiffres de votre chef",
+    "pin": "Créez un code PIN (4 à 6 chiffres)",
+    "pinAgain": "Tapez le même code encore",
+    "pinMismatch": "Les codes ne sont pas pareils. Réessayez.",
+    "consentTitle": "Photos de votre visage",
+    "consentBody": "Quand vous notez votre arrivée, l'appli peut prendre une photo de votre visage. Votre société l'utilise seulement pour vérifier que c'est bien vous. Les photos sont effacées après un temps.",
+    "agree": "J'accepte",
+    "permTitleLocation": "Votre position",
+    "permBodyLocation": "L'appli vérifie que vous êtes sur votre site quand vous arrivez.",
+    "permTitleCamera": "Votre caméra",
+    "permBodyCamera": "L'appli prend une photo de votre visage à l'arrivée.",
+    "allow": "OK",
+    "working": "Préparation…",
+    "noSecurity": "Cette copie de l'appli n'est pas complète. Installez l'appli depuis le lien de votre société.",
+    "codeWrong": "Ce code est faux ou trop vieux. Demandez-en un nouveau à votre chef."
+  },
+  "pin": {
+    "title": "Tapez votre code PIN",
+    "wrong": "Code faux. Réessayez.",
+    "locked": "Trop d'essais. Attendez 15 minutes.",
+    "replaced": "Ce téléphone n'est plus préparé. Demandez un nouveau code à votre chef."
+  },
+  "update": {
+    "title": "Mettez l'appli à jour",
+    "body": "Cette appli est trop vieille. Prenez la nouvelle pour continuer.",
+    "button": "Mettre à jour"
+  },
+  "common": {
+    "error": "Il y a eu un problème. Réessayez.",
+    "noSignal": "Pas de réseau. Réessayez avec du réseau.",
+    "delete": "Effacer",
+    "ok": "OK"
+  },
+  "patrol": {
+    "notTimeYet": "Pas encore l'heure — {minutes} min",
+    "goBack": "Retournez sur votre site"
+  }
+}

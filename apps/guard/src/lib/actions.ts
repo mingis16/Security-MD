@@ -1,0 +1,70 @@
+import type { EventLocation, EventResult, EventSelfie, GuardEventType } from "@guardops/shared";
+import * as Crypto from "expo-crypto";
+import { GuardDevice } from "../../modules/guard-device";
+import { APP_VERSION } from "./config";
+import { buildSignedEvent } from "./events";
+import { quickFix } from "./location";
+import { loadBinding } from "./secure";
+import { outbox, sync } from "./services";
+import { appStore } from "./store";
+
+export type SendOutcome = { kind: "answered"; result: EventResult } | { kind: "queued" };
+
+/**
+ * Every action goes through the queue (spec §12.1 offline-first): sign → save on the phone → try to
+ * send. Waits a few seconds for the server's answer; if there is no signal, it's "saved, will send".
+ */
+export async function sendEvent(e: {
+  type: GuardEventType;
+  assignmentId: string | null;
+  location: EventLocation | null;
+  selfie: (EventSelfie & { uri: string }) | null;
+  waitMs?: number;
+}): Promise<SendOutcome> {
+  const binding = await loadBinding();
+  if (!binding) throw new Error("not activated");
+  const id = Crypto.randomUUID();
+  const signed = await buildSignedEvent(GuardDevice, {
+    id,
+    type: e.type,
+    deviceId: binding.deviceId,
+    assignmentId: e.assignmentId,
+    clock: { bootId: GuardDevice.bootId(), elapsedMs: GuardDevice.elapsedRealtime() },
+    location: e.location,
+    selfie: e.selfie
+      ? {
+          photoId: e.selfie.photoId,
+          sha256: e.selfie.sha256,
+          challenge: e.selfie.challenge,
+          passed: e.selfie.passed,
+        }
+      : null,
+    offline: !appStore.get().online,
+    appVersion: APP_VERSION,
+    phoneNow: new Date(),
+  });
+  await outbox.add({
+    id,
+    payload: signed.payload,
+    signature: signed.signature,
+    photoId: e.selfie?.photoId ?? null,
+    photoUri: e.selfie?.uri ?? null,
+    sha256: e.selfie?.sha256 ?? null,
+    createdAt: Date.now(),
+  });
+  appStore.set({ pending: await outbox.count() });
+  void sync.run();
+  const deadline = Date.now() + (e.waitMs ?? 8000);
+  while (Date.now() < deadline) {
+    const r = sync.results.get(id);
+    if (r) return { kind: "answered", result: r };
+    await new Promise((res) => setTimeout(res, 300));
+  }
+  return { kind: "queued" };
+}
+
+/** SOS: quick location, no selfie, never blocked (falls back to the queue; SMS fallback is Phase 7). */
+export async function sendSos(assignmentId: string | null): Promise<SendOutcome> {
+  const location = await quickFix();
+  return sendEvent({ type: "SOS", assignmentId, location, selfie: null, waitMs: 5000 });
+}

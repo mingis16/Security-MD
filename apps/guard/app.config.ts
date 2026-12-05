@@ -1,25 +1,66 @@
 import type { ExpoConfig } from "expo/config";
 
 const APP_NAME = process.env.APP_NAME ?? "GuardOps";
+/** Bump for every release; the API's MIN_GUARD_APP_VERSION forces older apps to update. */
+const VERSION = "1.0.0";
 
 const config: ExpoConfig = {
   name: APP_NAME,
   slug: "guardops-guard",
   scheme: "guardops",
-  version: "0.0.1",
+  version: VERSION,
   orientation: "portrait",
   userInterfaceStyle: "automatic",
   android: {
     // Edge-to-edge is always on from Expo SDK 54+, so there is no flag for it any more.
     package: "app.guardops.guard",
+    versionCode: 1,
+    // Selfies are photos only: no microphone, no background location in Phase 3.
+    blockedPermissions: [
+      "android.permission.RECORD_AUDIO",
+      "android.permission.ACCESS_BACKGROUND_LOCATION",
+    ],
   },
   ios: {
     bundleIdentifier: "app.guardops.guard",
     supportsTablet: false,
   },
   web: { bundler: "metro", output: "single" },
-  plugins: ["expo-router"],
+  plugins: [
+    "expo-router",
+    [
+      "expo-location",
+      {
+        locationWhenInUsePermission: "Your location is checked when you clock in at your site.",
+        // Shift tracking (foreground service) arrives in Phase 6.
+        isAndroidBackgroundLocationEnabled: false,
+        isAndroidForegroundServiceEnabled: false,
+      },
+    ],
+    [
+      "expo-camera",
+      {
+        cameraPermission: "The camera takes a photo of your face when you clock in.",
+        microphonePermission: false,
+        recordAudioAndroid: false,
+      },
+    ],
+    "expo-sqlite",
+    "expo-secure-store",
+    [
+      "expo-build-properties",
+      {
+        // Low-end phones: small APK (spec §5.2). R8 + resource shrinking; ARM only (no x86 emulator code).
+        android: {
+          enableMinifyInReleaseBuilds: true,
+          enableShrinkResourcesInReleaseBuilds: true,
+          buildArchs: ["armeabi-v7a", "arm64-v8a"],
+        },
+      },
+    ],
+  ],
   experiments: { typedRoutes: true },
+  extra: { eas: { projectId: process.env.EAS_PROJECT_ID } },
 };
 
 export default config;

@@ -1,0 +1,141 @@
+{
+  "actions": {
+    "sos": "SOS",
+    "holdForSos": "Pres am fɔ 2 sɛkɔn",
+    "readAloud": "Lisin"
+  },
+  "clock": {
+    "tooFar": "Yu fa frɔm di say",
+    "away": "{distance} fa",
+    "clockIn": "A DON KAM",
+    "clockOut": "A DE GO",
+    "clockedIn": "Wi rayt se yu don kam ✓",
+    "clockedOut": "Wi rayt se yu don go ✓",
+    "noShift": "No wok naw",
+    "nextShift": "Nɛks wok {when}",
+    "sosSent": "SOS don go. Ɛp de kam.",
+    "sosSaved": "SOS de na di fon. I go go we nɛtwɔk kam.",
+    "gpsWait": "Wi de luk fɔ usay yu de…",
+    "gpsAccuracy": "GPS {meters} m",
+    "gpsPoor": "GPS wik. Kɔmɔt na do ɛn wet.",
+    "gpsNone": "No GPS. On di lokeshɔn.",
+    "tryAgain": "Tray bak",
+    "sendAnyway": "Sɛn am ɛnywe",
+    "saving": "I de sev…",
+    "savedWillSend": "I sev — i go sɛn",
+    "sent": "I don sɛn ✓",
+    "resultAccepted": "I don dɔn. Yu bɔs kin si am.",
+    "resultFlagged": "I sev. Yu bɔs go chɛk am.",
+    "resultRejected": "Dɛn nɔ tek am. Kɔl yu supavaysa.",
+    "resultQueued": "I sev na yu fon. I go sɛn we nɛtwɔk kam.",
+    "back": "Go bak na om"
+  },
+  "selfie": {
+    "title": "Tek pikchɔ fɔ yu fes",
+    "lookStraight": "Luk di kamera",
+    "challenge": {
+      "turn_left": "Naw tɔn yu ed",
+      "turn_right": "Naw tɔn yu ed",
+      "smile": "Naw smayl",
+      "blink": "Naw kloz yu yay"
+    },
+    "noFace": "Wi nɔ de si yu fes. Ol di fon bifo yu.",
+    "manyFaces": "Na yu wan nɔmɔ fɔ de na di pikchɔ.",
+    "tooFar": "Ol di fon kam nia.",
+    "notStraight": "Luk strɛt na di kamera.",
+    "failed": "Wi nɔ ebul chɛk. Tray bak.",
+    "take": "Tek pikchɔ",
+    "cameraNeeded": "Wi nid di kamera fɔ di pikchɔ."
+  },
+  "home": {
+    "site": "Say",
+    "post": "Pos",
+    "startsIn": "I go bigin insay {time}",
+    "endsIn": "I go dɔn insay {time}",
+    "navigate": "Sho mi di rod",
+    "instructions": "Yu wok",
+    "noInstructions": "Dɛn nɔ rayt ɛni wok fɔ dis pos.",
+    "offline": "No nɛtwɔk",
+    "battery": "Batri {pct}%",
+    "waiting": "{count} de wet fɔ sɛn",
+    "allSent": "Ɔl don sɛn ✓"
+  },
+  "tabs": {
+    "home": "Om",
+    "shifts": "Mi Wok",
+    "pay": "Mi Pe",
+    "help": "Ɛp"
+  },
+  "shifts": {
+    "title": "Mi wok",
+    "none": "No wok insay di nɛks 2 wik.",
+    "open": "Wok we nɔ gɛt pɔsin",
+    "take": "Tek dis wok",
+    "taken": "Dis wok na yu yon ✓"
+  },
+  "pay": {
+    "title": "Mi pe",
+    "soon": "Yu pe go sho ya sun."
+  },
+  "help": {
+    "title": "Ɛp",
+    "call": "Kɔl mi supavaysa",
+    "whatsapp": "WhatsApp mi supavaysa",
+    "callCompany": "Kɔl di ɔfis",
+    "noNumber": "Dɛn nɔ put fon nɔmba yet. Aks yu bɔs.",
+    "tutorial": "Sho di pikchɔ gayd",
+    "language": "Chenj langwej",
+    "signOut": "Lɔk di ap"
+  },
+  "lang": {
+    "title": "Pik yu langwej"
+  },
+  "tutorial": {
+    "skip": "Lɛf am",
+    "next": "Nɛks",
+    "done": "Bigin",
+    "s1": "Go na yu say. Pres di big grin bɔtin fɔ se yu don kam.",
+    "s2": "Tek pikchɔ fɔ yu fes we di ap aks.",
+    "s3": "No nɛtwɔk? I nɔ bad. Di ap go kip am ɛn sɛn am leta.",
+    "s4": "Yu de na denja? Pres di rɛd SOS bɔtin fɔ 2 sɛkɔn."
+  },
+  "activate": {
+    "title": "Sɛt dis fon",
+    "code": "Tayp di 8 nɔmba dɛn we yu bɔs gi yu",
+    "pin": "Mek PIN (4 to 6 nɔmba)",
+    "pinAgain": "Tayp di sem PIN bak",
+    "pinMismatch": "Di PIN dɛn nɔ sem. Tray bak.",
+    "consentTitle": "Pikchɔ fɔ yu fes",
+    "consentBody": "We yu se yu don kam, di ap kin tek pikchɔ fɔ yu fes. Yu kɔmpin de yuz am nɔmɔ fɔ chɛk se na yu fɔ tru. Dɛn kin dilit di pikchɔ dɛn afta sɔm tɛm.",
+    "agree": "A gri",
+    "permTitleLocation": "Usay yu de",
+    "permBodyLocation": "Di ap de chɛk se yu de na yu say we yu kam.",
+    "permTitleCamera": "Yu kamera",
+    "permBodyCamera": "Di ap de tek pikchɔ fɔ yu fes we yu kam.",
+    "allow": "OK",
+    "working": "I de sɛt…",
+    "noSecurity": "Dis ap nɔ kɔmplit. Instɔl di ap frɔm yu kɔmpin in link.",
+    "codeWrong": "Dis kod rɔng ɔ i dɔn ol. Aks yu bɔs fɔ nyu wan."
+  },
+  "pin": {
+    "title": "Tayp yu PIN",
+    "wrong": "PIN rɔng. Tray bak.",
+    "locked": "Yu tray tumɔs. Wet 15 minit.",
+    "replaced": "Dis fon nɔ sɛt igen. Aks yu bɔs fɔ nyu kod."
+  },
+  "update": {
+    "title": "Ɔpdet di ap",
+    "body": "Dis ap dɔn ol. Gɛt di nyu wan fɔ kɔntinyu wok.",
+    "button": "Gɛt di nyu wan"
+  },
+  "common": {
+    "error": "Sɔntin rɔng. Tray bak.",
+    "noSignal": "No nɛtwɔk. Tray bak we nɛtwɔk de.",
+    "delete": "Dilit",
+    "ok": "OK"
+  },
+  "patrol": {
+    "notTimeYet": "I nɔ tɛm yet — {minutes} min",
+    "goBack": "Go bak na yu say"
+  }
+}
