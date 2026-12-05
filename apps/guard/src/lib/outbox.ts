@@ -13,15 +13,28 @@ export interface OutboxItem {
   photoUri: string | null;
   sha256: string | null;
   photoUploaded: boolean;
+  /** Patrol voice note to upload before the event (Phase 5). */
+  voiceId: string | null;
+  voiceUri: string | null;
+  voiceSha256: string | null;
+  voiceUploaded: boolean;
   createdAt: number;
   attempts: number;
 }
 
+/** What a caller gives when queuing an event (the queue fills in the rest). */
+export type NewOutboxItem = Omit<
+  OutboxItem,
+  "attempts" | "photoUploaded" | "voiceUploaded" | "voiceId" | "voiceUri" | "voiceSha256"
+> &
+  Partial<Pick<OutboxItem, "voiceId" | "voiceUri" | "voiceSha256">>;
+
 export interface Outbox {
-  add(item: Omit<OutboxItem, "attempts" | "photoUploaded">): Promise<void>;
+  add(item: NewOutboxItem): Promise<void>;
   /** Oldest first. */
   pending(limit: number): Promise<OutboxItem[]>;
   markPhotoUploaded(id: string): Promise<void>;
+  markVoiceUploaded(id: string): Promise<void>;
   bumpAttempts(ids: string[]): Promise<void>;
   remove(ids: string[]): Promise<void>;
   count(): Promise<number>;
@@ -49,6 +62,30 @@ const SCHEMA = `
   CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
 `;
 
+/**
+ * Changes to the phone's database, applied once each in order (PRAGMA user_version). Never edit one
+ * that has shipped: add a new one.
+ */
+const MIGRATIONS = [
+  // 1 — Phase 5: patrol voice notes.
+  `ALTER TABLE outbox ADD COLUMN voice_id TEXT;
+   ALTER TABLE outbox ADD COLUMN voice_uri TEXT;
+   ALTER TABLE outbox ADD COLUMN voice_sha256 TEXT;
+   ALTER TABLE outbox ADD COLUMN voice_uploaded INTEGER NOT NULL DEFAULT 0;`,
+];
+
+async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
+  await db.execAsync(SCHEMA);
+  const v =
+    (await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version ?? 0;
+  for (let i = v; i < MIGRATIONS.length; i++) {
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(MIGRATIONS[i]!);
+      await db.execAsync(`PRAGMA user_version = ${i + 1}`);
+    });
+  }
+}
+
 interface Row {
   id: string;
   payload: string;
@@ -57,6 +94,10 @@ interface Row {
   photo_uri: string | null;
   sha256: string | null;
   photo_uploaded: number;
+  voice_id: string | null;
+  voice_uri: string | null;
+  voice_sha256: string | null;
+  voice_uploaded: number;
   created_at: number;
   attempts: number;
 }
@@ -66,15 +107,27 @@ export function sqliteStores(db: SQLite.SQLiteDatabase): {
   kv: Kv;
   ready: Promise<void>;
 } {
-  const ready = db.execAsync(SCHEMA);
+  const ready = migrate(db);
   const marks = (ids: string[]) => ids.map(() => "?").join(",");
   const outbox: Outbox = {
     async add(i) {
       await ready;
       await db.runAsync(
-        `INSERT OR IGNORE INTO outbox (id, payload, signature, photo_id, photo_uri, sha256, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [i.id, i.payload, i.signature, i.photoId, i.photoUri, i.sha256, i.createdAt],
+        `INSERT OR IGNORE INTO outbox (id, payload, signature, photo_id, photo_uri, sha256,
+           voice_id, voice_uri, voice_sha256, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          i.id,
+          i.payload,
+          i.signature,
+          i.photoId,
+          i.photoUri,
+          i.sha256,
+          i.voiceId ?? null,
+          i.voiceUri ?? null,
+          i.voiceSha256 ?? null,
+          i.createdAt,
+        ],
       );
     },
     async pending(limit) {
@@ -91,12 +144,19 @@ export function sqliteStores(db: SQLite.SQLiteDatabase): {
         photoUri: r.photo_uri,
         sha256: r.sha256,
         photoUploaded: r.photo_uploaded === 1,
+        voiceId: r.voice_id,
+        voiceUri: r.voice_uri,
+        voiceSha256: r.voice_sha256,
+        voiceUploaded: r.voice_uploaded === 1,
         createdAt: r.created_at,
         attempts: r.attempts,
       }));
     },
     async markPhotoUploaded(id) {
       await db.runAsync("UPDATE outbox SET photo_uploaded = 1 WHERE id = ?", [id]);
+    },
+    async markVoiceUploaded(id) {
+      await db.runAsync("UPDATE outbox SET voice_uploaded = 1 WHERE id = ?", [id]);
     },
     async bumpAttempts(ids) {
       if (ids.length)
@@ -142,7 +202,15 @@ export function memoryStores(): {
       items,
       async add(i) {
         if (!items.some((x) => x.id === i.id))
-          items.push({ ...i, attempts: 0, photoUploaded: false });
+          items.push({
+            voiceId: null,
+            voiceUri: null,
+            voiceSha256: null,
+            ...i,
+            attempts: 0,
+            photoUploaded: false,
+            voiceUploaded: false,
+          });
       },
       async pending(limit) {
         return [...items].sort((a, b) => a.createdAt - b.createdAt).slice(0, limit);
@@ -150,6 +218,10 @@ export function memoryStores(): {
       async markPhotoUploaded(id) {
         const it = items.find((x) => x.id === id);
         if (it) it.photoUploaded = true;
+      },
+      async markVoiceUploaded(id) {
+        const it = items.find((x) => x.id === id);
+        if (it) it.voiceUploaded = true;
       },
       async bumpAttempts(ids) {
         for (const it of items) if (ids.includes(it.id)) it.attempts += 1;

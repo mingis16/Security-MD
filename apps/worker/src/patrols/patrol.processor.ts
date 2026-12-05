@@ -11,7 +11,10 @@ import {
 import { JOB_QUEUES, PatrolWatchJob } from "@guardops/shared";
 import type { Job, Queue } from "bullmq";
 import { OBJECT_STORE } from "../attendance/selfie.processor.js";
+import { loadWorkerEnv } from "../config/env.js";
 import { Databases } from "../db/databases.js";
+
+const SWEEP_BATCH = 1000;
 
 /** Redis key of the missed-patrol sorted set (namespaced like every key, spec §7). */
 export const PATROL_DUE_KEY = "guardops:patrol:due";
@@ -69,6 +72,8 @@ export class RedisDueIndex implements DueIndex {
 export class PatrolProcessor extends WorkerHost {
   private readonly logger = new Logger(PatrolProcessor.name);
   private index: RedisDueIndex | null = null;
+  /** Parallel checks per sweep: stays inside the app database pool (WORKER_CONCURRENCY + 2). */
+  private readonly concurrency = Math.max(1, loadWorkerEnv().WORKER_CONCURRENCY);
 
   constructor(
     private readonly dbs: Databases,
@@ -95,7 +100,26 @@ export class PatrolProcessor extends WorkerHost {
         return { ok: true };
       }
       case "sweep": {
-        const r = await processDuePatrols(this.dbs.app, index, new Date());
+        // More than one batch overdue (a big company, or the worker was down): keep going for up to
+        // 45 s, then let the next minute's sweep carry on.
+        const started = Date.now();
+        const r: Awaited<ReturnType<typeof processDuePatrols>> = {
+          checked: 0,
+          missedSlots: 0,
+          alerts: [],
+          failed: 0,
+        };
+        for (;;) {
+          const b = await processDuePatrols(this.dbs.app, index, new Date(), {
+            limit: SWEEP_BATCH,
+            concurrency: this.concurrency,
+          });
+          r.checked += b.checked;
+          r.missedSlots += b.missedSlots;
+          r.failed += b.failed;
+          r.alerts.push(...b.alerts);
+          if (b.checked + b.failed < SWEEP_BATCH || Date.now() - started > 45_000) break;
+        }
         for (const a of r.alerts) {
           // STUB: real push to the site's managers arrives with the alert ladder in Phase 7. The
           // alert row is already stored and shows in the admin app.

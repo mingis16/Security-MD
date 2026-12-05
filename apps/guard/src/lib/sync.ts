@@ -15,6 +15,8 @@ export interface SyncDeps {
   isOnline: () => Promise<boolean>;
   /** Upload one queued selfie. Return "gone" if the photo file no longer exists (send the event anyway). */
   uploadPhoto: (item: OutboxItem) => Promise<"ok" | "gone">;
+  /** Upload one queued patrol voice note (Phase 5). "gone" = file missing: send the event anyway. */
+  uploadVoice?: (item: OutboxItem) => Promise<"ok" | "gone">;
   postBatch: (body: ClockBatchRequest) => Promise<ClockBatchResponse>;
   deletePhoto: (uri: string) => void;
   onChange: (s: {
@@ -32,7 +34,8 @@ const MIN_DELAY = 5_000;
 const MAX_DELAY = 5 * 60_000;
 
 /**
- * Sends the offline queue: selfies first (each event points at its photo), then events in batches of
+ * Sends the offline queue: selfies / patrol photos and voice notes first (each event points at its
+ * files), then events in batches of
  * 50, oldest first. Retries with exponential backoff (5 s → 5 min). The server is idempotent, so
  * sending something twice is always safe; an item leaves the queue only when the server answered for it.
  */
@@ -76,6 +79,10 @@ export class SyncEngine {
             await this.d.uploadPhoto(it); // throws when offline ⇒ caught below, retried later
             await this.d.outbox.markPhotoUploaded(it.id);
           }
+          if (it.voiceId && !it.voiceUploaded && this.d.uploadVoice) {
+            await this.d.uploadVoice(it);
+            await this.d.outbox.markVoiceUploaded(it.id);
+          }
         }
         const clock = this.d.clock();
         const res = await this.d.postBatch({
@@ -96,6 +103,7 @@ export class SyncEngine {
           done.push(it.id);
           this.results.set(it.id, r);
           if (it.photoUri) this.d.deletePhoto(it.photoUri);
+          if (it.voiceUri) this.d.deletePhoto(it.voiceUri);
         });
         await this.d.outbox.remove(done);
         pending = await this.d.outbox.count();

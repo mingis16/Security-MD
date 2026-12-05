@@ -1,4 +1,10 @@
-import type { EventLocation, EventResult, EventSelfie, GuardEventType } from "@guardops/shared";
+import type {
+  EventLocation,
+  EventResult,
+  EventSelfie,
+  GuardEventType,
+  PatrolPayload,
+} from "@guardops/shared";
 import * as Crypto from "expo-crypto";
 import { GuardDevice } from "../../modules/guard-device";
 import { APP_VERSION } from "./config";
@@ -21,6 +27,12 @@ export async function sendEvent(e: {
   selfie: (EventSelfie & { uri: string }) | null;
   /** Text of the post's QR code, if scanned. */
   qr?: string | null;
+  /** Patrol round (Phase 5): the details go in the signed event; files are uploaded first. */
+  patrol?: PatrolPayload | null;
+  /** Patrol photo (uploaded like a selfie). */
+  photo?: { photoId: string; sha256: string; uri: string } | null;
+  /** Patrol voice note. */
+  voice?: { voiceId: string; sha256: string; uri: string } | null;
   waitMs?: number;
 }): Promise<SendOutcome> {
   const binding = await loadBinding();
@@ -42,6 +54,7 @@ export async function sendEvent(e: {
         }
       : null,
     qr: e.qr ?? null,
+    patrol: e.patrol ?? null,
     offline: !appStore.get().online,
     appVersion: APP_VERSION,
     phoneNow: new Date(),
@@ -50,9 +63,12 @@ export async function sendEvent(e: {
     id,
     payload: signed.payload,
     signature: signed.signature,
-    photoId: e.selfie?.photoId ?? null,
-    photoUri: e.selfie?.uri ?? null,
-    sha256: e.selfie?.sha256 ?? null,
+    photoId: e.selfie?.photoId ?? e.photo?.photoId ?? null,
+    photoUri: e.selfie?.uri ?? e.photo?.uri ?? null,
+    sha256: e.selfie?.sha256 ?? e.photo?.sha256 ?? null,
+    voiceId: e.voice?.voiceId ?? null,
+    voiceUri: e.voice?.uri ?? null,
+    voiceSha256: e.voice?.sha256 ?? null,
     createdAt: Date.now(),
   });
   appStore.set({ pending: await outbox.count() });

@@ -3,6 +3,7 @@ import type {
   EventSelfie,
   GuardEventPayload,
   GuardEventType,
+  PatrolPayload,
 } from "@guardops/shared";
 import type { DeviceClock } from "@guardops/shared";
 
@@ -26,6 +27,8 @@ export async function buildSignedEvent(
     selfie: EventSelfie | null;
     /** The post's printed code, when the guard scanned it (Phase 4). */
     qr?: string | null;
+    /** Patrol details (type PATROL only, Phase 5). */
+    patrol?: PatrolPayload | null;
     offline: boolean;
     appVersion: string;
     phoneNow: Date;
@@ -43,6 +46,7 @@ export async function buildSignedEvent(
     selfie: e.selfie,
     // Only present when scanned, so events without a code sign exactly as before.
     ...(e.qr ? { qr: { code: e.qr } } : {}),
+    ...(e.patrol ? { patrol: e.patrol } : {}),
     offline: e.offline,
     appVersion: e.appVersion,
   };

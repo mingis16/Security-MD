@@ -9,7 +9,7 @@ import { buildSignedEvent } from "../src/lib/events";
 import { formatDistance, formatDuration } from "../src/lib/format";
 import { challengeMet, checkStraight, pickChallenge } from "../src/lib/liveness";
 import { isClockedIn } from "../src/lib/local-clock";
-import { memoryStores, type OutboxItem } from "../src/lib/outbox";
+import { memoryStores, type NewOutboxItem, type OutboxItem } from "../src/lib/outbox";
 import { SyncEngine, type SyncDeps } from "../src/lib/sync";
 
 const face = (o: Partial<{ yaw: number; smiling: number; width: number }> = {}) => ({
@@ -22,11 +22,7 @@ const face = (o: Partial<{ yaw: number; smiling: number; width: number }> = {}) 
   ...o,
 });
 
-function item(
-  id: string,
-  createdAt: number,
-  photo = false,
-): Omit<OutboxItem, "attempts" | "photoUploaded"> {
+function item(id: string, createdAt: number, photo = false): NewOutboxItem {
   return {
     id,
     payload: `{"id":"${id}"}`,

@@ -130,7 +130,7 @@ export function planPatrols(opts: {
           break;
         case "skipper": {
           // Skip about a third of rounds; after a skip, skip again half the time (streaks).
-          const skip = skippedLast ? rand() < 0.5 : rand() < 0.33;
+          const skip: boolean = skippedLast ? rand() < 0.5 : rand() < 0.33;
           skippedLast = skip;
           doneAt = skip ? null : onTimeAt();
           break;

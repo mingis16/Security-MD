@@ -36,6 +36,20 @@ async function uploadSelfie(uri: string, photoId: string, sha256: string): Promi
   return "ok";
 }
 
+/** Uploads a patrol voice note (m4a) through a short-lived link from the API (Phase 5). */
+async function uploadVoice(uri: string, voiceId: string, sha256: string): Promise<"ok" | "gone"> {
+  const file = new File(uri);
+  if (!file.exists) return "gone";
+  const link = await api<{ url: string; headers: Record<string, string> }>(
+    "POST",
+    "/v1/me/voice-notes",
+    { voiceId, sha256 },
+  );
+  const r = await file.upload(link.url, { httpMethod: "PUT", headers: link.headers });
+  if (r.status < 200 || r.status >= 300) throw new Error(`voice upload ${r.status}`);
+  return "ok";
+}
+
 /**
  * Registered face photo (D-041): uploaded like a clock-in selfie, then sent for a manager to approve.
  * Needs signal (it's done once, at setup). Throws when it didn't arrive.
@@ -83,6 +97,7 @@ export const sync = new SyncEngine({
     return s.isConnected === true && s.isInternetReachable !== false;
   },
   uploadPhoto: (item) => uploadSelfie(item.photoUri!, item.photoId!, item.sha256!),
+  uploadVoice: (item) => uploadVoice(item.voiceUri!, item.voiceId!, item.voiceSha256!),
   postBatch: (body: ClockBatchRequest) => api<ClockBatchResponse>("POST", "/v1/me/clock", body),
   deletePhoto: safeDelete,
   onChange: (s) => appStore.set(s),

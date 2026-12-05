@@ -146,19 +146,24 @@ export interface PatrolSweepResult {
   failed: number;
 }
 
-/** One worker tick: look at overdue shifts only, then re-schedule each (or drop it when done). */
+/**
+ * One worker tick: look at overdue shifts only, then re-schedule each (or drop it when done). Shifts
+ * are checked a few at a time in parallel: when a round closes for every guard at once, 1,000 shifts
+ * one after another took ~20 s in the simulator.
+ */
 export async function processDuePatrols(
   appDb: Db,
   index: DueIndex,
   now: Date = new Date(),
-  limit = 1000,
+  opts: { limit?: number; concurrency?: number } = {},
 ): Promise<PatrolSweepResult> {
   const out: PatrolSweepResult = { checked: 0, missedSlots: 0, alerts: [], failed: 0 };
-  for (const member of await index.due(now, limit)) {
+  const queue = await index.due(now, opts.limit ?? 1000);
+  const one = async (member: string) => {
     const [tenantId, assignmentId] = member.split(":");
     if (!tenantId || !assignmentId) {
       await index.remove(member);
-      continue;
+      return;
     }
     try {
       const r = await checkPatrol(appDb, tenantId, assignmentId, now);
@@ -171,7 +176,12 @@ export async function processDuePatrols(
       // Leave it in the index: it is retried on the next tick.
       out.failed++;
     }
-  }
+  };
+  let next = 0;
+  const lanes = Array.from({ length: Math.max(1, opts.concurrency ?? 8) }, async () => {
+    while (next < queue.length) await one(queue[next++]!);
+  });
+  await Promise.all(lanes);
   return out;
 }
 
