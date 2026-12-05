@@ -2,6 +2,7 @@ import {
   Bell,
   CalendarDays,
   ChartColumn,
+  ScanFace,
   House,
   ListChecks,
   Map,
@@ -22,6 +23,7 @@ export type NavKey =
   | "staff"
   | "sites"
   | "schedule"
+  | "checking"
   | "pay"
   | "reports"
   | "settings";
@@ -60,6 +62,7 @@ export const NAV_GROUPS: {
   {
     group: "moneyReports",
     items: [
+      { key: "checking", href: "/checking", icon: ScanFace },
       { key: "pay", href: "/pay", icon: Wallet },
       { key: "reports", href: "/reports", icon: ChartColumn },
     ],

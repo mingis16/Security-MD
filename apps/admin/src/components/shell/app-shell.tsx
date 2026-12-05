@@ -11,7 +11,16 @@ import { NAV_GROUPS } from "./nav";
 
 const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME ?? "GuardOps";
 
-function NavLinks({ onNavigate, alertCount }: { onNavigate?: () => void; alertCount: number }) {
+interface NavProps {
+  onNavigate?: () => void;
+  alertCount: number;
+  /** Clock-ins and photos waiting in "Needs checking". */
+  checkingCount: number;
+  /** Menu items this person can't use (hiding is a convenience; the API is the gate). */
+  hidden: readonly string[];
+}
+
+function NavLinks({ onNavigate, alertCount, checkingCount, hidden }: NavProps) {
   const t = useTranslations("admin.nav");
   const pathname = usePathname();
   return (
@@ -23,7 +32,9 @@ function NavLinks({ onNavigate, alertCount }: { onNavigate?: () => void; alertCo
               {t(group)}
             </p>
           ) : null}
-          {items.map(({ key, href, icon: Icon }) => {
+          {items
+            .filter((i) => !hidden.includes(i.key))
+            .map(({ key, href, icon: Icon }) => {
             const active = pathname === href || pathname.startsWith(`${href}/`);
             return (
               <Link
@@ -41,6 +52,11 @@ function NavLinks({ onNavigate, alertCount }: { onNavigate?: () => void; alertCo
                 {key === "alerts" && alertCount > 0 ? (
                   <span className="rounded-full bg-status-danger px-2 py-0.5 text-xs font-bold text-status-danger-on tabular-nums">
                     {alertCount}
+                  </span>
+                ) : null}
+                {key === "checking" && checkingCount > 0 ? (
+                  <span className="rounded-full bg-status-warn px-2 py-0.5 text-xs font-bold text-status-warn-on tabular-nums">
+                    {checkingCount > 99 ? "99+" : checkingCount}
                   </span>
                 ) : null}
               </Link>
@@ -72,11 +88,15 @@ function ThemeToggle() {
 export function AppShell({
   children,
   alertCount = 0,
+  checkingCount = 0,
+  hidden = [],
   headerRight,
   banner,
 }: {
   children: React.ReactNode;
   alertCount?: number;
+  checkingCount?: number;
+  hidden?: readonly string[];
   headerRight?: React.ReactNode;
   banner?: React.ReactNode;
 }) {
@@ -96,7 +116,7 @@ export function AppShell({
           <Shield className="text-primary" aria-hidden />
           {APP_NAME}
         </Link>
-        <NavLinks alertCount={alertCount} />
+        <NavLinks alertCount={alertCount} checkingCount={checkingCount} hidden={hidden} />
       </aside>
 
       {/* Mobile drawer */}
@@ -118,7 +138,12 @@ export function AppShell({
                 <X aria-hidden />
               </button>
             </div>
-            <NavLinks onNavigate={() => setOpen(false)} alertCount={alertCount} />
+            <NavLinks
+              onNavigate={() => setOpen(false)}
+              alertCount={alertCount}
+              checkingCount={checkingCount}
+              hidden={hidden}
+            />
           </div>
         </div>
       ) : null}

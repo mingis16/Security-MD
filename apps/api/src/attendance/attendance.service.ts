@@ -821,6 +821,11 @@ export class AttendanceService {
           decision: ev.decision,
           score: ev.verificationScore,
           reasons: ev.verificationReasons,
+          assignmentId: ev.assignmentId,
+          sampled: ev.sampled,
+          qrResult: ev.qrResult,
+          review: sql<"approved" | "rejected" | null>`(SELECT r.outcome FROM attendance_reviews r
+            WHERE r.event_id = ${ev.id} ORDER BY r.created_at DESC LIMIT 1)`,
         })
         .from(ev)
         .leftJoin(schema.sites, eq(schema.sites.id, ev.siteId))

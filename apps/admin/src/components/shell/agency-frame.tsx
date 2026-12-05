@@ -2,8 +2,10 @@
 
 import { LogOut, PauseCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { api } from "@/lib/api";
 import { SessionProvider, useSession } from "@/lib/session";
 import { AppShell } from "./app-shell";
 
@@ -54,13 +56,48 @@ function Gate({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+const CHECKING_REFRESH_MS = 60_000;
+
+/** Shell with the "Needs checking" count (refreshed every minute) and role-based menu items. */
+function Shell({ children }: { children: React.ReactNode }) {
+  const { session, can } = useSession();
+  const reviewer = !!session && can("attendance.review");
+  const [checking, setChecking] = useState(0);
+  useEffect(() => {
+    if (!reviewer) return;
+    let stop = false;
+    const tick = () =>
+      api<{ events: number; referencePhotos: number }>("/v1/review-queue/count")
+        .then((c) => !stop && setChecking(c.events + c.referencePhotos))
+        .catch(() => undefined);
+    void tick();
+    const id = setInterval(() => void tick(), CHECKING_REFRESH_MS);
+    const onChange = () => void tick();
+    window.addEventListener("guardops:checking-changed", onChange);
+    return () => {
+      stop = true;
+      clearInterval(id);
+      window.removeEventListener("guardops:checking-changed", onChange);
+    };
+  }, [reviewer]);
+  return (
+    <AppShell
+      alertCount={0}
+      checkingCount={checking}
+      hidden={session && !reviewer ? ["checking"] : []}
+      headerRight={<UserMenu />}
+      banner={<SuspendedBanner />}
+    >
+      <Gate>{children}</Gate>
+    </AppShell>
+  );
+}
+
 /** The signed-in agency area: session + shell + "paused" banner. */
 export function AgencyFrame({ children }: { children: React.ReactNode }) {
   return (
     <SessionProvider>
-      <AppShell alertCount={0} headerRight={<UserMenu />} banner={<SuspendedBanner />}>
-        <Gate>{children}</Gate>
-      </AppShell>
+      <Shell>{children}</Shell>
     </SessionProvider>
   );
 }

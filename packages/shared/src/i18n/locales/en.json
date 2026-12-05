@@ -41,7 +41,12 @@
     "whatsappSupervisor": "WhatsApp my supervisor"
   },
   "guard": {
-    "tabs": { "home": "Home", "shifts": "My Shifts", "pay": "My Pay", "help": "Help" },
+    "tabs": {
+      "home": "Home",
+      "shifts": "My Shifts",
+      "pay": "My Pay",
+      "help": "Help"
+    },
     "tooFar": "Too far from site — {distance} away",
     "goBackToSite": "Go back to your site",
     "notTimeYet": "Not time yet — {minutes} min",
@@ -65,6 +70,7 @@
       "staff": "Staff",
       "sites": "Sites",
       "schedule": "Schedule",
+      "checking": "Needs checking",
       "pay": "Pay",
       "reports": "Reports",
       "settings": "Settings"
