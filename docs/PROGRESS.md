@@ -2,12 +2,81 @@
 
 **Where the code lives:** `C:\Users\USER\Projects\Security-MD` (moved 2026-12-02 after Windows wiped the old folder under `INetCache` — see DECISIONS D-020). GitHub: `mingis16/Security-MD`.
 
-**Current phase:** 3 · Guard app core — **built on branch `phase-3` (from `phase-2`), awaiting founder review and the real-phone test.** The founder approved the Phase 3 plan and its five choices on 2026-12-04 (DECISIONS D-030 … D-039).
-**Next phase:** 4 · Verification engine. **Do not start without explicit OK.**
+**Current phase:** 4 · Verification engine — **built on branch `phase-4` (from `phase-3`), awaiting founder review.** The founder approved the Phase 4 plan and its four choices on 2026-12-05 (DECISIONS D-040 … D-047).
+**Next phase:** 5 · Patrols. **Do not start without explicit OK.**
 
-**Branches:** `phase-1` is merged into `main`. `phase-2` waits for review; `phase-3` builds on it.
+**Branches:** `phase-1` is merged into `main`. `phase-2` and `phase-3` wait for review; `phase-4` builds on them.
 
-**Founder to-do:** (1) Phase 0 UI-kit approval and the ⚠️ items D-012 … D-016 are still outstanding. (2) Phase 2 checklist further down. (3) **Phase 3:** make the free Expo account, do the first EAS build (RUNBOOK §2), run the 5-guard session (docs/UX_TEST.md), and get a Krio speaker to review `apps/guard/messages/kri.json`.
+**Founder to-do:** (1) Phase 0 UI-kit approval and the ⚠️ items D-012 … D-016 are still outstanding. (2) Phase 2 checklist further down. (3) **Phase 3:** make the free Expo account, do the first EAS build (RUNBOOK §2), run the 5-guard session (docs/UX_TEST.md), and get a Krio speaker to review `apps/guard/messages/kri.json`. (4) **Phase 4:** the checklist below; when ready, set up Google Play Integrity (RUNBOOK "Phone safety check", ~20 minutes, free).
+
+---
+
+## Phase 4 — built
+
+**"Done when" (SPEC §18):** tests cover every cheating method with the expected result. ✅ The **cheating matrix** in `apps/api/test/phase4.int.test.ts` sends real signed events through the real API and database (the unlinked / replaced phone rows are in `phase3.int.test.ts`):
+
+| Cheating method                                       | Result                                                                                                          |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Fake-GPS app (mock location)                          | **Refused** (`MOCK_LOCATION`) + push to managers                                                                |
+| Another phone / copied login (wrong key or signature) | **Refused** (`BAD_SIGNATURE`)                                                                                   |
+| Unlinked or replaced phone                            | **Refused** (`DEVICE_REVOKED` / `DEVICE_NOT_BOUND`)                                                             |
+| Phone failed Google's safety check (rooted, emulator) | **Refused** (`INTEGRITY_FAILED`)                                                                                |
+| Phone clock changed                                   | **Check** (`CLOCK_TAMPERED`), real time used                                                                    |
+| Outside the site boundary                             | **Check** (`OUTSIDE_BOUNDARY`)                                                                                  |
+| Two sites too far apart too quickly                   | **Check** (`IMPOSSIBLE_TRAVEL`)                                                                                 |
+| Only the post's QR code, weak GPS                     | **Check** (`QR_ONLY`), photo required                                                                           |
+| Code from another site / not ours                     | **Check** (`QR_WRONG_SITE` / `QR_INVALID`)                                                                      |
+| Maximum strictness without scanning                   | **Check** (`QR_MISSING`)                                                                                        |
+| Offline clock-in sent later                           | **OK** with the real (phone-timer) time; after a restart with no way to date it → **Check** (`TIME_UNVERIFIED`) |
+| Honest clock-in                                       | **OK** (5% sent to random check)                                                                                |
+
+**Database** (`0004_verification.sql`): `attendance_reviews` and `attendance_overrides` (append-only, RLS, reason rules in the database); events gain `sampled` and the QR result; phones gain the safety-check result; guards gain the registered face photo and its status.
+
+**Shared** (136 tests): the decision table and score (`verdictFor`), location / QR / impossible-travel rules, random check, and `effectiveAttendance()` — the one function that turns clock-ins + checks + fixes into the final times (Phase 6 payroll must use it).
+
+**API**
+
+- Every clock-in now also checks: phone safety result, QR code, impossible travel; random check.
+- **Needs checking:** `GET /v1/review-queue` (+ `/count`), `GET /v1/attendance/events/:id`, approve / refuse one (`POST …/review`, reason required to refuse), approve many (`POST /v1/attendance/reviews`, max 100). Supervisors see only their sites.
+- **Fix times:** `GET /v1/assignments/:id/attendance`, `POST /v1/assignments/:id/corrections` (owners, admins, ops managers; reason required; ±12 h of the shift; not in the future). The shift status and minutes late / early are recalculated after every event, check and fix.
+- **Registered face photo:** `POST /v1/me/reference-photo`, `GET /v1/staff/:id/reference-photo`, approve / refuse. Deleted 30 days after a guard leaves.
+- **Phone safety check:** `POST /v1/me/integrity/nonce`, `POST /v1/me/integrity`; Google decoding (STUB until set up).
+
+**Worker:** cleans and stores registered photos; the nightly purge also deletes the photos of guards who left more than 30 days ago.
+
+**Admin** (39 tests, 11 new)
+
+- **Needs checking** in the menu with a count (refreshes every minute; hidden for people who can't check).
+- The page: filters (site, reason, problems / random checks), select and **Approve N**, new face photos to approve, and for each clock-in: the photo beside the registered photo, a map with the site and where the guard was, the reasons, earlier checks, **Approve** / **Refuse** (with a reason).
+- Guard profile → Clock-ins: the registered photo (approve there too), "Checked: OK / refused" on each clock-in, **Fix times** (app time beside the time used for pay, history of changes) for owners, admins and ops managers.
+- Settings → Clock-ins: **Random checks (%)**.
+
+**Guard app** (27 tests, 9 new)
+
+- After setup: **Your face photo** (straight-on, checked on the phone; "Later" allowed, Home reminds; "retake" if a manager refused it).
+- **Scan the post's code:** required at Maximum; offered on the weak-GPS screen; "I can't scan it" always continues (a person checks). A code always needs a face photo.
+- **Phone safety check** at setup and once a day (Android Play Integrity in the native module; iPhone STUB). Never blocks the guard.
+- New words in English, French and Krio (DRAFT).
+
+### Phase 4 manual checklist
+
+_In a browser (with `pnpm dev` running):_
+
+1. `pnpm db:migrate` (adds the Phase 4 tables).
+2. **Settings → Clock-ins:** set Random checks to 100 (every good clock-in gets checked, handy for testing) → Save. Set it back to 5 afterwards.
+3. Use the simulator or a phone to make a few clock-ins (one outside the boundary). **Needs checking** shows a count; open it.
+4. Pick one: the photo, the registered photo and the map show. Press **Refuse** without a reason: refused in plain words. Add a reason → it disappears from the list; the guard's Clock-ins tab says "Checked: refused" and the schedule cell goes back to scheduled if that was the only clock-in.
+5. Tick two → **Approve 2**.
+6. As an ops manager: guard profile → Clock-ins → **Fix times** → "Set clock-out time" → a time and a reason → Save. "Used for pay" shows the new time marked **Fixed**; the schedule cell shows **Done**. Try a time two days away: refused.
+7. As a Supervisor: Needs checking shows only their sites; **Fix times** is not there.
+8. **Settings → Activity log** shows the checks, the fix and the photo approval with names and reasons.
+
+_On the real phone (after a new EAS build — the native module changed):_
+
+9. Set up the phone again: after the PIN, the app asks for **Your face photo**. Take it. In the admin, approve it in Needs checking.
+10. Set the company to **Maximum**: clocking in asks to scan the post's code (print one: Sites → a site → Print QR posters), then a face photo.
+11. Stand where GPS is weak (indoors): the weak-GPS screen offers **Scan the post's code**. The clock-in arrives as **Check** — "Only the post's code proves the place".
+12. Optional, once Google is set up (RUNBOOK): a normal phone shows `passed` in `devices.attestation_status`; an emulator `failed` and its clock-ins are refused.
 
 ---
 
@@ -222,11 +291,12 @@ _On the real phone (RUNBOOK §2):_
 
 | Check                                                                                   | Where     | Result                                            |
 | --------------------------------------------------------------------------------------- | --------- | ------------------------------------------------- |
-| `pnpm format:check`, `lint`, `typecheck` (all 26 turbo tasks) — phase-3                 | dev PC    | ✅ 2026-12-05                                     |
-| Unit tests (shared 107 · api 57 · admin 28 · guard 18 · ui-tokens 14 · worker 3 · db 2) | dev PC    | ✅ 2026-12-05                                     |
-| `next build` (admin, 27 routes)                                                         | dev PC    | ✅ 2026-12-05                                     |
-| Integration (Testcontainers): DB 152 + API 51 tests, incl. **Phase 3 end to end** (13)  | dev PC    | ✅ 2026-12-05                                     |
-| CI on `phase-3` (lint, typecheck, unit, build, dependency scan, DB + API integration)   | GitHub CI | ✅ run 47491771499 (commit 1adda85)               |
+| `pnpm format:check`, `lint`, `typecheck` (all 26 turbo tasks) — phase-4                 | dev PC    | ✅ 2026-12-05                                     |
+| Unit tests (shared 136 · api 64 · admin 39 · guard 27 · ui-tokens 14 · worker 3 · db 2) | dev PC    | ✅ 2026-12-05                                     |
+| `next build` (admin, incl. `/checking`)                                                 | dev PC    | ✅ 2026-12-05                                     |
+| Integration (Testcontainers): DB 173 + API 79 tests, incl. **cheating matrix**          | dev PC    | ✅ 2026-12-05                                     |
+| CI on `phase-4`                                                                         | GitHub CI | CI_PHASE4                                         |
+| Phase 3: CI run 47491771499 (commit 1adda85) ✅                                         |           |                                                   |
 | Guard native module (Kotlin/Swift) compiled                                             | EAS       | ⏳ first EAS build (no Android SDK on the dev PC) |
 | Real phone, airplane mode, 5-guard usability session                                    | founder   | ⏳                                                |
 | Phase 2: CI run 47297303821 (commit 31dec0b) ✅ · local integration 2026-12-04 ✅       |           |                                                   |
@@ -243,8 +313,10 @@ _On the real phone (RUNBOOK §2):_
 | Platform plans, billing, usage, impersonation    | not built                                             | Phase 9                       |
 | Settings → Notifications / Alerts / Holidays     | cards marked "Coming in a later phase (STUB)"         | Phases 7–8                    |
 | Push to guards (new shift, open shift, moved)    | `ConsolePushNotifier` logs `STUB push`                | Phase 7                       |
-| Clock-in checks (accept / flag / reject)         | `apps/api/src/attendance/verify.ts` (D-030)           | Phase 4                       |
-| Face match, Play Integrity / App Attest          | not built; reasons reserved                           | Phase 4 or later              |
+| Play Integrity decoding (no Google project yet)  | `INTEGRITY_PROVIDER=none` → `NoIntegrityVerifier`     | founder: RUNBOOK setup        |
+| iPhone safety check (App Attest)                 | `GuardDeviceModule.swift` throws "not available"      | when iPhones are used         |
+| Automatic face matching                          | not built; `SELFIE_MISMATCH` reserved                 | later (people compare now)    |
+| NFC checkpoints (incl. NTAG 424 DNA)             | not built; QR only (D-044)                            | Phase 5 or later              |
 | Krio read-aloud → English voice; Krio text DRAFT | `apps/guard/src/components/read-aloud-button.tsx`     | review before pilot           |
 | SOS push + admin card polling (no live map)      | `ConsolePushNotifier`, `components/home/sos-card.tsx` | Phases 6 + 7                  |
 | Guard app download link in "Send the app"        | `NEXT_PUBLIC_GUARD_APP_URL`                           | when the APK/Play link exists |
@@ -257,7 +329,10 @@ _On the real phone (RUNBOOK §2):_
 - The tenant status cache is per API process (15 s), so a suspension takes effect within 15 s.
 - The guard app's native module (hardware key, boot clock, face check) has never been compiled; the first EAS build may need small fixes (D-039).
 - The worker needs a font installed on the server for the photo stamp (RUNBOOK, Phase 3 section).
-- Liveness is a light on-phone check (one random challenge), not proof against a good video replay; face matching is planned for Phase 4 or later.
+- Liveness is a light on-phone check (one random challenge), not proof against a good video replay. Automatic face matching is not built; a person compares the clock-in photo with the registered one.
+- A modified app that never reports a safety check stays "not checked" and is not refused (D-040). Revisit after the pilot: refuse phones unchecked for N days.
+- A printed QR code is a bearer secret: anyone with a photo of it can scan it. That's why a code always needs a face photo; reprint leaked codes (D-044).
+- The impossible-travel speed (150 km/h) is an API-only setting for now (D-046).
 - Address search uses public OpenStreetMap Nominatim (1 request a second). Fine for a pilot; switch to a paid geocoder before scale (D-022).
 - The schedule grid shows one site at a time. A multi-site view comes with live operations in Phase 6.
 - Allowances can be stored with a salary (API), but the Pay tab doesn't edit them yet. They are needed for payroll in Phase 8.
@@ -313,4 +388,4 @@ _On the real phone (RUNBOOK §2):_
 
 ## Next
 
-Phase 4: verification engine (full server checks, integrity and signature checks, scoring and reasons, the "Needs checking" queue, corrections; tests for every cheating method). **Waiting for the founder's OK.**
+Phase 5: patrols (SPEC §18). **Waiting for the founder's OK.**

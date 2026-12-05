@@ -136,4 +136,29 @@ Extensions are created by a superuser before the first migration: `postgis`, `ti
 - The **worker** needs the same `S3_*` settings as the API. It stamps every photo (name, badge, time, site; the phone's metadata is removed) and deletes the raw upload. It also deletes photos older than the company's "Keep face photos" setting (default 90 days) every night at 02:45 UTC.
 - The worker server must have a **font** installed for the stamp text, e.g. `apt-get install fonts-dejavu-core` (Debian/Ubuntu) or `apk add font-dejavu` (Alpine). Without one, the stamp band shows empty boxes.
 - An SOS sends a push (console STUB until Phase 7) to owners, admins, ops managers and the site's supervisors, and shows a red card on the admin Home for 24 hours.
-- Server checks are a STUB until Phase 4 (DECISIONS D-030): a fake-GPS app, a wrong signature or an unlinked phone are refused; everything else unclear is saved and marked **Check**.
+- Server checks: see "Clock-in checks (Phase 4)" below (DECISIONS D-040–D-047).
+
+### Clock-in checks (Phase 4)
+
+- Refused outright: wrong signature, phone not linked / unlinked, fake-GPS app, phone failed Google's safety check. Everything else unclear is accepted for now and goes to **Needs checking** (menu, with a count). About 5% of good clock-ins also go there at random (Settings → Clock-ins).
+- Supervisors check their own sites. Only owners, admins and ops managers can **Fix times** (guard profile → Clock-ins). Every refusal and fix needs a reason and is in the activity log.
+- Registered face photos: approved in Needs checking or on the guard's profile. The nightly purge (02:45 UTC) deletes them 30 days after a guard leaves.
+- Printed post QR codes: Sites → a post → checkpoints → print. A leaked code can be reused, so reprint (new code) if one is photographed and shared. At **Maximum** strictness guards must scan one.
+
+### Phone safety check — Google Play Integrity (Phase 4, STUB until set up)
+
+Until this is done, `INTEGRITY_PROVIDER=none`: nothing is enforced and every phone shows "not checked". To turn it on (about 20 minutes, free):
+
+1. **Google Cloud:** at console.cloud.google.com create a project (e.g. "guardops-prod"). Note the **project number** (Dashboard → Project info).
+2. **Enable the API:** APIs & Services → Library → "Google Play Integrity API" → Enable.
+3. **Service account:** IAM & Admin → Service accounts → Create (name "integrity-decoder"). No roles are needed. Open it → Keys → Add key → JSON. Keep the file safe (it is a secret; never commit it).
+4. **Link the app:** in Google Play Console (once the app exists there) → App integrity → link the Cloud project. Without Play Console, the app passes the project number itself (step 6) — this works for pilot APKs.
+5. **Server settings** (API only, never the admin or app):
+   - `INTEGRITY_PROVIDER=google`
+   - `GOOGLE_SERVICE_ACCOUNT_JSON_B64=` the JSON key, base64-encoded. PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("key.json"))`
+   - `GUARD_APP_PACKAGE=app.guardops.guard` (default)
+   - Optional, stronger: `GUARD_APP_CERT_SHA256=` the SHA-256 of the app signing certificate (run `eas credentials` → Android → the keystore's SHA-256, without colons, lowercase). Then a re-signed copy of the app fails.
+6. **App build:** set `EXPO_PUBLIC_GOOGLE_CLOUD_PROJECT_NUMBER` to the project number in the `pilot` and `production` profiles of `apps/guard/eas.json`, then rebuild (it is read at build time).
+7. **Check:** restart the API, open the guard app on a real phone (or set it up again). In the database `devices.attestation_status` turns `passed`. A rooted phone or emulator turns `failed`, and its clock-ins are refused.
+
+If Google is down or the key is wrong, nothing breaks: phones are recorded as "could not check" and keep working (the API logs a warning). iPhones are not checked yet (STUB).

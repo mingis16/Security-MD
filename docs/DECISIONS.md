@@ -234,3 +234,44 @@ Windows wiped the original folder under `INetCache` on 2026-12-02. The repo now 
 ### D-039 · Guard app builds on EAS (cloud)
 
 **Decision.** Development, pilot (APK) and production (AAB) profiles in `apps/guard/eas.json`. ARM-only, minified, with microphone and background location blocked in the manifest. The native module is a local Expo module (`apps/guard/modules/guard-device`, Kotlin + Swift). It has not been compiled on the dev PC (no Android SDK there); the first EAS build is its first compile. **Why.** Founder choice 1; no Android Studio needed.
+
+## Phase 4 — verification engine
+
+### D-040 · Phone safety check (Play Integrity) is lenient, and a STUB until Google is set up
+
+**Decision.** At setup and then about once a day when online, the app asks the server for a one-time nonce (32 random bytes, valid 10 minutes, used once), asks Google Play Integrity for a token for it, and sends the token back. **Only the server judges:** it decodes the token with Google and checks the nonce, our package name, that the answer is under 10 minutes old, that the phone has the `MEETS_DEVICE_INTEGRITY` label, that Google recognises the app (or at least its package) and, if `GUARD_APP_CERT_SHA256` is set, our signing certificate. A Play licence is **not** required (pilot APKs are installed from a link). Result on `devices.attestation_status`: `passed` / `failed` / `unchecked`.
+
+- **Failed** ⇒ every clock-in from that phone is **refused** (`INTEGRITY_FAILED`), like a fake-GPS app.
+- **Could not check** (no Play services, iPhone, Google outage, quota, wrong server setup) is only **recorded** in `attestation_detail.couldNotCheck`; the status is not changed and nothing is flagged.
+- Until the founder creates the Google Cloud project, `INTEGRITY_PROVIDER=none` (STUB): the app doesn't even ask Google, and every phone stays `unchecked`.
+- iPhones: App Attest is not built (STUB); they report "unavailable".
+
+**Known gap.** A modified app that simply never reports stays `unchecked` and is not refused. Closing it means refusing clock-ins from phones unchecked for N days — a later choice once real phones have shown how often Google can't answer. **Why.** Founder choice 1: honest guards on cheap phones must never be locked out by a Google hiccup.
+
+### D-041 · Registered face photo
+
+**Decision.** Right after setup the app asks the guard for one clear, straight-on photo (in-app camera, face check on the phone; "Later" is allowed and Home keeps reminding). It is uploaded like a clock-in selfie, then waits for a manager (anyone with `attendance.review` for the guard's sites) to say "It's them" or "Not right" (with a reason; the guard is asked to retake). Stored at `tenants/{t}/faces/{guard}/{photo}.jpg` (EXIF removed, 640 px). An approved photo replaces the old one (the old file is deleted). Kept while employed; **deleted 30 days after the guard leaves** (`deleted_at` or `employment_end`), by the nightly purge, with an audit row. In "Needs checking" the clock-in photo is shown beside it. Automatic face matching is not done in Phase 4 (`SELFIE_MISMATCH` exists for later). **Why.** Founder choice 2.
+
+### D-042 · Who can check and who can fix times
+
+**Decision.** `attendance.review` (approve / refuse a clock-in, approve a face photo): OWNER, ADMIN, OPS_MANAGER and SUPERVISOR — supervisors only at their own sites. `attendance.correct` ("Fix times": set or remove a clock-in or clock-out time): OWNER, ADMIN, OPS_MANAGER only. Refusing always needs a reason (≥ 3 characters); a fix always needs a reason (3–500). A fix must be within 12 hours of the shift and not in the future. A clock-in the server already refused for safety (bad signature, unlinked phone, fake GPS, failed safety check) can't be "approved" — the way to pay a guard who really worked is "Fix times", which leaves a named, reasoned trail. **Why.** Founder choice 3.
+
+### D-043 · Raw clock-ins are never changed; one function makes the final times
+
+**Decision.** Reviews (`attendance_reviews`) and fixes (`attendance_overrides`) are separate append-only tables (RLS, no UPDATE/DELETE for the app role, trigger blocks even the owner). `effectiveAttendance()` in `packages/shared/src/effective-attendance.ts` is the only place that turns events + reviews + fixes into final times: first counting clock-in, last counting clock-out after it; an event counts unless the server refused it or the latest review refused it; for fixes the newest per side wins. The API writes the result (status, minutes late / left early) onto the assignment after every new event, review or fix. Payroll (Phase 6) must read the same function. **Why.** Spec §9.8: one truth, full history, nothing lost.
+
+### D-044 · Post QR codes now, NFC later
+
+**Decision.** Printed checkpoint QR codes (`guardops:cp:v1:<random tag id>`) can prove the place: required at **Maximum** strictness (missing ⇒ flagged `QR_MISSING`), and offered on the weak-GPS screen at any level. The server looks the tag up (wrong site ⇒ `QR_WRONG_SITE`, unknown ⇒ `QR_INVALID`, both flagged). A valid code with weak or no GPS ⇒ flagged `QR_ONLY` (a person looks). A clock-in with a code **always** needs a face photo, because a code can be photographed and shared — the tag id is a bearer secret, so reprint codes if one leaks. NFC (including NTAG 424 DNA tamper-proof tags) is a STUB for later. **Why.** Founder choice 4.
+
+### D-045 · Random checks: 5% of good clock-ins
+
+**Decision.** `settings.attendance.reviewSamplePercent` (0–100, default 5; Settings → Clock-ins). Each accepted clock-in/out is sent to "Needs checking" with that chance (server-side random, stored as `attendance_events.sampled`). It stays accepted unless someone refuses it. **Why.** Spec §9.7: if only suspicious clock-ins are looked at, careful cheating is never seen.
+
+### D-046 · Impossible travel: flag, don't refuse
+
+**Decision.** For each located clock event the server finds the guard's nearest located, not-refused event within 12 hours (before or after — offline events arrive late). Distance minus both GPS accuracies, over the time between them, faster than `settings.verification.maxSpeedKmh` (50–1000, default 150 km/h) ⇒ flagged `IMPOSSIBLE_TRAVEL`. Under 60 seconds apart, only more than 2 km counts (GPS jumps). Not editable in the admin yet (API settings only). **Why.** Catches a shared login used at two sites; a refusal would punish GPS glitches.
+
+### D-047 · Final decision rules in one place
+
+**Decision.** `verdictFor(reasons)` in `packages/shared/src/attendance.ts`: any hard reason (`BAD_SIGNATURE`, `DEVICE_NOT_BOUND`, `DEVICE_REVOKED`, `MOCK_LOCATION`, `INTEGRITY_FAILED`) ⇒ refused; any other reason ⇒ flagged (counts for now, a person checks); none ⇒ accepted. Score = 100 minus a fixed penalty per reason (`REASON_PENALTY`). The cheating matrix in `apps/api/test/phase4.int.test.ts` pins each case. **Why.** One rule table the founder can read; tests stop silent drift.
