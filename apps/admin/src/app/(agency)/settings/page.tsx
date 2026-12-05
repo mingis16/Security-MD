@@ -5,6 +5,7 @@ import {
   Building2,
   CalendarClock,
   ChevronRight,
+  Fingerprint,
   Footprints,
   History,
   Megaphone,
@@ -44,6 +45,13 @@ export default function SettingsPage() {
       icon: Footprints,
       title: t("patrols"),
       body: t("patrolsBody"),
+      show: can("company.read"),
+    },
+    {
+      href: "/settings/attendance",
+      icon: Fingerprint,
+      title: t("attendance"),
+      body: t("attendanceBody"),
       show: can("company.read"),
     },
     {

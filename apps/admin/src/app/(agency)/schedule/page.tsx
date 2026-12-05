@@ -40,6 +40,8 @@ interface Assignment {
   isSecondary: boolean;
   needsApproval: boolean;
   approvedAt: string | null;
+  status?: string;
+  lateMinutes?: number | null;
 }
 
 interface Shift {
@@ -458,6 +460,7 @@ export default function SchedulePage() {
                                           >
                                             {a.guardName}
                                           </span>
+                                          <DutyChip a={a} />
                                           {a.isSecondary ? (
                                             <span className="text-xs text-muted-foreground">
                                               {t("second")}
@@ -851,4 +854,19 @@ function OneOffShift({
       </form>
     </div>
   );
+}
+
+/** Live attendance on a schedule cell (Phase 3): on duty (late?) / done. Nothing for "not yet". */
+function DutyChip({ a }: { a: Assignment }) {
+  const t = useTranslations("schedule");
+  if (a.status === "on_duty")
+    return (
+      <StatusChip
+        size="sm"
+        status={a.lateMinutes ? "warn" : "ok"}
+        label={a.lateMinutes ? t("onDutyLate", { minutes: a.lateMinutes }) : t("onDuty")}
+      />
+    );
+  if (a.status === "completed") return <StatusChip size="sm" status="idle" label={t("done")} />;
+  return null;
 }

@@ -240,6 +240,14 @@
       "note_optional": "Optional",
       "note_required_on_issue": "Needed when a problem is reported",
       "lowMovement": "Flag patrols when the guard hardly moved"
+    },
+    "attendance": "Clock-ins",
+    "attendanceBody": "Face photos and the office help phone.",
+    "attendanceForm": {
+      "retention": "Keep face photos for (days)",
+      "retentionHelp": "Older photos are deleted every night. Between 7 and 730 days.",
+      "helpPhone": "Office help phone",
+      "helpPhoneHelp": "Guards call this when their site has no supervisor. Include the country code."
     }
   },
   "users": {
@@ -480,6 +488,18 @@
       "save": "Add guard",
       "added": "{name} was added.",
       "addedWithShifts": "{name} was added and put on {count, plural, one {# shift} other {# shifts}}."
+    },
+    "clockInsTab": "Clock-ins",
+    "sendApp": {
+      "title": "Send the app",
+      "body": "Make a code, then send it by WhatsApp or SMS. The guard installs the app and types the code. The code works once, for 72 hours.",
+      "make": "Make a code",
+      "newCode": "New code",
+      "codeLabel": "Activation code",
+      "expires": "Works until {when}",
+      "whatsapp": "Send by WhatsApp",
+      "sms": "Send by SMS",
+      "message": "Hello {name}. Get the guard app here: {url} Then type this code: {code}"
     }
   },
   "pay": {
@@ -632,6 +652,57 @@
       "save": "Save and make shifts",
       "saved": "Saved. {created, plural, =0 {No new shifts were needed.} one {# shift made.} other {# shifts made.}} {skipped, plural, =0 {} one {# guard could not be added — see the schedule.} other {# guards could not be added — see the schedule.}}",
       "findGuard": "Find a guard"
+    },
+    "onDuty": "On duty",
+    "onDutyLate": "On duty · {minutes} min late",
+    "done": "Done"
+  },
+  "attendance": {
+    "none": "No clock-ins yet.",
+    "more": "Show older",
+    "offline": "Sent later (no signal)",
+    "selfieAlt": "Face photo",
+    "selfieDeleted": "Photo deleted",
+    "noSelfie": "No photo",
+    "inside": "Inside the site",
+    "distance": "{meters} m outside the site",
+    "accuracy": "GPS ±{meters} m",
+    "type": {
+      "CLOCK_IN": "Clock in",
+      "CLOCK_OUT": "Clock out",
+      "SOS": "SOS"
+    },
+    "decision": {
+      "accepted": "OK",
+      "flagged": "Check",
+      "rejected": "Not accepted"
+    },
+    "time": {
+      "server": "Time checked",
+      "monotonic_anchor": "Time checked (phone timer)",
+      "gnss": "Time from GPS",
+      "unverified": "Time not checked"
+    },
+    "reason": {
+      "BAD_SIGNATURE": "Not sent from their linked phone",
+      "DEVICE_NOT_BOUND": "Phone not linked",
+      "DEVICE_REVOKED": "Phone was unlinked",
+      "MOCK_LOCATION": "Fake GPS app found",
+      "OUTSIDE_BOUNDARY": "Outside the site",
+      "POOR_ACCURACY": "Weak GPS",
+      "NO_LOCATION": "No GPS",
+      "TIME_UNVERIFIED": "Time could not be checked",
+      "CLOCK_TAMPERED": "Phone clock was wrong",
+      "SELFIE_MISSING": "Face photo missing",
+      "SELFIE_MISMATCH": "Face photo does not match",
+      "LIVENESS_FAILED": "Face check not passed",
+      "NO_SHIFT": "No shift at this time",
+      "OUTSIDE_SHIFT_TIME": "Far from shift time"
+    },
+    "sos": {
+      "title": "{count, plural, one {SOS from a guard} other {# SOS from guards}}",
+      "map": "Map",
+      "call": "Call"
     }
   }
 }

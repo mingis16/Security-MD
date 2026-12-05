@@ -376,6 +376,7 @@ export class ScheduleService {
               guardName: schema.users.fullName,
               badgeNumber: schema.users.badgeNumber,
               status: asg.status,
+              lateMinutes: asg.lateMinutes,
               source: asg.source,
               isSecondary: asg.isSecondary,
               needsApproval: asg.needsApproval,

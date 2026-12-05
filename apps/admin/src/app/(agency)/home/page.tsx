@@ -1,5 +1,6 @@
 import { Bell, Clock, Route, ShieldCheck, UserX } from "lucide-react";
 import { getTranslations } from "next-intl/server";
+import { SosCard } from "@/components/home/sos-card";
 import { SetupChecklist } from "@/components/setup-checklist";
 import { StatCard } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -14,6 +15,7 @@ export default async function HomePage() {
     <>
       <StubBanner />
       <PageHeader title={t("shells.agencyTitle")} description={t("shells.agencyBody")} />
+      <SosCard />
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
         <StatCard icon={ShieldCheck} label={t("admin.cards.onDutyNow")} value="—" status="ok" />
         <StatCard icon={Clock} label={t("admin.cards.late")} value="—" status="warn" />

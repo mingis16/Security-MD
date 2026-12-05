@@ -1,11 +1,22 @@
 "use client";
 
 import { localDateOf, STAFF_LANGUAGES } from "@guardops/shared";
-import { ArrowLeft, Power, PowerOff, Save, Smartphone, Trash2, Wallet } from "lucide-react";
+import {
+  ArrowLeft,
+  Fingerprint,
+  Power,
+  PowerOff,
+  Save,
+  Smartphone,
+  Trash2,
+  Wallet,
+} from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
+import { ClockIns } from "@/components/staff/clock-ins";
+import { SendAppCard } from "@/components/staff/send-app-card";
 import { WagePreview } from "@/components/staff/wage-preview";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -429,6 +440,8 @@ function PayTab({ guardId }: { guardId: string }) {
 }
 
 /** One guard: details, phone, pay. */
+type Tab = "details" | "pay" | "clockins";
+
 export default function GuardPage() {
   const t = useTranslations("staff");
   const tc = useTranslations("common");
@@ -438,7 +451,7 @@ export default function GuardPage() {
   const { can } = useSession();
   const [guard, setGuard] = useState<Guard | null>(null);
   const [sites, setSites] = useState<{ id: string; name: string }[]>([]);
-  const [tab, setTab] = useState<"details" | "pay">("details");
+  const [tab, setTab] = useState<Tab>("details");
   const [version, setVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -580,16 +593,30 @@ export default function GuardPage() {
               {guard.lastLoginAt ? format.relativeTime(new Date(guard.lastLoginAt)) : t("never")}
             </span>
           </div>
+          {guard.status === "active" && can("staff.activation") ? (
+            <SendAppCard guardId={guard.id} guardName={guard.fullName} phone={guard.phone} />
+          ) : null}
           <div role="tablist" className="mb-4 flex gap-1 border-b">
-            {(["details", ...(can("pay.read") ? ["pay"] : [])] as const).map((k) => (
+            {(
+              [
+                "details",
+                ...(can("attendance.review") ? ["clockins"] : []),
+                ...(can("pay.read") ? ["pay"] : []),
+              ] as Tab[]
+            ).map((k) => (
               <button
                 key={k}
                 role="tab"
                 aria-selected={tab === k}
                 className={`-mb-px border-b-2 px-4 py-2 font-semibold ${tab === k ? "border-primary text-foreground" : "border-transparent text-muted-foreground"}`}
-                onClick={() => setTab(k as "details" | "pay")}
+                onClick={() => setTab(k)}
               >
-                {k === "pay" ? (
+                {k === "clockins" ? (
+                  <span className="flex items-center gap-1">
+                    <Fingerprint aria-hidden className="size-4" />
+                    {t("clockInsTab")}
+                  </span>
+                ) : k === "pay" ? (
                   <span className="flex items-center gap-1">
                     <Wallet aria-hidden className="size-4" />
                     {t("payTab")}
@@ -602,6 +629,8 @@ export default function GuardPage() {
           </div>
           {tab === "details" ? (
             <Details key={version} guard={guard} sites={sites} onSaved={load} />
+          ) : tab === "clockins" ? (
+            <ClockIns guardId={guard.id} />
           ) : (
             <PayTab guardId={guard.id} />
           )}
