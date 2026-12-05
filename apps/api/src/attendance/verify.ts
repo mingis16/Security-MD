@@ -1,54 +1,24 @@
 /**
- * Verification verdict for one event (spec §9).
- *
- * STUB (Phase 3 basic checks, DECISIONS D-030): a simple rule list — hard-reject reasons give
- * "rejected"; anything ambiguous gives "flagged" (accepted provisionally, a person checks it). The
- * weighted scoring, impossible-travel check and the "Needs checking" queue arrive in Phase 4; the
- * score below is a placeholder so the column is filled consistently until then.
+ * Verification helpers for one event (spec §9). The rules themselves — reasons, score, decision,
+ * location/QR evidence, impossible travel — live in `@guardops/shared` (attendance.ts) so they are
+ * unit-tested once and shared with the apps; this file adds the server-only parts (signatures).
  */
 import { createPublicKey, verify as cryptoVerify, type KeyObject } from "node:crypto";
-import {
-  HARD_REJECT_REASONS,
-  type StrictnessLevel,
-  type VerificationReason,
-} from "@guardops/shared";
+import { type StrictnessLevel, verdictFor, type Verdict } from "@guardops/shared";
 
-/** STUB weights until Phase 4 scoring. */
-const PENALTY: Record<VerificationReason, number> = {
-  BAD_SIGNATURE: 100,
-  DEVICE_NOT_BOUND: 100,
-  DEVICE_REVOKED: 100,
-  MOCK_LOCATION: 100,
-  OUTSIDE_BOUNDARY: 40,
-  POOR_ACCURACY: 20,
-  NO_LOCATION: 40,
-  TIME_UNVERIFIED: 25,
-  CLOCK_TAMPERED: 25,
-  SELFIE_MISSING: 40,
-  SELFIE_MISMATCH: 50,
-  LIVENESS_FAILED: 40,
-  NO_SHIFT: 30,
-  OUTSIDE_SHIFT_TIME: 20,
-};
+export type { Verdict };
 
-export interface Verdict {
-  decision: "accepted" | "flagged" | "rejected";
-  score: number;
-  reasons: VerificationReason[];
-}
-
-export function decide(reasons: Iterable<VerificationReason>): Verdict {
-  const list = [...new Set(reasons)];
-  if (list.some((r) => HARD_REJECT_REASONS.has(r))) {
-    return { decision: "rejected", score: 0, reasons: list };
-  }
-  const score = Math.max(0, 100 - list.reduce((s, r) => s + PENALTY[r], 0));
-  return { decision: list.length ? "flagged" : "accepted", score, reasons: list };
-}
+/** The verdict for a set of reasons (see `verdictFor` in shared). */
+export const decide = verdictFor;
 
 /** Strict and Maximum need a live selfie at clock-in/out (spec §9 strictness levels). */
 export function selfieRequired(strictness: StrictnessLevel): boolean {
   return strictness !== "standard";
+}
+
+/** Maximum needs the post's QR poster scanned at clock-in/out (spec §9 strictness levels). */
+export function qrRequired(strictness: StrictnessLevel): boolean {
+  return strictness === "maximum";
 }
 
 /** Parses the device's public key (base64 SPKI DER). Only EC P-256 keys are accepted. */

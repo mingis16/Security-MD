@@ -72,6 +72,16 @@ export const EnvSchema = z
     /** nominatim = OpenStreetMap's search (fine for development; use a paid provider at scale). */
     GEOCODER: z.enum(["nominatim", "none"]).default("none"),
     NOMINATIM_URL: z.string().url().default("https://nominatim.openstreetmap.org"),
+
+    // ── Phone integrity (Google Play Integrity, spec §9.3; DECISIONS D-040) ───
+    /** none = STUB: checks are recorded as "could not check" and never enforced. */
+    INTEGRITY_PROVIDER: z.enum(["google", "none"]).default("none"),
+    /** The guard app's Android package name (must match the verdict). */
+    GUARD_APP_PACKAGE: z.string().default("app.guardops.guard"),
+    /** Optional: comma-separated SHA-256 signing-certificate digests (base64url, as in the verdict). */
+    GUARD_APP_CERT_SHA256: z.string().default(""),
+    /** Service-account key JSON for the Google Cloud project, base64-encoded. Secret. */
+    GOOGLE_SERVICE_ACCOUNT_JSON_B64: z.string().optional(),
   })
   .transform((env) => ({
     ...env,
@@ -114,6 +124,13 @@ export const EnvSchema = z
           });
         }
       }
+    }
+    if (env.INTEGRITY_PROVIDER === "google" && !env.GOOGLE_SERVICE_ACCOUNT_JSON_B64) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["GOOGLE_SERVICE_ACCOUNT_JSON_B64"],
+        message: "is required when INTEGRITY_PROVIDER=google",
+      });
     }
     if (env.NODE_ENV === "production" && env.STORAGE_PROVIDER === "memory") {
       ctx.addIssue({

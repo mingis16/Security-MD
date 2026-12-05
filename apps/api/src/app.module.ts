@@ -8,6 +8,14 @@ import {
   MeAttendanceController,
 } from "./attendance/attendance.controller.js";
 import { AttendanceService } from "./attendance/attendance.service.js";
+import { CorrectionsService } from "./attendance/corrections.service.js";
+import {
+  GoogleIntegrityVerifier,
+  IntegrityVerifier,
+  NoIntegrityVerifier,
+} from "./attendance/integrity.js";
+import { IntegrityService } from "./attendance/integrity.service.js";
+import { ReviewService } from "./attendance/review.service.js";
 import { AuditController } from "./audit/audit.controller.js";
 import { AuditService } from "./audit/audit.service.js";
 import { AuthController } from "./auth/auth.controller.js";
@@ -166,6 +174,14 @@ import { SiteScope } from "./tenancy/site-scope.service.js";
     },
     { provide: PushNotifier, useClass: ConsolePushNotifier },
     {
+      provide: IntegrityVerifier,
+      inject: [ENV],
+      useFactory: (env: Env) =>
+        env.INTEGRITY_PROVIDER === "google"
+          ? new GoogleIntegrityVerifier(env)
+          : new NoIntegrityVerifier(),
+    },
+    {
       provide: JobQueue,
       inject: [ENV],
       useFactory: (env: Env) =>
@@ -190,6 +206,9 @@ import { SiteScope } from "./tenancy/site-scope.service.js";
     ImportsService,
     ScheduleService,
     AttendanceService,
+    CorrectionsService,
+    ReviewService,
+    IntegrityService,
   ],
 })
 export class AppModule {}

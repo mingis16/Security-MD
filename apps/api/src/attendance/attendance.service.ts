@@ -1,7 +1,8 @@
-import { createHash } from "node:crypto";
+import { createHash, randomInt } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import { newId, schema, selfieKeys, type Tx } from "@guardops/db";
+import { faceKey, newId, schema, selfieKeys, type Tx } from "@guardops/db";
 import {
+  CHECKPOINT_QR_PREFIX,
   type ClockBatchRequest,
   type ClockBatchResponse,
   clockTampered,
@@ -13,14 +14,18 @@ import {
   type GuardHelp,
   type GuardShiftCard,
   type GuardToday,
+  impossibleTravel,
+  locationReasons,
   MAX_SELFIE_BYTES,
   type Position,
+  sampledForReview,
   TenantSettings,
   type TimeAnchor,
   type VerificationReason,
 } from "@guardops/shared";
 import { and, asc, desc, eq, gte, inArray, isNull, lt, notInArray, or, sql } from "drizzle-orm";
-import type { TenantPrincipal } from "../auth/principal.js";
+import type { RequestCtx, TenantPrincipal } from "../auth/principal.js";
+import { AuditService } from "../audit/audit.service.js";
 import { AppProblem } from "../common/problem.filter.js";
 import { ENV, type Env } from "../config/env.js";
 import { PushNotifier } from "../notify/push.js";
@@ -28,7 +33,8 @@ import { JobQueue } from "../queue/job-queue.js";
 import { Storage, tenantKey } from "../storage/storage.js";
 import { SiteScope } from "../tenancy/site-scope.service.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
-import { decide, parseDeviceKey, selfieRequired, signatureValid } from "./verify.js";
+import { CorrectionsService } from "./corrections.service.js";
+import { decide, parseDeviceKey, qrRequired, selfieRequired, signatureValid } from "./verify.js";
 
 const ev = schema.attendanceEvents;
 const asg = schema.shiftAssignments;
@@ -38,6 +44,8 @@ const INACTIVE = ["cancelled", "replaced"] as const;
 const EARLY_CLOCK_IN_MS = 60 * 60_000;
 /** Clocking out this long after the shift ended still counts as for that shift. */
 const LATE_CLOCK_OUT_MS = 6 * 3600_000;
+/** Impossible travel compares with the guard's nearest known point within this window. */
+const TRAVEL_WINDOW_MS = 12 * 3600_000;
 
 type Company = Awaited<ReturnType<AttendanceService["company"]>>;
 
@@ -56,6 +64,8 @@ export class AttendanceService {
     private readonly queue: JobQueue,
     private readonly push: PushNotifier,
     private readonly scope: SiteScope,
+    private readonly corrections: CorrectionsService,
+    private readonly audit: AuditService,
   ) {}
 
   private async company(tx: Tx) {
@@ -220,6 +230,10 @@ export class AttendanceService {
       sigOk = !!key && signatureValid(key, signed.payload, signed.signature);
       if (!sigOk) reasons.add("BAD_SIGNATURE");
     }
+    // Device integrity (spec §9.3; D-040 lenient): only a verified FAILED verdict rejects. "Could not
+    // check" (no Google set up, no Play services, offline) is recorded on the event, never flagged.
+    const integrityVerdict = device?.attestationStatus ?? "unchecked";
+    if (integrityVerdict === "failed") reasons.add("INTEGRITY_FAILED");
 
     // ── time (spec §9.5) ──
     const trusted = computeTrustedTime({
@@ -232,6 +246,7 @@ export class AttendanceService {
     if (clockTampered(body.clientTime, trusted)) reasons.add("CLOCK_TAMPERED");
 
     const loc = body.location;
+    // A fake GPS app is always a hard reject (spec §9.2), for every event type.
     if (loc?.mocked) reasons.add("MOCK_LOCATION");
     const isClock = body.type === "CLOCK_IN" || body.type === "CLOCK_OUT";
 
@@ -281,31 +296,73 @@ export class AttendanceService {
         }
       }
 
-      // ── location (spec §9.1) ──
+      // ── location + post QR (spec §9.1, §9.6) ──
       let distanceM: number | null = null;
+      if (loc && shift) {
+        const [d] = await tx
+          .select({
+            d: sql<number>`ST_Distance(${schema.sites.geofence}::geography,
+                   ST_SetSRID(ST_MakePoint(${loc.lon}, ${loc.lat}), 4326)::geography)`,
+          })
+          .from(schema.sites)
+          .where(eq(schema.sites.id, shift.siteId));
+        distanceM = d ? Number(d.d) : null;
+      }
+      const qr = body.qr ? await this.lookupQr(tx, body.qr.code, shift?.siteId ?? null) : null;
+      const accuracyThresholdM =
+        shift?.accuracyThresholdM ?? company.settings.verification.accuracyThresholdM;
       if (isClock) {
-        if (!loc) reasons.add("NO_LOCATION");
-        else {
-          const threshold =
-            shift?.accuracyThresholdM ?? company.settings.verification.accuracyThresholdM;
-          if (loc.accuracyM > threshold) reasons.add("POOR_ACCURACY");
-          if (shift) {
-            const [d] = await tx
-              .select({
-                d: sql<number>`ST_Distance(${schema.sites.geofence}::geography,
-                       ST_SetSRID(ST_MakePoint(${loc.lon}, ${loc.lat}), 4326)::geography)`,
-              })
-              .from(schema.sites)
-              .where(eq(schema.sites.id, shift.siteId));
-            distanceM = d ? Number(d.d) : null;
-            if (distanceM !== null && distanceM > company.settings.verification.boundaryBufferM)
-              reasons.add("OUTSIDE_BOUNDARY");
-          }
-        }
+        for (const r of locationReasons({
+          location: loc,
+          distanceM,
+          accuracyThresholdM,
+          boundaryBufferM: company.settings.verification.boundaryBufferM,
+          qr: qr?.result ?? null,
+          qrRequired: qrRequired(company.settings.strictness),
+        }))
+          reasons.add(r);
+      }
+
+      // ── impossible travel (spec §9.1): nearest known point of this guard within 12 h ──
+      if (loc && isClock) {
+        const t = trusted.time;
+        const [prev] = await tx
+          .select({
+            accuracyM: ev.accuracyM,
+            trustedTime: ev.trustedTime,
+            d: sql<number>`ST_Distance(${ev.location}::geography,
+                   ST_SetSRID(ST_MakePoint(${loc.lon}, ${loc.lat}), 4326)::geography)`,
+          })
+          .from(ev)
+          .where(
+            and(
+              eq(ev.guardId, p.userId),
+              sql`${ev.location} IS NOT NULL`,
+              sql`${ev.decision} <> 'rejected'`,
+              gte(ev.trustedTime, new Date(t.getTime() - TRAVEL_WINDOW_MS)),
+              lt(ev.trustedTime, new Date(t.getTime() + TRAVEL_WINDOW_MS)),
+            ),
+          )
+          .orderBy(
+            sql`abs(extract(epoch from (${ev.trustedTime} - ${t.toISOString()}::timestamptz)))`,
+          )
+          .limit(1);
+        if (
+          prev &&
+          impossibleTravel({
+            distanceM: Number(prev.d),
+            accuracyM: loc.accuracyM,
+            previousAccuracyM: prev.accuracyM ?? 0,
+            seconds: (t.getTime() - prev.trustedTime.getTime()) / 1000,
+            maxSpeedKmh: company.settings.verification.maxSpeedKmh,
+          })
+        )
+          reasons.add("IMPOSSIBLE_TRAVEL");
       }
 
       // ── selfie + liveness (spec §9.4) ──
-      const required = isClock && selfieRequired(company.settings.strictness);
+      // A QR-based clock-in always needs the selfie (spec §9.6), whatever the strictness.
+      const required = isClock && (selfieRequired(company.settings.strictness) || !!body.qr);
       let selfieKey: string | null = null;
       let livenessResult: "passed" | "failed" | "not_required" | "missing" | null = null;
       if (isClock) {
@@ -339,6 +396,11 @@ export class AttendanceService {
       }
 
       const verdict = decide(reasons);
+      // Random check (spec §9.4): some clean clock-ins also go to a person, unpredictably.
+      const sampled =
+        isClock &&
+        verdict.decision === "accepted" &&
+        sampledForReview(company.settings.attendance.reviewSamplePercent, randomInt(10_000));
       const inserted = await tx
         .insert(ev)
         .values({
@@ -361,6 +423,7 @@ export class AttendanceService {
           fixTime: loc?.fixTime != null ? new Date(loc.fixTime) : null,
           distanceM,
           isMock: loc?.mocked ?? false,
+          integrityVerdict,
           signatureValid: sigOk,
           wasOffline: body.offline,
           selfieKey,
@@ -373,6 +436,9 @@ export class AttendanceService {
           appVersion: body.appVersion,
           payload: signed.payload,
           signature: signed.signature,
+          sampled,
+          qrCheckpointId: qr?.checkpointId ?? null,
+          qrResult: qr?.result ?? null,
         })
         .onConflictDoNothing()
         .returning({ id: ev.id });
@@ -381,9 +447,11 @@ export class AttendanceService {
       }
 
       // ── effects ──
-      if (shift && verdict.decision !== "rejected") {
-        await this.applyToAssignment(tx, body.type, shift, trusted.time, company);
-      }
+      // The shift's status and minutes late/early always come from the final times (events +
+      // reviews + corrections), never from one event on its own.
+      if (shift && isClock)
+        await this.corrections.recompute(tx, shift.assignmentId, company.settings);
+      if (reasons.has("MOCK_LOCATION")) await this.notifyMockLocation(tx, p, shift?.siteId ?? null);
       if (selfieKey) await this.queue.enqueueSelfieStamp(p.tenantId, body.id);
       if (body.type === "SOS") {
         // Safety first: an SOS always reaches people, even if its checks failed (they're recorded).
@@ -399,46 +467,74 @@ export class AttendanceService {
     });
   }
 
-  private async applyToAssignment(
+  /**
+   * The post QR poster (spec §9.6): its code is a random tag id printed on the poster. Unknown or
+   * deleted ⇒ invalid; a poster of another site ⇒ wrong_site.
+   */
+  private async lookupQr(
     tx: Tx,
-    type: GuardEventPayloadT["type"],
-    shift: { assignmentId: string; status: string; startAt: Date; endAt: Date },
-    at: Date,
-    company: Company,
-  ) {
-    const minutes = (ms: number) => Math.max(0, Math.floor(ms / 60_000));
-    if (
-      type === "CLOCK_IN" &&
-      ["scheduled", "confirmed", "late", "no_show"].includes(shift.status)
-    ) {
-      const lateBy = at.getTime() - shift.startAt.getTime();
-      const late = lateBy > company.settings.shiftRules.lateAfterMinutes * 60_000;
-      await tx
-        .update(asg)
-        .set({ status: "on_duty", lateMinutes: late ? minutes(lateBy) : 0 })
-        .where(eq(asg.id, shift.assignmentId));
-    }
-    if (
-      type === "CLOCK_OUT" &&
-      ["on_duty", "scheduled", "confirmed", "late"].includes(shift.status)
-    ) {
-      await tx
-        .update(asg)
-        .set({
-          status: "completed",
-          earlyLeaveMinutes: minutes(shift.endAt.getTime() - at.getTime()),
-        })
-        .where(eq(asg.id, shift.assignmentId));
-    }
+    code: string,
+    siteId: string | null,
+  ): Promise<{ result: "valid" | "invalid" | "wrong_site"; checkpointId: string | null }> {
+    if (!code.startsWith(CHECKPOINT_QR_PREFIX)) return { result: "invalid", checkpointId: null };
+    const tagUid = code.slice(CHECKPOINT_QR_PREFIX.length);
+    const [cp] = await tx
+      .select({ id: schema.checkpoints.id, siteId: schema.posts.siteId })
+      .from(schema.checkpoints)
+      .innerJoin(schema.posts, eq(schema.posts.id, schema.checkpoints.postId))
+      .where(
+        and(
+          eq(schema.checkpoints.tagUid, tagUid),
+          isNull(schema.checkpoints.deletedAt),
+          isNull(schema.posts.deletedAt),
+        ),
+      )
+      .limit(1);
+    if (!cp) return { result: "invalid", checkpointId: null };
+    if (siteId && cp.siteId !== siteId) return { result: "wrong_site", checkpointId: cp.id };
+    return { result: "valid", checkpointId: cp.id };
+  }
+
+  /** A fake GPS app was used (spec §9.2): block (done by the verdict), log, and tell the supervisors. */
+  private async notifyMockLocation(tx: Tx, p: TenantPrincipal, siteId: string | null) {
+    this.logger.warn({ tenantId: p.tenantId, guardId: p.userId, siteId }, "fake GPS detected");
+    const ids = await this.managersFor(tx, p, siteId);
+    await this.push.send({
+      tenantId: p.tenantId,
+      userIds: ids,
+      kind: "fraud",
+      data: { guardId: p.userId, reason: "MOCK_LOCATION", siteId: siteId ?? "" },
+    });
   }
 
   /** STUB delivery (console push) until Phase 7 alerts/SMS; the event itself is stored for the admin home. */
   private async notifySos(tx: Tx, p: TenantPrincipal, siteId: string | null) {
     const [guard] = await tx
-      .select({ homeSiteId: schema.users.homeSiteId, fullName: schema.users.fullName })
+      .select({ fullName: schema.users.fullName })
       .from(schema.users)
       .where(eq(schema.users.id, p.userId));
-    const site = siteId ?? guard?.homeSiteId ?? null;
+    const ids = await this.managersFor(tx, p, siteId);
+    const site = await this.siteOrHome(tx, p, siteId);
+    await this.push.send({
+      tenantId: p.tenantId,
+      userIds: ids,
+      kind: "sos",
+      data: { guardId: p.userId, guardName: guard?.fullName ?? "", siteId: site ?? "" },
+    });
+  }
+
+  private async siteOrHome(tx: Tx, p: TenantPrincipal, siteId: string | null) {
+    if (siteId) return siteId;
+    const [guard] = await tx
+      .select({ homeSiteId: schema.users.homeSiteId })
+      .from(schema.users)
+      .where(eq(schema.users.id, p.userId));
+    return guard?.homeSiteId ?? null;
+  }
+
+  /** Owners, admins, ops managers, plus the supervisors of the site (or the guard's home site). */
+  private async managersFor(tx: Tx, p: TenantPrincipal, siteId: string | null) {
+    const site = await this.siteOrHome(tx, p, siteId);
     const managers = await tx
       .select({ id: schema.users.id })
       .from(schema.users)
@@ -457,12 +553,7 @@ export class AttendanceService {
           ),
         ),
       );
-    await this.push.send({
-      tenantId: p.tenantId,
-      userIds: managers.map((m) => m.id),
-      kind: "sos",
-      data: { guardId: p.userId, guardName: guard?.fullName ?? "", siteId: site ?? "" },
-    });
+    return managers.map((m) => m.id);
   }
 
   // ── selfie upload ───────────────────────────────────────────────────────────────────────────────
@@ -478,6 +569,66 @@ export class AttendanceService {
     };
   }
 
+  /**
+   * POST /v1/me/reference-photo — the guard's registered face photo (D-041), uploaded first through
+   * POST /v1/me/selfies. It waits for a manager in "Needs checking"; the worker cleans it meanwhile.
+   */
+  async submitReferencePhoto(
+    p: TenantPrincipal,
+    photo: { photoId: string; sha256: string },
+    ctx: RequestCtx,
+  ) {
+    const keys = selfieKeys(p.tenantId, p.userId, photo.photoId);
+    const bytes = await this.storage.get(keys.raw);
+    if (!bytes) throw new AppProblem("VALIDATION_FAILED", "The photo did not arrive. Try again.");
+    if (
+      bytes.byteLength > MAX_SELFIE_BYTES ||
+      createHash("sha256").update(bytes).digest("hex") !== photo.sha256
+    )
+      throw new AppProblem("VALIDATION_FAILED", "The photo was damaged on the way. Try again.");
+    const key = faceKey(p.tenantId, p.userId, photo.photoId);
+    const old = await this.tenantDb.run(p.tenantId, async (tx) => {
+      await this.sessionDevice(tx, p);
+      const [u] = await tx
+        .select({ pending: schema.users.pendingReferencePhotoKey })
+        .from(schema.users)
+        .where(eq(schema.users.id, p.userId));
+      // A photo id is used once: refuse re-sending the same photo as a "new" one.
+      const [used] = await tx
+        .select({ id: ev.id })
+        .from(ev)
+        .where(eq(ev.selfieKey, keys.final))
+        .limit(1);
+      if (used) throw new AppProblem("CONFLICT", "Take a new photo");
+      await tx
+        .update(schema.users)
+        .set({
+          pendingReferencePhotoKey: key,
+          referencePhotoStatus: "pending",
+          referencePhotoUpdatedAt: new Date(),
+        })
+        .where(eq(schema.users.id, p.userId));
+      await this.audit.record(tx, {
+        tenantId: p.tenantId,
+        actor: { type: "user", id: p.userId },
+        action: "staff.reference_photo_sent",
+        targetType: "user",
+        targetId: p.userId,
+        ctx,
+      });
+      return u?.pending && u.pending !== key ? u.pending : null;
+    });
+    await this.queue.enqueueReferencePhoto({
+      tenantId: p.tenantId,
+      guardId: p.userId,
+      photoId: photo.photoId,
+      sha256: photo.sha256,
+    });
+    // A photo sent earlier and never checked is replaced by this one.
+    if (old) await this.storage.delete(old).catch(() => undefined);
+    return { status: "pending" as const };
+  }
+
   // ── what the guard app shows ────────────────────────────────────────────────────────────────────
 
   async today(p: TenantPrincipal): Promise<GuardToday> {
@@ -490,6 +641,7 @@ export class AttendanceService {
           id: schema.users.id,
           fullName: schema.users.fullName,
           preferredLanguage: schema.users.preferredLanguage,
+          referencePhotoStatus: schema.users.referencePhotoStatus,
         })
         .from(schema.users)
         .where(eq(schema.users.id, p.userId));
@@ -585,9 +737,15 @@ export class AttendanceService {
         logoUrl,
         primaryColor: company.branding?.primaryColor ?? null,
       },
-      guard: data.guard!,
+      guard: {
+        id: data.guard!.id,
+        fullName: data.guard!.fullName,
+        preferredLanguage: data.guard!.preferredLanguage,
+      },
       strictness: company.settings.strictness,
       selfieRequired: selfieRequired(company.settings.strictness),
+      qrRequired: qrRequired(company.settings.strictness),
+      referencePhoto: data.guard!.referencePhotoStatus,
       boundaryBufferM: company.settings.verification.boundaryBufferM,
       current,
       next: cards.filter((c) => c !== current && new Date(c.endAt) > now),

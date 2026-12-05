@@ -8,8 +8,8 @@
  *   only looks at photos that crossed the line since last time.
  */
 import { createHash } from "node:crypto";
-import { TenantSettings } from "@guardops/shared";
-import { and, asc, eq, gt, isNotNull, lte, sql } from "drizzle-orm";
+import { REFERENCE_PHOTO_KEEP_AFTER_LEAVING_DAYS, TenantSettings } from "@guardops/shared";
+import { and, asc, eq, gt, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
 import { type Db, newId, withTenant } from "../client";
 import {
   attendanceEvents as ev,
@@ -20,7 +20,7 @@ import {
   tenants,
   users,
 } from "../schema";
-import { type ObjectStore, rawSelfieKey } from "../storage";
+import { faceKey, type ObjectStore, rawSelfieKey, selfieKeys } from "../storage";
 
 export type StampOutcome = "stamped" | "already_done" | "missing" | "mismatch" | "no_selfie";
 
@@ -214,6 +214,121 @@ export async function purgeOldSelfies(
       }
       result.tenants += 1;
       result.deleted += deleted;
+    } catch {
+      result.failedTenants.push(t.id);
+    }
+  }
+  return result;
+}
+
+// ── registered face photos (Phase 4, spec §9.4; DECISIONS D-041) ───────────────────────────────────
+
+export type ReferenceOutcome = "saved" | "already_done" | "missing" | "mismatch";
+
+/**
+ * Moves a registered photo from its raw upload to `faces/…`: EXIF removed (sharp drops metadata),
+ * orientation applied, resized to 640 px. No watermark band — it is compared face-to-face with
+ * stamped clock-in photos. Safe to run twice.
+ */
+export async function processReferencePhoto(
+  store: ObjectStore,
+  job: { tenantId: string; guardId: string; photoId: string; sha256: string },
+): Promise<ReferenceOutcome> {
+  const keys = selfieKeys(job.tenantId, job.guardId, job.photoId);
+  const final = faceKey(job.tenantId, job.guardId, job.photoId);
+  const raw = await store.get(keys.raw);
+  if (!raw) return (await store.get(final)) ? "already_done" : "missing";
+  if (createHash("sha256").update(raw).digest("hex") !== job.sha256) return "mismatch";
+  const { default: sharp } = await import("sharp");
+  const out = await sharp(raw)
+    .rotate()
+    .resize(640, 640, { fit: "inside", withoutEnlargement: true })
+    .jpeg({ quality: 80, mozjpeg: true })
+    .toBuffer();
+  await store.put(final, new Uint8Array(out), "image/jpeg");
+  await store.delete(keys.raw);
+  return "saved";
+}
+
+/**
+ * Nightly: registered photos of guards who left — removed, or employment ended — more than
+ * REFERENCE_PHOTO_KEEP_AFTER_LEAVING_DAYS ago are deleted (D-041).
+ */
+export async function purgeLeftGuardPhotos(
+  platformDb: Db,
+  appDb: Db,
+  store: ObjectStore,
+  now: Date = new Date(),
+): Promise<PurgeResult> {
+  const result: PurgeResult = { tenants: 0, deleted: 0, failedTenants: [] };
+  const cutoff = new Date(now.getTime() - REFERENCE_PHOTO_KEEP_AFTER_LEAVING_DAYS * 86_400_000);
+  const cutoffDate = cutoff.toISOString().slice(0, 10);
+  const all = await platformDb.transaction(async (tx) => {
+    const rows = await tx.select({ id: tenants.id }).from(tenants);
+    await tx.insert(platformAuditLogs).values({
+      id: newId(),
+      actorType: "system",
+      actorId: null,
+      actorName: "worker",
+      action: "faces.nightly_purge_scan",
+      data: { tenants: rows.length },
+    });
+    return rows;
+  });
+  for (const t of all) {
+    try {
+      const gone = await withTenant(appDb, t.id, (tx) =>
+        tx
+          .select({
+            id: users.id,
+            key: users.referencePhotoKey,
+            pending: users.pendingReferencePhotoKey,
+          })
+          .from(users)
+          .where(
+            and(
+              or(isNotNull(users.referencePhotoKey), isNotNull(users.pendingReferencePhotoKey)),
+              or(
+                lte(users.deletedAt, cutoff),
+                sql`${users.employmentEnd} IS NOT NULL AND ${users.employmentEnd} < ${cutoffDate}::date`,
+              ),
+            ),
+          )
+          .limit(1000),
+      );
+      for (const g of gone) {
+        for (const key of [g.key, g.pending]) {
+          if (key?.startsWith(`tenants/${t.id}/`)) await store.delete(key);
+        }
+      }
+      if (gone.length) {
+        await withTenant(appDb, t.id, async (tx) => {
+          await tx
+            .update(users)
+            .set({
+              referencePhotoKey: null,
+              pendingReferencePhotoKey: null,
+              referencePhotoStatus: "none",
+            })
+            .where(
+              inArray(
+                users.id,
+                gone.map((g) => g.id),
+              ),
+            );
+          await tx.insert(auditLogs).values({
+            id: newId(),
+            tenantId: t.id,
+            actorType: "system",
+            actorId: null,
+            actorName: "worker",
+            action: "staff.reference_photos_purged",
+            data: { deleted: gone.length, leftBefore: cutoff.toISOString() },
+          });
+        });
+      }
+      result.tenants += 1;
+      result.deleted += gone.length;
     } catch {
       result.failedTenants.push(t.id);
     }

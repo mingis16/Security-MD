@@ -2,13 +2,16 @@ import { InjectQueue, Processor, WorkerHost } from "@nestjs/bullmq";
 import { Inject, Injectable, Logger, type OnApplicationBootstrap } from "@nestjs/common";
 import {
   type ObjectStore,
+  processReferencePhoto,
+  purgeLeftGuardPhotos,
   purgeOldSelfies,
   type PurgeResult,
   S3ObjectStore,
   stampSelfie,
+  type ReferenceOutcome,
   type StampOutcome,
 } from "@guardops/db";
-import { JOB_QUEUES, SelfieStampJob } from "@guardops/shared";
+import { JOB_QUEUES, ReferencePhotoJob, SelfieStampJob } from "@guardops/shared";
 import type { Job, Queue } from "bullmq";
 import { loadWorkerEnv } from "../config/env.js";
 import { Databases } from "../db/databases.js";
@@ -45,8 +48,15 @@ export class SelfieStampProcessor extends WorkerHost {
     super();
   }
 
-  async process(job: Job): Promise<StampOutcome> {
+  async process(job: Job): Promise<StampOutcome | ReferenceOutcome> {
     if (!this.store) throw new Error("Object storage is not set up (S3_ENDPOINT); will retry");
+    if (job.name === "reference-photo") {
+      const ref = ReferencePhotoJob.parse(job.data);
+      const r = await processReferencePhoto(this.store, ref);
+      if (r === "missing" || r === "mismatch")
+        this.logger.warn({ ...ref, outcome: r }, "registered photo could not be saved");
+      return r;
+    }
     const data = SelfieStampJob.parse(job.data);
     const outcome = await stampSelfie(this.dbs.app, this.store, data);
     if (outcome === "missing" || outcome === "mismatch")
@@ -79,6 +89,14 @@ export class SelfiePurgeProcessor extends WorkerHost {
         "selfie clean-up failed for some companies",
       );
     this.logger.log(r, "selfie clean-up done");
+    // Registered photos of guards who left more than 30 days ago (D-041).
+    const faces = await purgeLeftGuardPhotos(this.dbs.platform, this.dbs.app, this.store);
+    if (faces.failedTenants.length)
+      this.logger.error(
+        { failedTenants: faces.failedTenants },
+        "registered photo clean-up failed for some companies",
+      );
+    this.logger.log(faces, "registered photo clean-up done");
     return r;
   }
 }

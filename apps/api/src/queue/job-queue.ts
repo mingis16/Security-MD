@@ -2,6 +2,7 @@ import { Logger, type OnApplicationShutdown } from "@nestjs/common";
 import {
   JOB_QUEUE_PREFIX,
   JOB_QUEUES,
+  type ReferencePhotoJob,
   type SelfieStampJob,
   type StaffImportJob,
 } from "@guardops/shared";
@@ -11,11 +12,12 @@ import { Queue } from "bullmq";
 export abstract class JobQueue {
   abstract enqueueImport(tenantId: string, importJobId: string): Promise<void>;
   abstract enqueueSelfieStamp(tenantId: string, eventId: string): Promise<void>;
+  abstract enqueueReferencePhoto(job: ReferencePhotoJob): Promise<void>;
 }
 
 export class BullJobQueue extends JobQueue implements OnApplicationShutdown {
   private readonly imports: Queue<StaffImportJob>;
-  private readonly selfies: Queue<SelfieStampJob>;
+  private readonly selfies: Queue<SelfieStampJob | ReferencePhotoJob>;
   private readonly logger = new Logger("JobQueue");
 
   constructor(redisUrl: string) {
@@ -33,7 +35,7 @@ export class BullJobQueue extends JobQueue implements OnApplicationShutdown {
       prefix: JOB_QUEUE_PREFIX,
       connection,
     });
-    this.selfies = new Queue<SelfieStampJob>(JOB_QUEUES.selfies, {
+    this.selfies = new Queue<SelfieStampJob | ReferencePhotoJob>(JOB_QUEUES.selfies, {
       prefix: JOB_QUEUE_PREFIX,
       connection,
     });
@@ -69,6 +71,16 @@ export class BullJobQueue extends JobQueue implements OnApplicationShutdown {
     );
   }
 
+  async enqueueReferencePhoto(job: ReferencePhotoJob): Promise<void> {
+    await this.selfies.add("reference-photo", job, {
+      jobId: `ref-${job.photoId}`,
+      attempts: 5,
+      backoff: { type: "exponential", delay: 10_000 },
+      removeOnComplete: 1000,
+      removeOnFail: 1000,
+    });
+  }
+
   async onApplicationShutdown(): Promise<void> {
     await Promise.all([this.imports.close(), this.selfies.close()]);
   }
@@ -78,6 +90,7 @@ export class BullJobQueue extends JobQueue implements OnApplicationShutdown {
 export class MemoryJobQueue extends JobQueue {
   readonly imports: StaffImportJob[] = [];
   readonly selfies: SelfieStampJob[] = [];
+  readonly referencePhotos: ReferencePhotoJob[] = [];
 
   async enqueueImport(tenantId: string, importJobId: string): Promise<void> {
     this.imports.push({ tenantId, importJobId });
@@ -85,5 +98,9 @@ export class MemoryJobQueue extends JobQueue {
 
   async enqueueSelfieStamp(tenantId: string, eventId: string): Promise<void> {
     this.selfies.push({ tenantId, eventId });
+  }
+
+  async enqueueReferencePhoto(job: ReferencePhotoJob): Promise<void> {
+    this.referencePhotos.push(job);
   }
 }

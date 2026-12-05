@@ -79,6 +79,14 @@ export function selfieKeys(tenantId: string, guardId: string, photoId: string) {
   };
 }
 
+/** Registered face photo of a guard (Phase 4). Uploaded raw like a selfie, then cleaned by the worker. */
+export function faceKey(tenantId: string, guardId: string, photoId: string): string {
+  for (const id of [tenantId, guardId, photoId]) {
+    if (!UUID.test(id)) throw new Error("faceKey: bad id");
+  }
+  return `tenants/${tenantId}/faces/${guardId}/${photoId}.jpg`;
+}
+
 /** The raw key for a final selfie key (the reverse of `selfieKeys`), or null if it isn't one. */
 export function rawSelfieKey(finalKey: string): string | null {
   const m = /^tenants\/([0-9a-f-]{36})\/selfies\/([0-9a-f-]{36})\/([0-9a-f-]{36})\.jpg$/i.exec(
