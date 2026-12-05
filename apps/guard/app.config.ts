@@ -20,11 +20,9 @@ const config: ExpoConfig = {
     // Edge-to-edge is always on from Expo SDK 54+, so there is no flag for it any more.
     package: "app.guardops.guard",
     versionCode: 1,
-    // Selfies are photos only: no microphone, no background location in Phase 3.
-    blockedPermissions: [
-      "android.permission.RECORD_AUDIO",
-      "android.permission.ACCESS_BACKGROUND_LOCATION",
-    ],
+    // Microphone is allowed from Phase 5 (patrol voice notes, only if the company turns them on).
+    // No background location until shift tracking (Phase 6).
+    blockedPermissions: ["android.permission.ACCESS_BACKGROUND_LOCATION"],
   },
   ios: {
     bundleIdentifier: "app.guardops.guard",
@@ -45,9 +43,25 @@ const config: ExpoConfig = {
     [
       "expo-camera",
       {
-        cameraPermission: "The camera takes a photo of your face when you clock in.",
+        cameraPermission:
+          "The camera takes a photo of your face when you clock in, scans patrol tags and takes patrol photos.",
         microphonePermission: false,
         recordAudioAndroid: false,
+      },
+    ],
+    [
+      "expo-audio",
+      {
+        microphonePermission:
+          "The microphone records a short voice note after a patrol, if you choose.",
+        recordAudioAndroid: true,
+      },
+    ],
+    [
+      "expo-notifications",
+      {
+        // Local reminders only (patrol rounds). Push from the server arrives in Phase 7.
+        color: "#0f172a",
       },
     ],
     "expo-sqlite",

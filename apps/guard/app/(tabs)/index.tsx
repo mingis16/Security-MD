@@ -19,11 +19,14 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Image, Text, View } from "react-native";
 import { BigButton } from "@/components/big-button";
+import { PatrolCard } from "@/components/patrol-card";
 import { Screen } from "@/components/screen";
 import { SosBar } from "@/components/sos-bar";
 import { StatusChip } from "@/components/status-chip";
 import { formatDistance, formatDuration, formatTime } from "@/lib/format";
 import { isClockedIn, localClockState } from "@/lib/local-clock";
+import { localPatrolSlots, patrolView } from "@/lib/patrol";
+import { planPatrolReminders } from "@/lib/reminders";
 import { kv, loadToday } from "@/lib/services";
 import { useApp } from "@/lib/store";
 
@@ -34,6 +37,7 @@ export default function HomeScreen() {
   const pending = useApp((s) => s.pending);
   const online = useApp((s) => s.online);
   const [local, setLocal] = useState<"in" | "out" | null>(null);
+  const [localPatrols, setLocalPatrols] = useState<number[]>([]);
   const [here, setHere] = useState<{ distanceM: number; accuracyM: number } | null>(null);
   const [battery, setBattery] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now());
@@ -54,7 +58,13 @@ export default function HomeScreen() {
 
   useEffect(() => {
     if (card) void localClockState(kv, card.assignmentId).then(setLocal);
+    if (card) void localPatrolSlots(kv, card.assignmentId).then(setLocalPatrols);
   }, [card, pending]);
+
+  // Patrol reminders ring on the phone even without signal; re-planned when the shift changes.
+  useEffect(() => {
+    void planPatrolReminders(kv, card).catch(() => undefined);
+  }, [card?.assignmentId, card?.clockedInAt, card?.clockedOutAt, card?.patrol?.completed.length]);
 
   // Watch roughly where the guard is, to grey out the button when clearly too far (the server decides).
   useFocusEffect(
@@ -138,6 +148,11 @@ export default function HomeScreen() {
     );
   }
 
+  const patrol =
+    card?.patrol && clockedIn
+      ? patrolView(card, card.patrol, { now: serverNow, tooFar, localDone: localPatrols })
+      : null;
+
   const starts = card ? Date.parse(card.startAt) - serverNow : 0;
   const ends = card ? Date.parse(card.endAt) - serverNow : 0;
 
@@ -207,6 +222,16 @@ export default function HomeScreen() {
             onPress={() => router.push("/reference-photo")}
           />
         </View>
+      ) : null}
+
+      {patrol ? (
+        <PatrolCard
+          done={patrol.done}
+          total={patrol.total}
+          minutesToNext={patrol.minutesToNext}
+          state={patrol.state}
+          onPress={() => router.push("/patrol")}
+        />
       ) : null}
 
       {card ? (

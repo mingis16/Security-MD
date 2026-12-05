@@ -9,7 +9,7 @@ import { buildSignedEvent } from "../src/lib/events";
 import { formatDistance, formatDuration } from "../src/lib/format";
 import { challengeMet, checkStraight, pickChallenge } from "../src/lib/liveness";
 import { isClockedIn } from "../src/lib/local-clock";
-import { memoryStores, type NewOutboxItem, type OutboxItem } from "../src/lib/outbox";
+import { memoryStores, type NewOutboxItem } from "../src/lib/outbox";
 import { SyncEngine, type SyncDeps } from "../src/lib/sync";
 
 const face = (o: Partial<{ yaw: number; smiling: number; width: number }> = {}) => ({

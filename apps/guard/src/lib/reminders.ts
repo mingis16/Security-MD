@@ -1,0 +1,56 @@
+import type { GuardShiftCard } from "@guardops/shared";
+import * as Notifications from "expo-notifications";
+import i18n from "../i18n";
+import type { Kv } from "./outbox";
+import { localPatrolSlots, reminderTimes } from "./patrol";
+
+const SCHEDULED_KEY = "patrol.reminders";
+
+/**
+ * Local reminders when each patrol round opens (spec §10.3). Scheduled on the phone, so they ring even
+ * with no signal. Re-planned whenever today's shift is loaded (cancel ours, schedule the next ones).
+ */
+export async function planPatrolReminders(
+  kv: Kv,
+  card: GuardShiftCard | null,
+  now = Date.now(),
+): Promise<number> {
+  const old = await kv.get(SCHEDULED_KEY);
+  for (const id of old ? (JSON.parse(old) as string[]) : []) {
+    await Notifications.cancelScheduledNotificationAsync(id).catch(() => undefined);
+  }
+  await kv.set(SCHEDULED_KEY, "[]");
+  if (!card?.patrol || !card.clockedInAt || card.clockedOutAt) return 0;
+  const perm = await Notifications.getPermissionsAsync();
+  if (!perm.granted) {
+    if (!perm.canAskAgain) return 0;
+    if (!(await Notifications.requestPermissionsAsync()).granted) return 0;
+  }
+  await Notifications.setNotificationChannelAsync("patrol", {
+    name: i18n.t("patrol.reminderChannel"),
+    importance: Notifications.AndroidImportance.HIGH,
+    vibrationPattern: [0, 400, 200, 400],
+  }).catch(() => undefined);
+  const local = await localPatrolSlots(kv, card.assignmentId);
+  // Android limits how many alarms an app may hold; the next 12 rounds are plenty (re-planned often).
+  const times = reminderTimes(card, card.patrol, now, local).slice(0, 12);
+  const ids: string[] = [];
+  for (const r of times) {
+    ids.push(
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: i18n.t("patrol.reminderTitle"),
+          body: i18n.t("patrol.reminderBody", { slot: r.slot }),
+          data: { kind: "patrol", assignmentId: card.assignmentId, slot: r.slot },
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: r.at,
+          channelId: "patrol",
+        },
+      }),
+    );
+  }
+  await kv.set(SCHEDULED_KEY, JSON.stringify(ids));
+  return ids.length;
+}
