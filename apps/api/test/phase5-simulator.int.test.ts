@@ -289,6 +289,7 @@ describe.skipIf(!hasDocker)(`Phase 5 simulator: ${GUARDS} guards patrolling`, ()
         expect(alertedGuards.has(id)).toBe(false);
     }
 
+    // eslint-disable-next-line no-console -- the run's figures go in the test output on purpose
     console.log(
       `simulated ${GUARDS} guards: ${want.ticks} ticks, ${sweeps} sweeps (slowest ${slowestSweepMs} ms), ` +
         `${missedAlerts} missed-patrol alerts, ${Math.round((Date.now() - t0) / 1000)} s`,

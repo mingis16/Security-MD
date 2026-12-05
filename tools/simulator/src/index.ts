@@ -1,3 +1,4 @@
+/* eslint-disable no-console -- a command-line tool: printing to the terminal is its job */
 /**
  * Guard simulator.
  *
