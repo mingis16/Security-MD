@@ -2,12 +2,73 @@
 
 **Where the code lives:** `C:\Users\USER\Projects\Security-MD` (moved 2026-12-02 after Windows wiped the old folder under `INetCache` — see DECISIONS D-020). GitHub: `mingis16/Security-MD`.
 
-**Current phase:** 4 · Verification engine — **built on branch `phase-4` (from `phase-3`), awaiting founder review.** The founder approved the Phase 4 plan and its four choices on 2026-12-05 (DECISIONS D-040 … D-047).
-**Next phase:** 5 · Patrols. **Do not start without explicit OK.**
+**Current phase:** 5 · Patrols — **built on branch `phase-5` (from `phase-4`), awaiting founder review.** The founder approved the Phase 5 plan and its choices on 2026-12-05 (DECISIONS D-050 … D-060): NFC postponed to Phase 9, Android only, photo + voice notes, a test APK built on the dev PC.
+**Next phase:** 6 · Live operations. **Do not start without explicit OK.**
 
-**Branches:** `phase-1` is merged into `main`. `phase-2` and `phase-3` wait for review; `phase-4` builds on them.
+**Branches:** `phase-1` is merged into `main`. `phase-2`, `phase-3` and `phase-4` wait for review; `phase-5` builds on them.
 
-**Founder to-do:** (1) Phase 0 UI-kit approval and the ⚠️ items D-012 … D-016 are still outstanding. (2) Phase 2 checklist further down. (3) **Phase 3:** make the free Expo account, do the first EAS build (RUNBOOK §2), run the 5-guard session (docs/UX_TEST.md), and get a Krio speaker to review `apps/guard/messages/kri.json`. (4) **Phase 4:** the checklist below; when ready, set up Google Play Integrity (RUNBOOK "Phone safety check", ~20 minutes, free).
+**Founder to-do:** (1) Phase 0 UI-kit approval and the ⚠️ items D-012 … D-016 are still outstanding. (2) Phase 2 checklist further down. (3) **Phase 3:** make the free Expo account, do the first EAS build (RUNBOOK §2), run the 5-guard session (docs/UX_TEST.md), and get a Krio speaker to review `apps/guard/messages/kri.json`. (4) **Phase 4:** the checklist below; when ready, set up Google Play Integrity (RUNBOOK "Phone safety check", ~20 minutes, free). (5) **Phase 5:** the checklist below. The app gained voice recording and reminders (new native parts), so it needs a **new build** before the real-phone steps. (6) **Phase 9 reminder:** NFC checkpoints were postponed at your request (D-050). Bring them back up when Phase 9 starts.
+
+---
+
+## Phase 5 — built
+
+**"Done when" (SPEC §18):** "patrol simulation passes; missed patrols are detected on time." ✅
+
+- **1,000-guard simulation** (`apps/api/test/phase5-simulator.int.test.ts`, seed 20261205). It runs 1,000 guards on a full shift through the real database, with seven kinds of behaviour: careful, often late, skips rounds, goes offline and sends everything at the end, taps twice, walks off site, and clocks in late. A missed-patrol check runs every 5 simulated minutes. For **every guard**, the patrols done, on time, late and missed, and the alert raised or not, match the simulator's own count exactly. Last run: 17,197 ticks, 103 checks, 349 alerts, slowest check 7.8 s for 1,000 shifts.
+- Tests prove a patrol **can't** be ticked outside the site, twice for the same round, or outside a round's window. A missed round is marked within one check (every 60 s) of its window closing. The missed-patrol alert is raised once after the set number of misses in a row (default 2), and only then.
+
+**How a shift's patrols work (D-052, D-053):** round _k_ is due at shift start + _k_ × the interval, until the shift ends. A guard can tick from a few minutes early ("Can tick this early") until the next round opens; up to "Still on time until" counts as **on time**, after that as **late**. A round with no tick when its window closes is **missed**. Only rounds while the guard was clocked in count: a guard who clocks in at 09:00 isn't charged for 07:00.
+
+**Database** (`0005_patrols.sql`): `patrol_logs` (one row per tick, append-only, a Timescale hypertable, kept 2 years, no compression yet: D-056); `patrol_shifts` (each shift's counters and round bits, rebuilt from the logs if lost); `alerts`. All with RLS.
+
+**Shared** (151 tests): the round timetable and windows (`slotDue`, `slotWindow`, `slotAt`, `countingRange`), the patrol verdict (`patrolVerdictFor`), missed counting (`newlyMissed`, `missedStreak`), and the new request/answer types.
+
+**API**
+
+- The guard's tick is a signed event like a clock-in (`type: PATROL`). It is checked for site boundary, phone, mock GPS and clock, plus the round window, double ticks and checkpoints. A double tick answers "already done" and is not stored.
+- "Today" on the phone now carries each shift's patrol plan (interval, windows, rounds done).
+- Photo and voice notes: photos use the clock-in photo upload (`POST /v1/me/selfies`); voice notes `POST /v1/me/voice-notes` (upload links, AAC audio). Files are deleted after **90 days** (D-055).
+- Admin: `GET /v1/patrols/shifts`, `/shifts/:id`, `/summary` (by site, guard or day), `/issues` (problems reported), `/export.csv`, `GET /v1/alerts`, `POST /v1/alerts/:id/resolve`. Supervisors see only their sites (D-059).
+
+**Worker:** keeps a list of upcoming deadlines in Redis and checks it every 60 s (parallel, 1,000 shifts in under 8 s). It marks missed rounds, raises alerts (push is a STUB log until Phase 7), shrinks patrol photos, and deletes 90-day-old photos and voice notes nightly at 03:15 UTC. On start it rebuilds the deadline list from the database.
+
+**Admin** (44 tests, 5 new)
+
+- **Patrols** in the menu, with four tabs:
+  - **Shifts:** today's (or any day's) shifts as _done/expected · %_, green ≥ 90 %, amber 70–89 %, red below. Open one to see a dot for each round and every tick with time, problems, note, photo and voice note.
+  - **Completion:** by site, guard or day, for up to 92 days.
+  - **Problems reported:** a feed you can filter by type.
+  - **Alerts:** "missed patrols" alerts, which people allowed to can mark **handled**.
+- **Download spreadsheet** (CSV, safe against spreadsheet formulas).
+- **Settings → Patrols:** "Flag patrols when the guard hardly moved" (+ metres), "Guards can add a photo after a patrol", "Guards can add a short voice note (up to 30 seconds)". Photo and voice are **off** by default.
+
+**Guard app** (40 tests, 13 new)
+
+- While clocked in, Home shows the **patrol card**: "Next patrol in 12 min" → **Patrol now** → "PATROL LATE — DO IT NOW", "Patrol 3 of 16", and "All patrols done" at the end.
+- **Patrol round:** location → (scan every tag if the post uses checkpoints) → **How is everything?** (All clear, or tap problems + a short note) → optional photo / voice note (if the company turned them on) → **SEND PATROL**. Works offline like clock-ins; voice notes queue too.
+- Phone reminders when each round opens (up to 12 ahead, cancelled at clock-out).
+- New words in English, French and Krio (DRAFT).
+
+### Phase 5 manual checklist
+
+_In a browser (with `pnpm dev` running):_
+
+1. `pnpm db:migrate` (adds the Phase 5 tables).
+2. **Settings → Patrols:** turn on photo and voice notes → Save.
+3. Patrols come from phones (steps 7–12), so do those first, or let the phone run through a shift. (`pnpm --filter @guardops/simulator start patrols` only prints a planned shift and its expected counts; filling a demo database is the Phase 6 STUB.) Open **Patrols**: rows show _done/expected · %_ in green, amber or red. Open one: the dots and ticks show.
+4. **Completion** tab: switch between site, guard and day. **Problems reported**: filter by "Fire or smoke". **Download spreadsheet** opens in Excel with one row per tick.
+5. **Alerts** tab: open a "Missed patrols" alert → **Mark as handled** → it leaves the list. **Settings → Activity log** shows who handled it.
+6. As a Supervisor: Patrols shows only their sites; the spreadsheet button needs the reports permission.
+
+_On the real phone (after a new build — voice recording and reminders are new native parts):_
+
+7. Clock in. Home shows "Next patrol in … min". Wait for the reminder (or set the interval to 15 minutes): the phone buzzes "Time to patrol".
+8. **Patrol now** → All clear → **SEND PATROL** → "Patrol saved. Well done." Press it again for the same round: "This round was already done."
+9. Next round: tap "Door or gate open", write a note, take a photo, record 5 seconds of voice → send. In the admin, the shift shows the note, the photo and a voice note you can play.
+10. Airplane mode → do a round → "Saved on the phone…". Signal back → it arrives with the real time.
+11. Walk outside the site and tick: the patrol arrives as **Check**. Let a round pass without ticking: within about a minute it shows as missed (red dot); after two misses in a row, an alert appears.
+12. A post with checkpoints (Sites → a site → post → **Scan checkpoints**, print the posters): the round asks you to scan each tag; "I can't scan them all" still sends, marked for checking.
 
 ---
 
@@ -306,7 +367,7 @@ _On the real phone (RUNBOOK §2):_
 | Stub                                             | Where                                                 | Real work in                  |
 | ------------------------------------------------ | ----------------------------------------------------- | ----------------------------- |
 | Demo seed                                        | `pnpm db:seed` → `packages/db/scripts/seed.ts`        | Phase 6                       |
-| Simulator                                        | `pnpm simulate` → `tools/simulator`                   | Phase 6                       |
+| Simulator live mode (patrol planner is real)     | `pnpm simulate` → `tools/simulator`                   | Phase 6                       |
 | Telemetry exporters (OTel/Sentry)                | `apps/api/src/telemetry.ts` logs STUB if env set      | Phase 10                      |
 | Admin Home numbers ("—") + banner                | `(agency)/home`                                       | Phases 3–7                    |
 | Client portal page                               | placeholder with STUB banner                          | Phase 8                       |
@@ -316,12 +377,15 @@ _On the real phone (RUNBOOK §2):_
 | Play Integrity decoding (no Google project yet)  | `INTEGRITY_PROVIDER=none` → `NoIntegrityVerifier`     | founder: RUNBOOK setup        |
 | iPhone safety check (App Attest)                 | `GuardDeviceModule.swift` throws "not available"      | when iPhones are used         |
 | Automatic face matching                          | not built; `SELFIE_MISMATCH` reserved                 | later (people compare now)    |
-| NFC checkpoints (incl. NTAG 424 DNA)             | not built; QR only (D-044)                            | Phase 5 or later              |
+| NFC checkpoints (incl. NTAG 424 DNA)             | not built; QR only (D-044, D-050)                     | **Phase 9 — remind founder**  |
 | Krio read-aloud → English voice; Krio text DRAFT | `apps/guard/src/components/read-aloud-button.tsx`     | review before pilot           |
 | SOS push + admin card polling (no live map)      | `ConsolePushNotifier`, `components/home/sos-card.tsx` | Phases 6 + 7                  |
 | Guard app download link in "Send the app"        | `NEXT_PUBLIC_GUARD_APP_URL`                           | when the APK/Play link exists |
 | Guard app My Pay tab                             | `apps/guard/app/(tabs)/pay.tsx`                       | Phase 8                       |
 | Admin Home numbers except SOS ("—")              | `(agency)/home`                                       | Phase 6                       |
+| Missed-patrol push to supervisors                | worker logs `STUB push`; alert is stored and shown    | Phase 7                       |
+| Patrols on iPhone                                | Android only for now (D-051)                          | when iPhones are used         |
+| Schedule cell patrol % (spec §10.3)              | not built; Patrols page shows it                      | Phase 6 (live ops)            |
 
 ## Known gaps / decisions to revisit
 
@@ -337,6 +401,10 @@ _On the real phone (RUNBOOK §2):_
 - The schedule grid shows one site at a time. A multi-site view comes with live operations in Phase 6.
 - Allowances can be stored with a salary (API), but the Pay tab doesn't edit them yet. They are needed for payroll in Phase 8.
 - One email = one company (D-012).
+- `patrol_logs` is not compressed and there is no daily roll-up table yet (D-056). Fine for a pilot; add compression and a roll-up before many companies (about 50 M ticks a year per 1,000 guards).
+- With QR checkpoints, the phone only **counts** codes (the codes are secret, so it can't tell which tag is which or show "Back gate ✓"). A wrong or repeated code is caught by the server and the patrol goes to **Check** (`CHECKPOINTS_INCOMPLETE`). A printed code is still a bearer secret (see above). NFC tags (Phase 9) would fix both.
+- A second tick in the same round is answered "already done" and not stored, so a photo or note attached to it is dropped (D-058). The guard sees the message.
+- The missed-patrol check runs every 60 s, so "on time" detection is within about a minute of a window closing.
 
 ## Manual test checklist (once Docker runs on the dev PC)
 
@@ -388,4 +456,4 @@ _On the real phone (RUNBOOK §2):_
 
 ## Next
 
-Phase 5: patrols (SPEC §18). **Waiting for the founder's OK.**
+Phase 6: live operations (SPEC §18). **Waiting for the founder's OK.**
