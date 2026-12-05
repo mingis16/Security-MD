@@ -187,6 +187,38 @@ const FIXTURES: Record<string, Fixture> = {
       params: [id, d.tenantId, d.deviceId, `boot-${id}`],
     };
   },
+  // ── Phase 4 ──
+  attendance_reviews: (d) => {
+    const id = newId();
+    // Its own guard, device and event in the same statement (so cross-tenant fails on RLS).
+    return {
+      id,
+      sql: `with g as (insert into users (id, tenant_id, role, full_name) values ($3, $2, 'GUARD', 'Fixture Guard') returning id),
+                 dv as (insert into devices (id, tenant_id, user_id, platform) select $4, $2, g.id, 'android' from g returning id, user_id),
+                 ev as (insert into attendance_events (id, tenant_id, guard_id, device_id, type, trusted_time, time_source,
+                          signature_valid, verification_score, decision, payload, signature)
+                        select $5, $2, dv.user_id, dv.id, 'CLOCK_IN', now(), 'server', true, 80, 'flagged', '{}', 'sig' from dv
+                        returning id, guard_id)
+            insert into attendance_reviews (id, tenant_id, event_id, reviewer_id, outcome)
+            select $1, $2, ev.id, ev.guard_id, 'approved' from ev`,
+      params: [id, d.tenantId, newId(), newId(), newId()],
+    };
+  },
+  attendance_overrides: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: `with s as (insert into sites ${SITE_COLUMNS} values (${SITE_VALUES("$3", "$2")}) returning id),
+                 sh as (insert into shifts (id, tenant_id, site_id, start_at, end_at)
+                        select $4, $2, s.id, now(), now() + interval '12 hours' from s returning id, start_at, end_at),
+                 g as (insert into users (id, tenant_id, role, full_name) values ($5, $2, 'GUARD', 'Fixture Guard') returning id),
+                 a as (insert into shift_assignments (id, tenant_id, shift_id, guard_id, start_at, end_at)
+                       select $6, $2, sh.id, g.id, sh.start_at, sh.end_at from sh, g returning id, guard_id)
+            insert into attendance_overrides (id, tenant_id, assignment_id, guard_id, kind, corrected_time, reason, created_by)
+            select $1, $2, a.id, a.guard_id, 'set_in', now(), 'Fixture correction', a.guard_id from a`,
+      params: [id, d.tenantId, newId(), newId(), newId(), newId()],
+    };
+  },
   job_cursors: (d) => {
     const id = newId();
     return {

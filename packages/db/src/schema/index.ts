@@ -94,6 +94,13 @@ export const users = pgTable("users", {
   lastLoginAt: tz("last_login_at"),
   preferredLanguage: text("preferred_language").notNull().default("en"),
   referencePhotoKey: text("reference_photo_key"),
+  pendingReferencePhotoKey: text("pending_reference_photo_key"),
+  referencePhotoStatus: text("reference_photo_status", {
+    enum: ["none", "pending", "approved", "rejected"],
+  })
+    .notNull()
+    .default("none"),
+  referencePhotoUpdatedAt: tz("reference_photo_updated_at"),
   employmentStart: date("employment_start"),
   employmentEnd: date("employment_end"),
   homeSiteId: uuid("home_site_id"),
@@ -129,6 +136,10 @@ export const devices = pgTable("devices", {
   attestationStatus: text("attestation_status", { enum: ["unchecked", "passed", "failed"] })
     .notNull()
     .default("unchecked"),
+  attestationCheckedAt: tz("attestation_checked_at"),
+  attestationDetail: jsonb("attestation_detail").$type<Record<string, unknown>>(),
+  integrityNonceHash: text("integrity_nonce_hash"),
+  integrityNonceExpiresAt: tz("integrity_nonce_expires_at"),
   boundAt: tz("bound_at")
     .notNull()
     .default(sql`now()`),
@@ -424,6 +435,33 @@ export const attendanceEvents = pgTable("attendance_events", {
   appVersion: text("app_version"),
   payload: text("payload").notNull(),
   signature: text("signature").notNull(),
+  sampled: boolean("sampled").notNull().default(false),
+  qrCheckpointId: uuid("qr_checkpoint_id"),
+  qrResult: text("qr_result", { enum: ["valid", "invalid", "wrong_site"] }),
+  createdAt: createdAt(),
+});
+
+/** Append-only: a person approves/rejects a flagged event; the latest row wins (spec §9.8). */
+export const attendanceReviews = pgTable("attendance_reviews", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  eventId: uuid("event_id").notNull(),
+  reviewerId: uuid("reviewer_id").notNull(),
+  outcome: text("outcome", { enum: ["approved", "rejected"] }).notNull(),
+  note: text("note"),
+  createdAt: createdAt(),
+});
+
+/** Append-only: a manager sets or clears a clock-in/out time, always with a reason (spec §9.8). */
+export const attendanceOverrides = pgTable("attendance_overrides", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  assignmentId: uuid("assignment_id").notNull(),
+  guardId: uuid("guard_id").notNull(),
+  kind: text("kind", { enum: ["set_in", "set_out", "clear_in", "clear_out"] }).notNull(),
+  correctedTime: tz("corrected_time"),
+  reason: text("reason").notNull(),
+  createdBy: uuid("created_by").notNull(),
   createdAt: createdAt(),
 });
 
