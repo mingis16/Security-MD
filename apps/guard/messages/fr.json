@@ -137,5 +137,22 @@
   "patrol": {
     "notTimeYet": "Pas encore l'heure — {minutes} min",
     "goBack": "Retournez sur votre site"
+  },
+  "qr": {
+    "title": "Scanner le code du poste",
+    "scan": "Scanner le code du poste",
+    "instruction": "Visez le code collé au mur",
+    "cantScan": "Je ne peux pas scanner",
+    "cameraNeeded": "La caméra est nécessaire pour scanner le code."
+  },
+  "refPhoto": {
+    "title": "Votre photo",
+    "body": "Prenez une photo nette de votre visage. Votre chef vérifie que c'est bien vous. Les photos suivantes seront comparées avec elle.",
+    "start": "Prendre ma photo",
+    "later": "Plus tard",
+    "sent": "Envoyée. Votre chef va la vérifier.",
+    "notSent": "La photo n'est pas partie. Vérifiez le réseau et réessayez.",
+    "needed": "Prenez votre photo pour votre chef, s'il vous plaît.",
+    "retake": "Votre chef demande une nouvelle photo."
   }
 }

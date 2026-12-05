@@ -8,6 +8,7 @@ import {
   Clock,
   Home,
   OctagonAlert,
+  QrCode,
   RotateCcw,
   Send,
   TriangleAlert,
@@ -28,12 +29,13 @@ import { useApp } from "@/lib/store";
 import { useTokens } from "@/theme";
 import { GuardDevice } from "../modules/guard-device";
 
-type Step = "gps" | "gpsPoor" | "selfie" | "sending" | "done";
+type Step = "gps" | "gpsPoor" | "qr" | "selfie" | "sending" | "done";
 const CHALLENGE_TRIES = 8;
 
 /**
- * Clock in / out (spec §9, §12.1): wait for a good GPS fix → live selfie with a random challenge
- * (strict/maximum only) → sign and queue → show the answer (or "saved, will send").
+ * Clock in / out (spec §9, §12.1): wait for a good GPS fix → scan the post's code (Maximum, or when GPS
+ * is weak) → live selfie with a random challenge (strict/maximum, and always after a code) → sign and
+ * queue → show the answer (or "saved, will send").
  */
 export default function ClockScreen() {
   const { t } = useTranslation();
@@ -46,6 +48,7 @@ export default function ClockScreen() {
   const [accuracy, setAccuracy] = useState<number | null>(null);
   const [fix, setFix] = useState<EventLocation | null>(null);
   const [outcome, setOutcome] = useState<SendOutcome | null>(null);
+  const [qr, setQr] = useState<string | null>(null);
 
   const findGps = async () => {
     setStep("gps");
@@ -57,16 +60,19 @@ export default function ClockScreen() {
     });
     setFix(f);
     if (!f || f.accuracyM > threshold) setStep("gpsPoor");
-    else next(f);
+    else if (today?.qrRequired) setStep("qr");
+    else next(f, null);
   };
 
-  const next = (f: EventLocation | null) => {
-    if (today?.selfieRequired) setStep("selfie");
-    else void send(f, null);
+  /** A scanned code always needs a face photo too (a code alone could be photographed and shared). */
+  const next = (f: EventLocation | null, code: string | null) => {
+    if (today?.selfieRequired || code) setStep("selfie");
+    else void send(f, null, null);
   };
 
   const send = async (
     f: EventLocation | null,
+    code: string | null,
     selfie: {
       uri: string;
       photoId: string;
@@ -82,6 +88,7 @@ export default function ClockScreen() {
         assignmentId: card?.assignmentId ?? null,
         location: f,
         selfie,
+        qr: code,
       });
       const rejected = o.kind === "answered" && o.result.status === "rejected";
       if (card && !rejected)
@@ -133,12 +140,19 @@ export default function ClockScreen() {
               label={t("clock.tryAgain")}
               onPress={() => void findGps()}
             />
+            {/* Weak GPS: the post's printed code proves the place instead (a person still checks). */}
+            <BigButton
+              status="ok"
+              icon={QrCode}
+              label={t("qr.scan")}
+              onPress={() => setStep("qr")}
+            />
             {/* Never lock an honest guard out: send anyway and let a person check it (spec §9). */}
             <BigButton
               status="idle"
               icon={Send}
               label={t("clock.sendAnyway")}
-              onPress={() => next(fix)}
+              onPress={() => next(fix, null)}
             />
           </>
         }
@@ -156,8 +170,21 @@ export default function ClockScreen() {
     );
   }
 
+  if (step === "qr") {
+    return (
+      <QrStep
+        title={label}
+        onScanned={(code) => {
+          setQr(code);
+          next(fix, code);
+        }}
+        onSkip={() => next(fix, null)}
+      />
+    );
+  }
+
   if (step === "selfie") {
-    return <SelfieStep title={label} onDone={(s) => void send(fix, s)} />;
+    return <SelfieStep title={label} onDone={(s) => void send(fix, qr, s)} />;
   }
 
   // done
@@ -188,6 +215,76 @@ export default function ClockScreen() {
         <Text className="text-center text-2xl font-semibold leading-9 text-slate-900 dark:text-slate-50">
           {view.words}
         </Text>
+      </View>
+    </Screen>
+  );
+}
+
+/**
+ * Scan the post's printed code (Phase 4). Any QR is accepted here; the server decides whether it is one
+ * of this site's codes. "Can't scan" always continues: the clock-in is then checked by a person.
+ */
+function QrStep({
+  title,
+  onScanned,
+  onSkip,
+}: {
+  title: string;
+  onScanned: (code: string) => void;
+  onSkip: () => void;
+}) {
+  const { t } = useTranslation();
+  const [perm, requestPerm] = useCameraPermissions();
+  const done = useRef(false);
+
+  useEffect(() => {
+    if (perm && !perm.granted && perm.canAskAgain) void requestPerm();
+  }, [perm, requestPerm]);
+
+  if (!perm?.granted) {
+    return (
+      <Screen
+        title={t("qr.title")}
+        say={(tt) => tt("qr.cameraNeeded")}
+        footer={
+          <>
+            <BigButton
+              status="ok"
+              icon={Camera}
+              label={t("common.ok")}
+              onPress={() => void requestPerm()}
+            />
+            <BigButton status="idle" icon={Send} label={t("qr.cantScan")} onPress={onSkip} />
+          </>
+        }
+      >
+        <Text className="text-2xl text-slate-900 dark:text-slate-50">{t("qr.cameraNeeded")}</Text>
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen
+      title={title}
+      say={(tt) => tt("qr.instruction")}
+      scroll={false}
+      footer={<BigButton status="idle" icon={Send} label={t("qr.cantScan")} onPress={onSkip} />}
+    >
+      <Text className="text-center text-3xl font-extrabold text-slate-900 dark:text-slate-50">
+        {t("qr.instruction")}
+      </Text>
+      <View className="flex-1 overflow-hidden rounded-xl">
+        <CameraView
+          facing="back"
+          style={{ flex: 1 }}
+          barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+          onBarcodeScanned={({ data }) => {
+            if (done.current || !data) return;
+            done.current = true;
+            feedback.success();
+            onScanned(data.slice(0, 128));
+          }}
+        />
       </View>
     </Screen>
   );

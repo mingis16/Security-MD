@@ -24,6 +24,8 @@ export async function buildSignedEvent(
     clock: DeviceClock;
     location: EventLocation | null;
     selfie: EventSelfie | null;
+    /** The post's printed code, when the guard scanned it (Phase 4). */
+    qr?: string | null;
     offline: boolean;
     appVersion: string;
     phoneNow: Date;
@@ -39,6 +41,8 @@ export async function buildSignedEvent(
     clock: e.clock,
     location: e.location,
     selfie: e.selfie,
+    // Only present when scanned, so events without a code sign exactly as before.
+    ...(e.qr ? { qr: { code: e.qr } } : {}),
     offline: e.offline,
     appVersion: e.appVersion,
   };

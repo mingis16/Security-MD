@@ -12,6 +12,7 @@ import {
   Navigation,
   Satellite,
   Save,
+  ScanFace,
   WifiOff,
 } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
@@ -190,6 +191,23 @@ export default function HomeScreen() {
           />
         ) : null}
       </View>
+
+      {today && (today.referencePhoto === "none" || today.referencePhoto === "rejected") ? (
+        <View
+          testID="ref-photo-card"
+          className="gap-3 rounded-xl border-2 border-status-warn-border bg-status-warn-bg p-4 dark:border-status-dark-warn-border dark:bg-status-dark-warn-bg"
+        >
+          <Text className="text-xl font-semibold leading-8 text-status-warn-fg dark:text-status-dark-warn-fg">
+            {today.referencePhoto === "rejected" ? t("refPhoto.retake") : t("refPhoto.needed")}
+          </Text>
+          <BigButton
+            status="warn"
+            icon={ScanFace}
+            label={t("refPhoto.start")}
+            onPress={() => router.push("/reference-photo")}
+          />
+        </View>
+      ) : null}
 
       {card ? (
         <View className="gap-3 rounded-xl bg-white p-4 dark:bg-slate-900">

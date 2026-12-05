@@ -18,4 +18,7 @@ dependencies {
   // Unbundled ML Kit face detection: the model comes from Google Play services, so the APK stays small
   // (spec §5.2 "keep the APK small"). ~0.8 MB instead of ~16 MB bundled.
   implementation "com.google.android.gms:play-services-mlkit-face-detection:17.1.0"
+  // Play Integrity (spec §9.5, D-040): asks Google whether this is a real, unmodified phone running our
+  // app. The server decodes the answer; the phone never judges itself.
+  implementation "com.google.android.play:integrity:1.4.0"
 }

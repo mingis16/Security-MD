@@ -10,6 +10,7 @@ import { PinPad } from "@/components/pin-pad";
 import { Screen } from "@/components/screen";
 import { feedback } from "@/feedback";
 import { ApiError } from "@/lib/api";
+import { runIntegrityCheck } from "@/lib/services";
 import { activate } from "@/lib/session";
 import { useTokens } from "@/theme";
 import { isAvailable } from "../modules/guard-device";
@@ -53,7 +54,9 @@ export default function ActivateScreen() {
     try {
       await activate(code, pin);
       feedback.success();
-      router.replace("/(tabs)");
+      // Phone safety check right away (D-040), then the registered face photo (D-041).
+      void runIntegrityCheck({ force: true });
+      router.replace("/reference-photo");
     } catch (e) {
       feedback.error();
       setError(

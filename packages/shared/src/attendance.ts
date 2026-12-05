@@ -137,7 +137,7 @@ export const HARD_REJECT_REASONS: ReadonlySet<VerificationReason> = new Set([
 
 /**
  * How much each reason lowers the score (spec §9: every event gets a 0–100 score). The score orders
- * the "Needs checking" list (lowest first); the decision itself comes from the reason kinds.
+ * how serious a clock-in looks in "Needs checking"; the decision itself comes from the reason kinds.
  */
 export const REASON_PENALTY: Record<VerificationReason, number> = {
   BAD_SIGNATURE: 100,

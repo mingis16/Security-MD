@@ -76,6 +76,12 @@ public class GuardDeviceModule: Module {
       return "bt:\(tv.tv_sec / 60)"
     }
 
+    // STUB (D-040): iPhones have App Attest instead of Play Integrity; not built yet. The app reports
+    // "unavailable" and the server records "could not check" (never a failure).
+    AsyncFunction("requestIntegrityToken") { (_: String, _: Double) -> String in
+      throw Exception(name: "ERR_INTEGRITY", description: "Not available on iPhone yet")
+    }
+
     AsyncFunction("detectFaces") { (uri: String) -> [[String: Any?]] in
       guard let url = URL(string: uri) else {
         throw Exception(name: "ERR_IMAGE", description: "Could not read the photo")

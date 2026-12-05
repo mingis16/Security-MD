@@ -146,5 +146,22 @@
   "patrol": {
     "notTimeYet": "Not time yet — {minutes} min",
     "goBack": "Go back to your site"
+  },
+  "qr": {
+    "title": "Scan the post's code",
+    "scan": "Scan the post's code",
+    "instruction": "Point the camera at the code on the wall",
+    "cantScan": "I can't scan it",
+    "cameraNeeded": "The camera is needed to scan the code."
+  },
+  "refPhoto": {
+    "title": "Your face photo",
+    "body": "Take one clear photo of your face. Your manager checks it is you. Later photos are compared with it.",
+    "start": "Take my photo",
+    "later": "Later",
+    "sent": "Sent. Your manager will check it.",
+    "notSent": "The photo did not send. Check your signal and try again.",
+    "needed": "Please take your face photo for your manager.",
+    "retake": "Your manager asked for a new face photo."
   }
 }

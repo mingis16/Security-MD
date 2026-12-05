@@ -19,6 +19,8 @@ export async function sendEvent(e: {
   assignmentId: string | null;
   location: EventLocation | null;
   selfie: (EventSelfie & { uri: string }) | null;
+  /** Text of the post's QR code, if scanned. */
+  qr?: string | null;
   waitMs?: number;
 }): Promise<SendOutcome> {
   const binding = await loadBinding();
@@ -39,6 +41,7 @@ export async function sendEvent(e: {
           passed: e.selfie.passed,
         }
       : null,
+    qr: e.qr ?? null,
     offline: !appStore.get().online,
     appVersion: APP_VERSION,
     phoneNow: new Date(),

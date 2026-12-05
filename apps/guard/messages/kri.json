@@ -137,5 +137,22 @@
   "patrol": {
     "notTimeYet": "I nɔ tɛm yet — {minutes} min",
     "goBack": "Go bak na yu say"
+  },
+  "qr": {
+    "title": "Skan di post kod",
+    "scan": "Skan di post kod",
+    "instruction": "Pɔynt di kamera to di kod we de na di wɔl",
+    "cantScan": "A nɔ ebul skan am",
+    "cameraNeeded": "Yu nid di kamera fɔ skan di kod."
+  },
+  "refPhoto": {
+    "title": "Yu fes foto",
+    "body": "Tek wan klia foto fɔ yu fes. Yu manaja go chek se na yu. Di ɔda foto dɛn go kɔmpia wit am.",
+    "start": "Tek mi foto",
+    "later": "Leta",
+    "sent": "I dɔn go. Yu manaja go chek am.",
+    "notSent": "Di foto nɔ go. Chek yu nɛtwɔk ɛn tray bak.",
+    "needed": "Duya tek yu fes foto fɔ yu manaja.",
+    "retake": "Yu manaja aks fɔ nyu fes foto."
   }
 }

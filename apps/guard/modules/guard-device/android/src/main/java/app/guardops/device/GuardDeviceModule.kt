@@ -8,6 +8,8 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.security.keystore.StrongBoxUnavailableException
 import android.util.Base64
+import com.google.android.play.core.integrity.IntegrityManagerFactory
+import com.google.android.play.core.integrity.IntegrityTokenRequest
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetectorOptions
@@ -28,6 +30,8 @@ import java.security.spec.ECGenParameterSpec
  * - The monotonic clock (elapsedRealtime: keeps counting in deep sleep, can't be changed by the user)
  *   and the boot count, so offline events can be dated by the server.
  * - On-device face checks for the liveness challenge (ML Kit, unbundled model from Play services).
+ * - Play Integrity tokens for a server-given nonce (D-040). Google's answer is opaque here: only the
+ *   server can decode and judge it.
  */
 class GuardDeviceModule : Module() {
   private val keystore: KeyStore by lazy { KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) } }
@@ -73,6 +77,29 @@ class GuardDeviceModule : Module() {
       } else {
         // Very old/odd phones: boot time to the minute (changes only if the clock jumps a lot).
         "bt:${(System.currentTimeMillis() - SystemClock.elapsedRealtime()) / 60_000}"
+      }
+    }
+
+    AsyncFunction("requestIntegrityToken") { nonce: String, cloudProjectNumber: Double, promise: Promise ->
+      val context = appContext.reactContext
+      if (context == null) {
+        promise.reject(CodedException("ERR_NO_CONTEXT", "App not ready", null))
+        return@AsyncFunction
+      }
+      val request = IntegrityTokenRequest.builder()
+        .setNonce(nonce)
+        .apply { if (cloudProjectNumber > 0) setCloudProjectNumber(cloudProjectNumber.toLong()) }
+        .build()
+      try {
+        IntegrityManagerFactory.create(context.applicationContext)
+          .requestIntegrityToken(request)
+          .addOnSuccessListener { r -> promise.resolve(r.token()) }
+          .addOnFailureListener { e ->
+            // No Play services, no network, too many calls…: the server records "could not check".
+            promise.reject(CodedException("ERR_INTEGRITY", e.message ?: "Integrity check unavailable", e))
+          }
+      } catch (e: Exception) {
+        promise.reject(CodedException("ERR_INTEGRITY", e.message ?: "Integrity check unavailable", e))
       }
     }
 

@@ -26,6 +26,7 @@ interface GuardDeviceNative {
   elapsedRealtime(): number;
   bootId(): string;
   detectFaces(uri: string): Promise<FaceInfo[]>;
+  requestIntegrityToken(nonce: string, cloudProjectNumber: number): Promise<string>;
 }
 
 const native = requireOptionalNativeModule<GuardDeviceNative>("GuardDevice");
@@ -51,4 +52,7 @@ export const GuardDevice = {
   /** Changes every time the phone restarts. */
   bootId: () => need().bootId(),
   detectFaces: (uri: string) => need().detectFaces(uri),
+  /** Play Integrity token for the server's nonce (Android). Throws when Google can't answer. */
+  requestIntegrityToken: (nonce: string, cloudProjectNumber: number) =>
+    need().requestIntegrityToken(nonce, cloudProjectNumber),
 };
