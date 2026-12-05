@@ -94,3 +94,17 @@ export function rawSelfieKey(finalKey: string): string | null {
   );
   return m ? selfieKeys(m[1]!, m[2]!, m[3]!).raw : null;
 }
+
+/**
+ * Patrol evidence (Phase 5). Photos are uploaded raw like a selfie (`selfieKeys(...).raw`) and cleaned
+ * by the worker into `photo`; voice notes are uploaded straight to `voice` (m4a, ≤ 30 s).
+ */
+export function patrolMediaKeys(tenantId: string, guardId: string, id: string) {
+  for (const x of [tenantId, guardId, id]) {
+    if (!UUID.test(x)) throw new Error("patrolMediaKeys: bad id");
+  }
+  return {
+    photo: `tenants/${tenantId}/patrols/${guardId}/${id}.jpg`,
+    voice: `tenants/${tenantId}/patrols/${guardId}/${id}.m4a`,
+  };
+}

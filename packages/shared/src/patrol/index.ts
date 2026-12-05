@@ -227,3 +227,136 @@ export const PatrolPayload = z.object({
     .default(null),
 });
 export type PatrolPayload = z.infer<typeof PatrolPayload>;
+
+// ── voice note upload (guard app) ────────────────────────────────────────────────────────────────
+export const VoiceUploadRequest = z.object({
+  voiceId: z.uuid(),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+});
+export type VoiceUploadRequest = z.infer<typeof VoiceUploadRequest>;
+
+// ── admin views (spec §10.6) ─────────────────────────────────────────────────────────────────────
+
+/**
+ * "So far" completion: done ÷ (done + missed), so a shift that has just started isn't shown as 0 %.
+ * The final figure (done ÷ expected) is the same once every slot has closed.
+ */
+export function soFarPercent(completed: number, missed: number): number | null {
+  return completionPercent(completed, completed + missed);
+}
+
+export interface PatrolShiftRow {
+  assignmentId: string;
+  guardId: string;
+  guardName: string;
+  siteId: string;
+  siteName: string;
+  postName: string | null;
+  startAt: string;
+  endAt: string;
+  mode: "tick" | "checkpoints";
+  expected: number;
+  completed: number;
+  onTime: number;
+  late: number;
+  missed: number;
+  /** completed ÷ (completed + missed); null before the first slot closes. */
+  percent: number | null;
+  lastPatrolAt: string | null;
+  issues: number;
+}
+
+export interface PatrolLogView {
+  id: string;
+  time: string;
+  slot: number | null;
+  status: "ON_TIME" | "LATE" | "REFUSED";
+  decision: "accepted" | "flagged" | "rejected";
+  reasons: string[];
+  issues: PatrolIssue[];
+  comment: string | null;
+  distanceM: number | null;
+  accuracyM: number | null;
+  checkpoints: number;
+  /** Short-lived links; null after the 90-day media purge (D-055). */
+  photoUrl: string | null;
+  voiceUrl: string | null;
+  voiceSeconds: number | null;
+}
+
+export interface PatrolShiftDetail {
+  shift: PatrolShiftRow;
+  intervalMinutes: number;
+  earlyWindowMinutes: number;
+  graceMinutes: number;
+  timeline: { slot: number; due: string; status: DotStatus }[];
+  logs: PatrolLogView[];
+}
+
+export interface PatrolSummaryRow {
+  key: string;
+  label: string;
+  shifts: number;
+  expected: number;
+  completed: number;
+  late: number;
+  missed: number;
+  percent: number | null;
+}
+
+export interface PatrolIssueItem {
+  id: string;
+  time: string;
+  assignmentId: string | null;
+  guardId: string;
+  guardName: string;
+  siteId: string | null;
+  siteName: string | null;
+  issues: PatrolIssue[];
+  comment: string | null;
+  photoUrl: string | null;
+  voiceUrl: string | null;
+  voiceSeconds: number | null;
+}
+
+export const ALERT_KINDS = ["patrol_missed", "patrol_issue"] as const;
+export type AlertKind = (typeof ALERT_KINDS)[number];
+
+export interface AlertView {
+  id: string;
+  kind: AlertKind;
+  priority: "high" | "low";
+  siteId: string | null;
+  siteName: string | null;
+  guardId: string | null;
+  guardName: string | null;
+  assignmentId: string | null;
+  data: Record<string, unknown>;
+  createdAt: string;
+  resolvedAt: string | null;
+}
+
+/** Dates are site-agnostic instants; the admin app sends the start/end of the day it shows. */
+export const PatrolRangeQuery = z
+  .object({
+    from: z.coerce.date(),
+    to: z.coerce.date(),
+    site: z.uuid().optional(),
+    guard: z.uuid().optional(),
+  })
+  .refine((q) => q.to > q.from && q.to.getTime() - q.from.getTime() <= 92 * 86_400_000, {
+    message: "Choose a range of up to 92 days",
+    path: ["to"],
+  });
+export type PatrolRangeQuery = z.infer<typeof PatrolRangeQuery>;
+
+export const PatrolSummaryQuery = z.object({
+  by: z.enum(["site", "guard", "day"]).default("site"),
+  /** IANA zone used to group by day (the company's). */
+  tz: z.string().max(64).default("UTC"),
+});
+
+export const PatrolIssuesQuery = z.object({
+  type: PatrolIssue.optional(),
+  before: z.coerce.date().optional(),
+});

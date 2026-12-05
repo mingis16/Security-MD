@@ -11,7 +11,9 @@ export interface PushMessage {
     | "open_shift"
     | "sos"
     | "fraud"
-    | "reference_photo";
+    | "reference_photo"
+    | "patrol_issue"
+    | "patrol_missed";
   data: Record<string, string>;
 }
 

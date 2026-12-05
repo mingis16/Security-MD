@@ -14,6 +14,7 @@ import { AppProblem } from "../common/problem.filter.js";
 import { fieldError } from "../common/validation.js";
 import { SiteScope } from "../tenancy/site-scope.service.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
+import { PatrolsService } from "../patrols/patrols.service.js";
 
 const ev = schema.attendanceEvents;
 const asg = schema.shiftAssignments;
@@ -36,6 +37,7 @@ export class CorrectionsService {
     private readonly tenantDb: TenantDb,
     private readonly scope: SiteScope,
     private readonly audit: AuditService,
+    private readonly patrols: PatrolsService,
   ) {}
 
   /** Loads everything for one assignment and works out the final times. */
@@ -43,8 +45,10 @@ export class CorrectionsService {
     const [a] = await tx
       .select({
         id: asg.id,
+        tenantId: asg.tenantId,
         guardId: asg.guardId,
         shiftId: asg.shiftId,
+        postId: schema.shifts.postId,
         status: asg.status,
         startAt: asg.startAt,
         endAt: asg.endAt,
@@ -127,6 +131,8 @@ export class CorrectionsService {
         earlyLeaveMinutes: effective.earlyLeaveMinutes,
       })
       .where(eq(asg.id, assignmentId));
+    // Patrols follow the final clock times: the row is made at clock-in, its range moves with fixes.
+    await this.patrols.sync(tx, assignment, effective, settings);
     return effective;
   }
 

@@ -2,6 +2,8 @@ import { Logger, type OnApplicationShutdown } from "@nestjs/common";
 import {
   JOB_QUEUE_PREFIX,
   JOB_QUEUES,
+  type PatrolPhotoJob,
+  type PatrolWatchJob,
   type ReferencePhotoJob,
   type SelfieStampJob,
   type StaffImportJob,
@@ -13,11 +15,14 @@ export abstract class JobQueue {
   abstract enqueueImport(tenantId: string, importJobId: string): Promise<void>;
   abstract enqueueSelfieStamp(tenantId: string, eventId: string): Promise<void>;
   abstract enqueueReferencePhoto(job: ReferencePhotoJob): Promise<void>;
+  abstract enqueuePatrolPhoto(job: PatrolPhotoJob): Promise<void>;
+  abstract enqueuePatrolWatch(job: PatrolWatchJob): Promise<void>;
 }
 
 export class BullJobQueue extends JobQueue implements OnApplicationShutdown {
   private readonly imports: Queue<StaffImportJob>;
   private readonly selfies: Queue<SelfieStampJob | ReferencePhotoJob>;
+  private readonly patrols: Queue<PatrolWatchJob>;
   private readonly logger = new Logger("JobQueue");
 
   constructor(redisUrl: string) {
@@ -36,6 +41,10 @@ export class BullJobQueue extends JobQueue implements OnApplicationShutdown {
       connection,
     });
     this.selfies = new Queue<SelfieStampJob | ReferencePhotoJob>(JOB_QUEUES.selfies, {
+      prefix: JOB_QUEUE_PREFIX,
+      connection,
+    });
+    this.patrols = new Queue<PatrolWatchJob>(JOB_QUEUES.patrols, {
       prefix: JOB_QUEUE_PREFIX,
       connection,
     });
@@ -81,8 +90,27 @@ export class BullJobQueue extends JobQueue implements OnApplicationShutdown {
     });
   }
 
+  async enqueuePatrolPhoto(job: PatrolPhotoJob): Promise<void> {
+    await this.selfies.add("patrol-photo", job, {
+      jobId: `patrol-${job.photoId}`,
+      attempts: 5,
+      backoff: { type: "exponential", delay: 10_000 },
+      removeOnComplete: 1000,
+      removeOnFail: 1000,
+    });
+  }
+
+  async enqueuePatrolWatch(job: PatrolWatchJob): Promise<void> {
+    await this.patrols.add("watch", job, {
+      attempts: 10,
+      backoff: { type: "exponential", delay: 5_000 },
+      removeOnComplete: 1000,
+      removeOnFail: 1000,
+    });
+  }
+
   async onApplicationShutdown(): Promise<void> {
-    await Promise.all([this.imports.close(), this.selfies.close()]);
+    await Promise.all([this.imports.close(), this.selfies.close(), this.patrols.close()]);
   }
 }
 
@@ -102,5 +130,16 @@ export class MemoryJobQueue extends JobQueue {
 
   async enqueueReferencePhoto(job: ReferencePhotoJob): Promise<void> {
     this.referencePhotos.push(job);
+  }
+
+  readonly patrolPhotos: PatrolPhotoJob[] = [];
+  readonly patrolWatches: PatrolWatchJob[] = [];
+
+  async enqueuePatrolPhoto(job: PatrolPhotoJob): Promise<void> {
+    this.patrolPhotos.push(job);
+  }
+
+  async enqueuePatrolWatch(job: PatrolWatchJob): Promise<void> {
+    this.patrolWatches.push(job);
   }
 }

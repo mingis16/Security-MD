@@ -11,6 +11,7 @@ export const JOB_QUEUES = {
   imports: "imports",
   roster: "roster",
   selfies: "selfies",
+  patrols: "patrols",
 } as const;
 
 export const StaffImportJob = z.object({ tenantId: z.uuid(), importJobId: z.uuid() });
@@ -31,3 +32,18 @@ export const ReferencePhotoJob = z.object({
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
 });
 export type ReferencePhotoJob = z.infer<typeof ReferencePhotoJob>;
+
+/** Clean a patrol photo into patrol evidence (Phase 5). `selfies` queue, job name "patrol-photo". */
+export const PatrolPhotoJob = ReferencePhotoJob;
+export type PatrolPhotoJob = ReferencePhotoJob;
+
+/**
+ * Start (or move) watching a shift for missed patrols (Phase 5, spec §10.5): the worker puts it in its
+ * due index at `at`. `patrols` queue, job name "watch".
+ */
+export const PatrolWatchJob = z.object({
+  tenantId: z.uuid(),
+  assignmentId: z.uuid(),
+  at: z.iso.datetime({ offset: true }),
+});
+export type PatrolWatchJob = z.infer<typeof PatrolWatchJob>;

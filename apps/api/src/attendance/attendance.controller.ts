@@ -11,6 +11,7 @@ import {
   ReviewRequest,
   SelfieUploadRequest,
   VERIFICATION_REASONS,
+  VoiceUploadRequest,
 } from "@guardops/shared";
 import { z } from "zod";
 import {
@@ -66,6 +67,15 @@ export class MeAttendanceController {
   selfie(@CurrentPrincipal() p: Principal, @Body() body: unknown) {
     assertTenant(p);
     return this.attendance.selfieUploadUrl(p, SelfieUploadRequest.parse(body).photoId);
+  }
+
+  /** A short-lived link to upload one patrol voice note (only kept if the company turned them on). */
+  @Post("voice-notes")
+  @HttpCode(200)
+  @Requires("self.attendance")
+  voiceNote(@CurrentPrincipal() p: Principal, @Body() body: unknown) {
+    assertTenant(p);
+    return this.attendance.voiceUploadUrl(p, VoiceUploadRequest.parse(body).voiceId);
   }
 
   @Get("help")

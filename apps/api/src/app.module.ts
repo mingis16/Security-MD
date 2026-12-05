@@ -9,6 +9,9 @@ import {
 } from "./attendance/attendance.controller.js";
 import { AttendanceService } from "./attendance/attendance.service.js";
 import { CorrectionsService } from "./attendance/corrections.service.js";
+import { PatrolsAdminService } from "./patrols/patrols-admin.service.js";
+import { PatrolsController } from "./patrols/patrols.controller.js";
+import { PatrolsService } from "./patrols/patrols.service.js";
 import {
   GoogleIntegrityVerifier,
   IntegrityVerifier,
@@ -143,6 +146,7 @@ import { SiteScope } from "./tenancy/site-scope.service.js";
     MyShiftsController,
     MeAttendanceController,
     AttendanceAdminController,
+    PatrolsController,
     AppConfigController,
   ],
   providers: [
@@ -207,6 +211,8 @@ import { SiteScope } from "./tenancy/site-scope.service.js";
     ScheduleService,
     AttendanceService,
     CorrectionsService,
+    PatrolsService,
+    PatrolsAdminService,
     ReviewService,
     IntegrityService,
   ],

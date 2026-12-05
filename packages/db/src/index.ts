@@ -27,7 +27,21 @@ export {
   type StampOutcome,
 } from "./jobs/selfies";
 export {
+  checkPatrol,
+  MemoryDueIndex,
+  PATROL_MEDIA_PURGE_CURSOR,
+  patrolMember,
+  processDuePatrols,
+  processPatrolPhoto,
+  purgePatrolMedia,
+  rebuildPatrolIndex,
+  type DueIndex,
+  type MissedAlert,
+  type PatrolSweepResult,
+} from "./jobs/patrols";
+export {
   faceKey,
+  patrolMediaKeys,
   rawSelfieKey,
   S3ObjectStore,
   selfieKeys,

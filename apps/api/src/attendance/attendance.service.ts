@@ -1,6 +1,6 @@
 import { createHash, randomInt } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import { faceKey, newId, schema, selfieKeys, type Tx } from "@guardops/db";
+import { faceKey, newId, patrolMediaKeys, schema, selfieKeys, type Tx } from "@guardops/db";
 import {
   CHECKPOINT_QR_PREFIX,
   type ClockBatchRequest,
@@ -12,6 +12,7 @@ import {
   type GuardEventPayload as GuardEventPayloadT,
   GuardEventPayload,
   type GuardHelp,
+  type GuardPatrolInfo,
   type GuardShiftCard,
   type GuardToday,
   impossibleTravel,
@@ -28,11 +29,13 @@ import type { RequestCtx, TenantPrincipal } from "../auth/principal.js";
 import { AuditService } from "../audit/audit.service.js";
 import { AppProblem } from "../common/problem.filter.js";
 import { ENV, type Env } from "../config/env.js";
+import { managersFor, siteOrHome } from "../notify/managers.js";
 import { PushNotifier } from "../notify/push.js";
 import { JobQueue } from "../queue/job-queue.js";
 import { Storage, tenantKey } from "../storage/storage.js";
 import { SiteScope } from "../tenancy/site-scope.service.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
+import { PatrolsService } from "../patrols/patrols.service.js";
 import { CorrectionsService } from "./corrections.service.js";
 import { decide, parseDeviceKey, qrRequired, selfieRequired, signatureValid } from "./verify.js";
 
@@ -65,6 +68,7 @@ export class AttendanceService {
     private readonly push: PushNotifier,
     private readonly scope: SiteScope,
     private readonly corrections: CorrectionsService,
+    private readonly patrols: PatrolsService,
     private readonly audit: AuditService,
   ) {}
 
@@ -250,6 +254,21 @@ export class AttendanceService {
     if (loc?.mocked) reasons.add("MOCK_LOCATION");
     const isClock = body.type === "CLOCK_IN" || body.type === "CLOCK_OUT";
 
+    // Patrol ticks (Phase 5) share the checks above, then go to the patrol tables.
+    if (body.type === "PATROL") {
+      return this.tenantDb.run(p.tenantId, (tx) =>
+        this.patrols.ingestTick(tx, p.tenantId, p.userId, {
+          body,
+          signed,
+          reasons,
+          trusted,
+          now,
+          deviceId: storeDeviceId,
+          company,
+        }),
+      );
+    }
+
     return this.tenantDb.run(p.tenantId, async (tx) => {
       // ── shift ──
       let shift: {
@@ -411,7 +430,8 @@ export class AttendanceService {
           assignmentId: shift?.assignmentId ?? null,
           shiftId: shift?.shiftId ?? null,
           siteId: shift?.siteId ?? null,
-          type: body.type,
+          // PATROL never gets here: it returned to the patrol path above.
+          type: body.type as Exclude<typeof body.type, "PATROL">,
           clientTime: new Date(body.clientTime),
           serverReceivedAt: now,
           trustedTime: trusted.time,
@@ -523,37 +543,13 @@ export class AttendanceService {
     });
   }
 
-  private async siteOrHome(tx: Tx, p: TenantPrincipal, siteId: string | null) {
-    if (siteId) return siteId;
-    const [guard] = await tx
-      .select({ homeSiteId: schema.users.homeSiteId })
-      .from(schema.users)
-      .where(eq(schema.users.id, p.userId));
-    return guard?.homeSiteId ?? null;
+  private siteOrHome(tx: Tx, p: TenantPrincipal, siteId: string | null) {
+    return siteOrHome(tx, p.userId, siteId);
   }
 
   /** Owners, admins, ops managers, plus the supervisors of the site (or the guard's home site). */
-  private async managersFor(tx: Tx, p: TenantPrincipal, siteId: string | null) {
-    const site = await this.siteOrHome(tx, p, siteId);
-    const managers = await tx
-      .select({ id: schema.users.id })
-      .from(schema.users)
-      .where(
-        and(
-          isNull(schema.users.deletedAt),
-          eq(schema.users.status, "active"),
-          or(
-            inArray(schema.users.role, ["OWNER", "ADMIN", "OPS_MANAGER"]),
-            site
-              ? and(
-                  eq(schema.users.role, "SUPERVISOR"),
-                  sql`EXISTS (SELECT 1 FROM user_site_scopes s WHERE s.user_id = ${schema.users.id} AND s.site_id = ${site})`,
-                )
-              : sql`false`,
-          ),
-        ),
-      );
-    return managers.map((m) => m.id);
+  private managersFor(tx: Tx, p: TenantPrincipal, siteId: string | null) {
+    return managersFor(tx, p.userId, siteId);
   }
 
   // ── selfie upload ───────────────────────────────────────────────────────────────────────────────
@@ -565,6 +561,20 @@ export class AttendanceService {
       method: "PUT" as const,
       url: await this.storage.signedPutUrl(keys.raw, 600),
       headers: { "content-type": "image/jpeg" },
+      expiresIn: 600,
+    };
+  }
+
+  /** A short-lived link to upload one patrol voice note (m4a, ≤ 30 s, ≤ 600 KB — spec §10.3). */
+  async voiceUploadUrl(p: TenantPrincipal, voiceId: string) {
+    await this.tenantDb.run(p.tenantId, (tx) => this.sessionDevice(tx, p));
+    return {
+      method: "PUT" as const,
+      url: await this.storage.signedPutUrl(
+        patrolMediaKeys(p.tenantId, p.userId, voiceId).voice,
+        600,
+      ),
+      headers: { "content-type": "audio/mp4" },
       expiresIn: 600,
     };
   }
@@ -692,10 +702,28 @@ export class AttendanceService {
             )
             .orderBy(asc(ev.trustedTime))
         : [];
-      return { company, guard, rows, clocks };
+      // Patrol progress for each card (spec §10.6): from the shift's patrol_status row, or the plan.
+      const patrols = new Map<string, GuardPatrolInfo | null>();
+      for (const r of rows) {
+        const clockIn = clocks.find(
+          (c) => c.assignmentId === r.assignmentId && c.type === "CLOCK_IN",
+        );
+        patrols.set(
+          r.assignmentId,
+          await this.patrols.guardInfo(tx, company.settings, {
+            assignmentId: r.assignmentId,
+            siteId: r.siteId,
+            postId: r.postId,
+            startAt: r.startAt,
+            endAt: r.endAt,
+            clockedInAt: clockIn?.at ?? null,
+          }),
+        );
+      }
+      return { company, guard, rows, clocks, patrols };
     });
 
-    const { company, rows, clocks } = data;
+    const { company, rows, clocks, patrols } = data;
     const cards: GuardShiftCard[] = rows.map((r) => {
       const mine = clocks.filter((c) => c.assignmentId === r.assignmentId);
       return {
@@ -718,6 +746,7 @@ export class AttendanceService {
         post: r.postId ? { id: r.postId, name: r.postName!, instructions: r.instructions } : null,
         clockedInAt: mine.find((c) => c.type === "CLOCK_IN")?.at.toISOString() ?? null,
         clockedOutAt: mine.findLast((c) => c.type === "CLOCK_OUT")?.at.toISOString() ?? null,
+        patrol: patrols.get(r.assignmentId) ?? null,
       };
     });
     // The shift to act on: the one on duty, else the first that hasn't ended. After clocking out of
