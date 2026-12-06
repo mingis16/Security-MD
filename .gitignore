@@ -22,3 +22,5 @@ apps/guard/ios/
 *.keystore
 # local tooling
 .claude/settings.local.json
+# Demo phone keys written by pnpm db:seed (private keys — never commit)
+.sim/
