@@ -2,12 +2,62 @@
 
 **Where the code lives:** `C:\Users\USER\Projects\Security-MD` (moved 2026-12-02 after Windows wiped the old folder under `INetCache` — see DECISIONS D-020). GitHub: `mingis16/Security-MD`.
 
-**Current phase:** 7 · Alerts, escalations, notifications — **built on branch `phase-7` (from `phase-6`), awaiting founder review.** The founder approved the Phase 7 plan on 2026-12-06 with these choices (DECISIONS D-074 … D-085): SMS company decided later (console STUB), a 1,000-message monthly allowance where SOS always sends, and free browser alerts.
-**Next phase:** 8 · Payroll, client portal, My Pay. **Do not start without explicit OK.**
+**Current phase:** 8 · Payroll, client portal, My Pay — **built on branch `phase-8` (from `phase-7`), awaiting founder review.** The founder approved the Phase 8 plan on 2026-12-06 with these choices (DECISIONS D-086 … D-097): the office marks leave, payslips in the app and as a PDF, a simple payout spreadsheet now, and the client portal shows names and photos.
+**Next phase:** 9 · Platform plans, billing, usage (and the NFC reminder). **Do not start without explicit OK.**
 
-**Branches:** `phase-1` is merged into `main`. `phase-2` … `phase-6` wait for review; `phase-7` builds on them.
+**Branches:** `phase-1` is merged into `main`. `phase-2` … `phase-7` wait for review; `phase-8` builds on them.
 
-**Founder to-do:** (1) Phase 0 UI-kit approval and the ⚠️ items D-012 … D-016 are still outstanding. (2) Phase 2 checklist further down. (3) **Phase 3:** make the free Expo account, do the first EAS build (RUNBOOK §2), run the 5-guard session (docs/UX_TEST.md), and get a Krio speaker to review `apps/guard/messages/kri.json` (now also with the SOS and "Are you safe?" words). (4) **Phase 4:** the checklist below; when ready, set up Google Play Integrity (RUNBOOK "Phone safety check", ~20 minutes, free). (5) **Phases 5 and 6:** the checklists below; measure the battery on a real 12-hour shift. (6) **Phase 7:** the checklist below; **choose an SMS company** (D-079); when ready set up WhatsApp, Firebase push and browser-alert keys (RUNBOOK "Alerts and messages"). The app needs a **new build** for pushes. (7) **Phase 9 reminder:** NFC checkpoints were postponed at your request (D-050). Bring them back up when Phase 9 starts.
+**Founder to-do:** (1) Phase 0 UI-kit approval and the ⚠️ items D-012 … D-016 are still outstanding. (2) Phase 2 checklist further down. (3) **Phase 3:** make the free Expo account, do the first EAS build (RUNBOOK §2), run the 5-guard session (docs/UX_TEST.md), and get a Krio speaker to review `apps/guard/messages/kri.json` (now also with the SOS and "Are you safe?" words). (4) **Phase 4:** the checklist below; when ready, set up Google Play Integrity (RUNBOOK "Phone safety check", ~20 minutes, free). (5) **Phases 5 and 6:** the checklists below; measure the battery on a real 12-hour shift. (6) **Phase 7:** the checklist below; **choose an SMS company** (D-079); when ready set up WhatsApp, Firebase push and browser-alert keys (RUNBOOK "Alerts and messages"). The app needs a **new build** for pushes. (7) **Phase 8:** the checklist below; **send a sample bulk-payment file** from your bank / Orange Money / Afrimoney so the payout sheet can match it exactly (D-092); the guard app needs a **new build** for My Pay and the photo consent card. (8) **Phase 9 reminder:** NFC checkpoints were postponed at your request (D-050). Bring them back up when Phase 9 starts.
+
+---
+
+## Phase 8 — built
+
+**"Done when" (SPEC §18):** "Table-driven payroll tests pass with exact totals; running totals match a full recompute for the seeded month; a guard can read and hear their pay." ✅
+
+- **Payroll table** (`packages/shared/test/payroll.test.ts`): exact take-home to the minor unit for a table of cases (absences, penalties, lateness flat / per-minute / tiered, left early, missed patrols, extra shifts, public holidays, paid and unpaid leave, mid-month salary change and start/end dates, advances in instalments, bonuses, waivers, the deduction cap), plus lines, summary, flags and determinism. A test also fails the build if float maths appears in money or payroll code.
+- **Seeded month** (`packages/db/test/seed-pay.int.test.ts`): the demo seed closes last month; for every guard **running totals = payslip = a fresh full recompute**, to the minor unit, and every payslip's lines add up to its take-home.
+- **Guard reads and hears their pay** (`apps/guard/test/phase8.test.tsx`): My Pay shows the take-home in big numbers and the reasons; 🔊 says "So far in December 2026 you have SLE … Salary … Added … Taken off … Days worked …"; works offline from the last copy; "Ask about my pay" sends the question. API side (`apps/api/test/phase8.int.test.ts`): a guard sees and downloads only their own pay.
+
+**How it works (D-086 … D-097):** every change that affects pay marks that guard's month; the worker works it out again within ~15 s, so the Pay page is always nearly up to date. On payday the office closes the month: a full recompute is compared with the running totals, then payslips are made and the month is locked. Later fixes to a closed month appear as a "Correction" line next month. Clients see their own sites only, with names and clock-in photos unless switched off — and only photos of guards who agreed to the new photo text.
+
+**Database** (`0008_pay.sql`): leave, public holidays, adjustments (advances, loans, uniform, bonuses, corrections; instalments), waivers, pay periods, running totals, the `pay_dirty` outbox and its triggers, payslips (with rules snapshot) and append-only payroll lines, pay questions; payout details and `client_id` on users. All with RLS.
+
+**Worker:** pay tick every 15 s (running totals, corrections for closed months); the daily client report email (checked every 15 min, sent from 07:00 company time).
+
+**API:** `GET /v1/pay/periods/:period` (+ `/preview`, `POST /lock`, `/export?kind=payroll|payout&format=csv|xlsx`), `GET /v1/pay/guards/:id?period=`, leave / holidays / adjustments / waivers / payout details, payslip PDFs, pay questions + answers; `GET /v1/me/pay`, `GET /v1/me/payslips/:id/pdf`, `POST /v1/me/pay/questions`, `POST /v1/me/consents/photo`; `GET /v1/reports/attendance`; `GET /v1/portal/overview | history | issues | report.pdf`. Invitations take a `clientId` for client contacts.
+
+**Admin**
+
+- **Pay** page: month by month, totals, filters (lots taken off / problems / not final), search; **Close month** with the reconciliation and a confirm tick; downloads (payroll, payout sheet; CSV / Excel); guards' questions with an answer box.
+- **A guard's pay:** take-home, salary / added / taken off, every line with **Waive** / Undo, a calendar of the month's shifts, advances / loans / bonuses (add, cancel with a reason), leave (mark, cancel), payout details, payslip PDF.
+- **Reports:** attendance, lateness, patrol % and hours by site, client or guard for any dates; CSV / Excel.
+- **Settings → Public holidays** (replaces the STUB card) and **Settings → Client portal** (names, photos, morning report, payout sheet columns).
+- **Client portal** (`/portal`): who is on duty now with photo, today's numbers, issues, the last 14 days, yesterday's PDF. Client contacts who sign in go straight there. Pay and Reports are hidden from people who cannot use them. Inviting a client viewer asks which client.
+
+**Guard app**
+
+- **My Pay** tab (replaces the STUB): big take-home, salary / added / taken off, days, the reasons, past payslips, **Ask about my pay** and the office's answers; 🔊 reads it out; works offline.
+- **Photo consent v2:** a Home card asks guards to read and agree that clients may see their clock-in photo; new guards agree at set-up. English, French and Krio (DRAFT).
+
+### Phase 8 manual checklist
+
+_On the dev PC: `pnpm dev:services`, `pnpm db:migrate` (adds 0008), a fresh `pnpm db:seed` (it now closes last month — note the client contact email it prints), then `pnpm dev`._
+
+1. Sign in as the demo owner → **Pay**. Last month says **Closed** with totals; open a guard → the lines add up, the advance shows "part 1 of 2". Download **Payroll (Excel)** and **Payout sheet (CSV)** and open them in Excel.
+2. Go to this month: "Estimate" chips. Open a guard → **Waive** a late or absent line with a reason → within ~15 s the Pay list shows the new take-home. **Undo** it.
+3. On the same guard: **Mark leave** for two days next week (Sick) → their booked shifts on those days show "On leave" in Schedule. Cancel the leave → they come back.
+4. Add a **Bonus** of 100 and a **Salary advance** of 300 over 3 months → this month changes; cancel the bonus with a reason.
+5. **Settings → Public holidays:** add a date in this month that a guard works → their pay gets a "Public holiday" line.
+6. **A change to a closed month:** in last month's calendar for a guard, waive an absent day (or change their salary from the 1st of last month) → this month gets a **Correction** line; last month's payslip does not change.
+7. Download a **payslip PDF** and print it.
+8. **Reports:** last 7 days by site, then by guard → Excel.
+9. **Settings → Client portal:** untick "Show clock-in photos" → Save; tick it again. Change the payout columns and amount style → download the payout sheet again.
+10. Sign out → sign in as the **client contact** → you land on **Your sites**: only that client's sites, who is on duty, issues, the last 14 days. Press **Yesterday's report (PDF)**. Try opening `/pay` → you are sent back to the portal.
+11. As the owner: **Settings → Users & roles → Invite person → Client viewer** → it asks for the client.
+12. Sign in as a **supervisor**: no Pay in the menu; Reports shows only their sites.
+13. Worker log (or Mailpit with SMTP): after 07:00 company time each client contact gets "Daily report" once.
+14. _On a real Android phone (new build):_ Home shows the **"We changed who can see your clock-in photo"** card → read and agree. Open **My Pay** → the big number, the reasons; press 🔊 (English, French, Krio). Tap last month under Past payslips. **Ask about my pay** → the question appears on the website's Pay page → answer it → it shows in the app. Turn on airplane mode → My Pay still shows the last copy.
 
 ---
 
@@ -473,10 +523,9 @@ _On the real phone (RUNBOOK §2):_
 
 | Stub                                                          | Where                                             | Real work in                  |
 | ------------------------------------------------------------- | ------------------------------------------------- | ----------------------------- |
-| Demo seed: no clock-in/location history, no closed pay period | `packages/db/src/seed/demo.ts`                    | Phase 8 (pay period)          |
+| Demo seed: no clock-in/location history                       | `packages/db/src/seed/demo.ts`                    | later (simulator covers it)   |
 | k6 load tests (simulator live mode is real)                   | `infra/k6`, `tools/simulator`                     | Phase 10                      |
 | Telemetry exporters (OTel/Sentry)                             | `apps/api/src/telemetry.ts` logs STUB if env set  | Phase 10                      |
-| Client portal page                                            | placeholder with STUB banner                      | Phase 8                       |
 | Platform plans, billing, usage, impersonation                 | not built                                         | Phase 9                       |
 | Play Integrity decoding (no Google project yet)               | `INTEGRITY_PROVIDER=none` → `NoIntegrityVerifier` | founder: RUNBOOK setup        |
 | iPhone safety check (App Attest)                              | `GuardDeviceModule.swift` throws "not available"  | when iPhones are used         |
@@ -484,14 +533,16 @@ _On the real phone (RUNBOOK §2):_
 | NFC checkpoints (incl. NTAG 424 DNA)                          | not built; QR only (D-044, D-050)                 | **Phase 9 — remind founder**  |
 | Krio read-aloud → English voice; Krio text DRAFT              | `apps/guard/src/components/read-aloud-button.tsx` | review before pilot           |
 | Guard app download link in "Send the app"                     | `NEXT_PUBLIC_GUARD_APP_URL`                       | when the APK/Play link exists |
-| Guard app My Pay tab                                          | `apps/guard/app/(tabs)/pay.tsx`                   | Phase 8                       |
-| Settings → Public holidays                                    | card marked "Coming in a later phase (STUB)"      | Phase 8                       |
 | SMS sending (no SMS company chosen)                           | `SMS_PROVIDER=console`; skipped in production     | **founder: choose (D-079)**   |
 | Guard push token without EAS project id                       | app logs `STUB: push not registered`              | founder: RUNBOOK §2.1         |
 | WhatsApp / Firebase push / browser-alert keys                 | console senders until set up                      | founder: RUNBOOK "Alerts"     |
+| Payout file in a bank / Orange Money / Afrimoney format       | simple CSV / Excel only (D-092)                   | **founder: send a sample**    |
+| Payslip and client-report PDFs in French / Krio               | English only (D-094)                              | later                         |
 | Patrols on iPhone                                             | Android only for now (D-051)                      | when iPhones are used         |
 
 ## Known gaps / decisions to revisit
+
+- **Not built in Phase 8:** guards asking for leave in the app (the office marks it), sending payslips by WhatsApp, a per-contact "stop these emails" switch for the daily client report, payslip download inside the guard app (on screen only; the office prints the PDF).
 
 - An access token stays valid up to 15 minutes after a role change or switch-off (sessions are revoked; refresh then fails).
 - The tenant status cache is per API process (15 s), so a suspension takes effect within 15 s.
@@ -570,4 +621,4 @@ _On the real phone (RUNBOOK §2):_
 
 ## Next
 
-Phase 8: payroll, client portal, My Pay (SPEC §18). **Waiting for the founder's OK.**
+Phase 9: platform plans, billing, usage, impersonation (SPEC §18) — and bring back **NFC checkpoints** (D-050). **Waiting for the founder's OK.**

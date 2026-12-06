@@ -242,3 +242,30 @@ If Google is down or the key is wrong, nothing breaks: phones are recorded as "c
 **Message allowance.** WhatsApp + SMS per company per month, default 1,000 (owners are emailed at 80 % and 100 %; SOS always sends). Change it in the platform console → Companies → the number in "Messages / month" (a reason is required and it is audited).
 
 **Proof that ladders fire exactly once.** `pnpm simulate ladders` (needs the demo seed and `pnpm dev`): four simulated guards — late, absent, missed patrols, SOS — over a fast-forwarded 2 hours, including a worker crash and restart; it prints any problem and exits non-zero. It adds rows to the demo company; re-seed afterwards for a clean demo. The same run is `apps/api/test/simulator-ladders.int.test.ts`.
+
+### Pay, payslips and the client portal (Phase 8)
+
+**How pay flows.** Anything that changes pay (a shift result, leave, a holiday, a salary, an advance, a waiver, the pay rules) marks that guard's month in `pay_dirty` (database triggers). The worker's pay tick (every 15 s, BullMQ queue `pay`, job `tick`) works the months out again into `pay_running_totals`, which the Pay page shows. A change to a **closed** month becomes a "Correction" line in the next open month (DECISIONS D-090). The Pay page shows "Updating N people…" while the worker catches up. **The worker must be running** or the Pay page goes stale.
+
+**Closing a month.** Pay → Close month (from the payday set in Settings → Pay rules). The preview compares a full recompute with the running totals; any difference is shown and the recompute wins. Tick "I have checked the totals" → payslips are made and the month is locked (cannot be undone — fixes go into next month). Then the downloads appear: payroll and payout sheet, CSV or Excel. If the close fails half-way nothing is saved (one transaction) — just try again.
+
+**Checks if numbers look wrong.**
+
+- Pay page says "Needs a salary": the guard has no salary in their profile (Staff → guard → Pay tab).
+- "Not final yet" / Estimate: some shifts have no result yet (the guard has not clocked in and the shift is not marked absent, or it has not ended). Shifts still without a result when the month is closed are left out and counted in the preview.
+- A guard's numbers line by line: Pay → click the guard → "How it was worked out" and the calendar.
+- Running totals stuck: `SELECT count(*) FROM pay_dirty;` should go down every 15 s. If not, check the worker log for `pay tick` errors.
+
+**Payout sheet.** Settings → Client portal → Payout sheet: pick the columns, their order and the amount style. **STUB:** the exact bulk-upload format for a bank, Orange Money or Afrimoney is not built yet — send a sample file and it will be added.
+
+**Payslip PDFs.** Made on demand by the API (pdfkit, built-in Helvetica font, English). Nothing to install.
+
+**Client contacts and the portal.**
+
+1. Settings → Users & roles → Invite person → role **Client viewer** → pick the client → Send. They sign in at the normal login page and land on `/portal` (only that client's sites).
+2. Settings → Client portal: show guard names / clock-in photos (both on by default), the morning report on/off and its hour.
+3. Clock-in photos show only for guards who agreed to the new photo text (the guard app asks on Home). A guard who never opens the app again will simply have no photo in the portal.
+
+**Daily client report email.** The worker's `reports` job runs every 15 minutes and, from the chosen hour (default 07:00 company time), emails each client contact with an email address a PDF of yesterday — once per day per contact (`notifications_log`, template `daily_report`). It uses the same `MAIL_PROVIDER` / `SMTP_*` settings as invitations; without them it only prints to the worker log. To stop it for a company: Settings → Client portal → untick the report.
+
+**Demo data.** `pnpm db:seed` now also closes **last month** (payslips for every guard, an advance spread over two months and a bonus), gives guards mobile-money payout details, and adds a client contact (`client@demo.guardops.test`, same password as the demo owner; change with `--client-email`). Use `--no-close-month` to leave last month open.

@@ -25,3 +25,15 @@ What is built today, so this page can be finished in Phase 10:
 - **Who can see it:** people with the live-view permission (owners, admins, operations managers; supervisors only for their own sites). Payroll staff and client viewers cannot.
 - **Presence checks** ("Are you there?" with a selfie) are off unless the company turns them on.
 - **Company switch:** Settings → Shift rules → Tracking can turn tracking off for the whole company; the phones then stop.
+
+## Clock-in photos seen by clients, pay data, the client portal (Phase 8)
+
+What is built today, so this page can be finished in Phase 10:
+
+- **Clients can see clock-in photos.** In the client portal, a client contact sees the name and the clock-in photo of the guards on duty at **their own client's sites only**, unless the company switches names or photos off (Settings → Client portal). Photo links are signed and expire after 10 minutes; photos older than the company's keep-photos period are not shown (DECISIONS D-093).
+- **Guards are told and asked again.** The face-photo consent text (version 2) now says: "The client whose site you guard may also see your clock-in photo and your name. Your company can switch this off." New guards agree to it when they set up the phone. Guards who agreed to version 1 see a "Read and agree" card on Home; **until they agree, clients never see their photo** — the server enforces this. The version and date are stored (`photo_consent_version`, `photo_consent_at`) and the agreement is in the activity log.
+- **What clients never see:** pay, live locations or routes, phone numbers, guards at other clients' sites, internal alert steps.
+- **The daily client report** (a PDF of yesterday, emailed in the morning to each client contact) has guard names (or "Guard 1, Guard 2…" when names are hidden) and **never photos**. The address is stored masked in the message log. To stop it, the company switches it off; a per-contact "stop" switch is not built yet.
+- **Client contacts' own data:** name, email, the client they belong to, sign-in records.
+- **Pay data:** salary history, pay lines, payslips, advances / loans / bonuses, waivers with their reasons, leave, and payout details (mobile money / bank / cash, provider, account number). Only Owner, Admin and Payroll see other people's pay; supervisors and client contacts never do. A guard sees only their own pay — the method and provider, not the stored account number. Payslips and payroll lines are never edited after a month is closed (fixes are separate correction lines). Exports are in the activity log.
+- **Pay questions** a guard sends ("Ask about my pay") are seen by Owner, Admin and Payroll, with the answer.

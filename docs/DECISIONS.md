@@ -425,3 +425,53 @@ Windows wiped the original folder under `INetCache` on 2026-12-02. The repo now 
 ### D-085 · Where alerts show
 
 **Decision.** A new **Alerts** page (menu badge with the number of active alerts; emergencies first and flashing) is the home of every alert: acknowledge, timeline, messages sent and their delivery, resolve with a note, send a replacement; live updates through the existing socket (`live:alerts`). The Patrols page keeps a small "Alerts" tab with patrol alerts only, linking to the Alerts page. Home gains an **Absent** card and a real set-up checklist (`GET /v1/company/setup`); schedule cells show each booking's patrol % so far and "Absent". **Why.** The approved plan; supervisors who already use the Patrols tab keep it.
+
+## Phase 8 · Pay, payslips, reports, client portal (approved by the founder 2026-12-06; built 2026-12-06)
+
+### D-086 · The founder's four choices
+
+**Decision.** (1) **Leave is marked by the office** (no guard leave requests yet). (2) **Payslips are in the guard app and as a PDF** the office can download and print. (3) **Payout is a simple spreadsheet** (CSV or Excel) whose columns the company picks; the exact bank / Orange Money / Afrimoney bulk format waits for a real sample file. (4) **The client portal shows guard names and clock-in photos by default**; the company can switch either off. **Why.** Founder answers to the Phase 8 plan ("approved", 2026-12-06).
+
+### D-087 · Rounding and part months
+
+**Decision.** `payroll.calculatePay` works in bigint minor units only. Every pay line is rounded **half-up to the currency's minor unit on its own**; totals are exact sums of the rounded lines, so a payslip always adds up. Salary and allowances are pro-rated by **calendar days employed at each salary** (a mid-month raise or start/end date splits the month). The daily wage uses the company's method (Settings → Pay rules); a month with no regular shifts (e.g. only extra shifts) falls back to the fixed-days divisor. Public-holiday work pays the holiday multiplier on top; an extra shift not worked costs nothing. The deduction cap (`maxDeductionPercent`) adds a positive **CAP** line so that no more than that share of gross is taken off. **Why.** Spec §11.3; exact, explainable numbers.
+
+### D-088 · Leave
+
+**Decision.** The office marks leave per person (annual, sick, family, unpaid, other). **Unpaid leave is always unpaid**; the other kinds are paid unless the office unticks "paid". Leave cannot overlap the same person's other leave. Booked shifts on those days become **on leave** (shifts already worked are not touched); cancelling the leave puts them back to booked. Leave in a closed month becomes a correction next month (D-090). **Why.** Founder choice (D-086); guard leave requests come later.
+
+### D-089 · Running totals, how shifts count, closing a month
+
+**Decision.** Database triggers mark a guard's month in **`pay_dirty`** whenever something that changes pay changes (bookings, attendance results, leave, holidays, salary, adjustments, waivers, pay rules). The worker drains it every 15 s (500 months per tick) into **`pay_running_totals`** using `computeGuardMonths` — the same function the month close uses, so the two always agree for the same data. How a booking counts: completed → worked; on duty / late → worked once its end has passed; no-show → absent; on leave → paid or unpaid leave; scheduled / confirmed → **not final yet** (left out, the month shows "Estimate"); replaced / cancelled → not counted. A month can be closed **from its payday** (day clamped to the month's last day). Closing shows a preview with the reconciliation against the running totals (match / differ / missing / still updating), needs the "I have checked the totals" tick, then — under an advisory lock — writes payslips (with a snapshot of the rules and staff details) and append-only payroll lines, and **locks** the month. People with no salary get no payslip and are listed. **Why.** Spec §11.4.
+
+### D-090 · Changes to a closed month become corrections
+
+**Decision.** A locked month never changes. When something in it changes, the worker recomputes it **with the payslip's own rules snapshot**; the difference (fresh − paid − corrections already placed) becomes **one** automatic "Correction" adjustment in the **first open month after it** (unique per guard and source month; updated if it changes again, cancelled when the difference goes back to 0). **Why.** Spec §11.4: payslips are final; fixes are visible as their own line.
+
+### D-091 · Adjustments and waivers
+
+**Decision.** The office adds advances, loans, uniform, other deductions, bonuses and one-off allowances, typed in money (decimal text → bigint), optionally spread over up to 24 monthly instalments, never starting in a closed month; cancelling needs a reason. Automatic deductions (absent, late, left early, missed patrols) can be **waived per shift and rule, once, with a reason**: the line stays on the payslip at 0 with the reason and the original amount. Every change is in the activity log. **Why.** Spec §11.3; nothing disappears silently.
+
+### D-092 · Exports and the payout sheet
+
+**Decision.** Payroll and payout downloads (CSV and Excel) exist **only for closed months**, from the payslips. CSV files start with a byte-order mark (Excel opens them correctly) and cells that could be read as formulas are prefixed with `'`. The payout sheet's columns, order and amount style (`2897.92` or `289792`) are set in Settings → Client portal → Payout sheet. Payout details (mobile money / bank / cash, provider, account) are pay data: only Owner, Admin and Payroll see them; a guard sees the method and provider but not the account number. **STUB:** the exact bank / Orange Money / Afrimoney bulk-upload format is not built until the founder sends a sample file. **Why.** D-086; formula-injection safety.
+
+### D-093 · Client portal, client contacts and photo consent v2
+
+**Decision.** A client contact is a `CLIENT_VIEWER` linked to one client (`users.client_id`, picked when inviting); they see **every site of that client** (plus any sites given by hand) and nothing else: who is on duty now (name and clock-in photo unless switched off), today's numbers, the last 14 days, issues in plain words (late, absent, SOS, left the site, patrol missed / issue, wellness missed — no internal steps, no live locations, never pay), and yesterday's report PDF. Photo links are signed and expire after 10 minutes, and only photos still inside the company's keep-photos period are shown. **Photo consent v2:** the face-photo text now says the client may see the clock-in photo (`PHOTO_CONSENT_VERSION = 2`). Guards who agreed to v1 see a "Read and agree" card on Home; **until they agree, clients never see their photo** (enforced by the API). The admin website sends client contacts straight to `/portal`. **Why.** Spec §12.3; D-086; privacy.
+
+### D-094 · PDFs
+
+**Decision.** Payslips and the daily client report are made on the server with **pdfkit, Helvetica, in English** for now (French / Krio PDFs later). Money in PDFs is formatted from bigint minor units. The office downloads any payslip; a guard can download only their own (`/v1/me/payslips/:id/pdf`), though the app shows the payslip on screen instead (no new app library). **Why.** Simple, small, no font files to ship.
+
+### D-095 · Daily client report email
+
+**Decision.** Every morning at **07:00 company time** (Settings → Client portal: on/off and the hour, 05–11) the worker emails each client contact with an email address a PDF of **yesterday** at their client's sites: shifts booked and attended, late, absent, patrol % and issues. Names follow the portal setting ("Guard 1, Guard 2…" when hidden); **photos are never in the PDF**. Each contact gets it at most once per day (`notifications_log` key `daily_report:{user}:{date}`, address stored masked). Without SMTP settings the worker only logs it. Not built: a per-contact "stop these emails" switch (the footer says to ask the security company). **Why.** Spec §12.3.
+
+### D-096 · My Pay in the guard app
+
+**Decision.** The My Pay tab (replacing the Phase 1 STUB) shows the month's take-home in big numbers ("So far this month" + "Not final yet" while open; "You get" + "Final" once closed), salary / added / taken off, days worked, absent and minutes late, the reasons line by line (waived lines say "Forgiven: reason"), past payslips (tap to open that month), and **"Ask about my pay"** (up to 5 questions a day; the Pay page lists open questions and the office answers; the answer shows in the app). 🔊 reads the take-home first, then the rest (Krio in the English voice, D-033). The last copy of each month stays on the phone for use without network. **Why.** Spec §11.5; low-literacy design.
+
+### D-097 · Reports
+
+**Decision.** Money & reports → Reports: attendance for any dates up to a year, grouped by site, client or guard — shifts, worked, absent, on leave, late shifts and minutes, hours worked, patrol % — on screen, CSV or Excel. Needs `reports.read` (Owner, Admin, Supervisor, Payroll); supervisors see only their sites. Each download is in the activity log. Menu items for Pay and Reports are hidden from people without access. **Why.** Spec §12.2.
