@@ -664,7 +664,9 @@
     },
     "onDuty": "On duty",
     "onDutyLate": "On duty · {minutes} min late",
-    "done": "Done"
+    "done": "Done",
+    "absent": "Absent",
+    "patrolPercent": "Patrols done so far"
   },
   "attendance": {
     "none": "No clock-ins yet.",

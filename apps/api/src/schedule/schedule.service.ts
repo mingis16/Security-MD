@@ -11,6 +11,7 @@ import {
   ROSTER_HORIZON_DAYS,
   type RosterTemplateInput,
   type ShiftInput,
+  soFarPercent,
   TenantSettings,
   zonedToUtc,
 } from "@guardops/shared";
@@ -383,9 +384,12 @@ export class ScheduleService {
               isSecondary: asg.isSecondary,
               needsApproval: asg.needsApproval,
               approvedAt: asg.approvedAt,
+              patrolDone: schema.patrolStatus.completedCount,
+              patrolMissed: schema.patrolStatus.missedCount,
             })
             .from(asg)
             .innerJoin(schema.users, eq(schema.users.id, asg.guardId))
+            .leftJoin(schema.patrolStatus, eq(schema.patrolStatus.assignmentId, asg.id))
             .where(
               and(
                 inArray(
@@ -407,7 +411,14 @@ export class ScheduleService {
         posts,
         templates,
         shifts: shifts.map((s) => {
-          const mine = assignments.filter((a) => a.shiftId === s.id);
+          // Patrol % so far on each booking (Phase 7): done ÷ (done + missed); null before any round closed.
+          const mine = assignments
+            .filter((a) => a.shiftId === s.id)
+            .map(({ patrolDone, patrolMissed, ...a }) => ({
+              ...a,
+              patrolPercent:
+                patrolDone === null ? null : soFarPercent(patrolDone, patrolMissed ?? 0),
+            }));
           return {
             id: s.id,
             postId: s.postId,

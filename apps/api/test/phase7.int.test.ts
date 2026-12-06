@@ -515,4 +515,37 @@ describe.skipIf(!dockerAvailable)("Phase 7 alerts API", () => {
     const after = (await api.get(owner, "/v1/live/summary").expect(200)).body.absent as number;
     expect(after).toBe(before + 1);
   });
+
+  it("the schedule grid shows each booking's patrol % so far", async () => {
+    const row = await q(
+      `SELECT a.id, a.guard_id, a.start_at, a.end_at, s.site_id, s.post_id
+         FROM shift_assignments a JOIN shifts s ON s.id = a.shift_id
+        WHERE a.tenant_id = $1 AND a.status NOT IN ('cancelled','replaced','on_leave')
+          AND s.site_id = $2
+          AND NOT EXISTS (SELECT 1 FROM patrol_status p WHERE p.assignment_id = a.id)
+        ORDER BY a.start_at LIMIT 1`,
+      [tenantId, siteA],
+    );
+    const b = row.rows[0];
+    await q(
+      `INSERT INTO patrol_status (assignment_id, tenant_id, guard_id, site_id, post_id, start_at, end_at,
+         interval_min, early_min, grace_min, mode, note_rule, alert_after, slot_count,
+         expected_count, completed_count, on_time_count, missed_count)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,30,5,10,'tick','optional',3,16,16,7,7,3)`,
+      [b.id, tenantId, b.guard_id, b.site_id, b.post_id, b.start_at, b.end_at],
+    );
+    const tz = "Africa/Freetown";
+    const day = new Date(b.start_at).toLocaleDateString("en-CA", { timeZone: tz });
+    const dow = (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7;
+    const monday = new Date(Date.parse(`${day}T12:00:00Z`) - dow * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const week = await api
+      .get(owner, `/v1/schedule/week?siteId=${siteA}&start=${monday}`)
+      .expect(200);
+    const all = week.body.shifts.flatMap(
+      (x: { assignments: { id: string; patrolPercent: number | null }[] }) => x.assignments,
+    );
+    expect(all.find((x: { id: string }) => x.id === b.id).patrolPercent).toBe(70); // 7 ÷ (7 + 3)
+  });
 });

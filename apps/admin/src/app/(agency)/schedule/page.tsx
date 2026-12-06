@@ -27,9 +27,11 @@ import { Input } from "@/components/ui/field";
 import { FormError, FormSuccess } from "@/components/ui/form-error";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
+import { completionTone } from "@/components/patrols/shift-detail";
 import { StatusChip } from "@/components/ui/status-chip";
 import { api, ApiError, errorText } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { cn } from "@/lib/utils";
 
 interface Assignment {
   id: string;
@@ -42,6 +44,8 @@ interface Assignment {
   approvedAt: string | null;
   status?: string;
   lateMinutes?: number | null;
+  /** Patrols done so far on this booking (Phase 7); null before any round closed. */
+  patrolPercent?: number | null;
 }
 
 interface Shift {
@@ -461,6 +465,7 @@ export default function SchedulePage() {
                                             {a.guardName}
                                           </span>
                                           <DutyChip a={a} />
+                                          <PatrolPercent a={a} />
                                           {a.isSecondary ? (
                                             <span className="text-xs text-muted-foreground">
                                               {t("second")}
@@ -868,5 +873,32 @@ function DutyChip({ a }: { a: Assignment }) {
       />
     );
   if (a.status === "completed") return <StatusChip size="sm" status="idle" label={t("done")} />;
+  if (a.status === "no_show") return <StatusChip size="sm" status="danger" label={t("absent")} />;
   return null;
+}
+
+/** Patrol % on a schedule cell (spec §10.6, Phase 7): green ≥ 90, amber 70–89, red below. */
+function PatrolPercent({ a }: { a: Assignment }) {
+  const t = useTranslations("schedule");
+  if (a.patrolPercent === null || a.patrolPercent === undefined) return null;
+  const tone = completionTone(a.patrolPercent);
+  return (
+    <span
+      data-testid="cell-patrol"
+      data-status={tone}
+      title={t("patrolPercent")}
+      className={cn(
+        "text-xs font-semibold tabular-nums",
+        tone === "ok"
+          ? "text-status-ok-fg"
+          : tone === "warn"
+            ? "text-status-warn-fg"
+            : tone === "danger"
+              ? "text-status-danger-fg"
+              : "text-muted-foreground",
+      )}
+    >
+      {a.patrolPercent}%
+    </span>
+  );
 }
