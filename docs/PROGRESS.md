@@ -521,24 +521,24 @@ _On the real phone (RUNBOOK §2):_
 
 ## Stubs (STUB-labelled, visible in UI/logs)
 
-| Stub                                                          | Where                                             | Real work in                  |
-| ------------------------------------------------------------- | ------------------------------------------------- | ----------------------------- |
-| Demo seed: no clock-in/location history                       | `packages/db/src/seed/demo.ts`                    | later (simulator covers it)   |
-| k6 load tests (simulator live mode is real)                   | `infra/k6`, `tools/simulator`                     | Phase 10                      |
-| Telemetry exporters (OTel/Sentry)                             | `apps/api/src/telemetry.ts` logs STUB if env set  | Phase 10                      |
-| Platform plans, billing, usage, impersonation                 | not built                                         | Phase 9                       |
-| Play Integrity decoding (no Google project yet)               | `INTEGRITY_PROVIDER=none` → `NoIntegrityVerifier` | founder: RUNBOOK setup        |
-| iPhone safety check (App Attest)                              | `GuardDeviceModule.swift` throws "not available"  | when iPhones are used         |
-| Automatic face matching                                       | not built; `SELFIE_MISMATCH` reserved             | later (people compare now)    |
-| NFC checkpoints (incl. NTAG 424 DNA)                          | not built; QR only (D-044, D-050)                 | **Phase 9 — remind founder**  |
-| Krio read-aloud → English voice; Krio text DRAFT              | `apps/guard/src/components/read-aloud-button.tsx` | review before pilot           |
-| Guard app download link in "Send the app"                     | `NEXT_PUBLIC_GUARD_APP_URL`                       | when the APK/Play link exists |
-| SMS sending (no SMS company chosen)                           | `SMS_PROVIDER=console`; skipped in production     | **founder: choose (D-079)**   |
-| Guard push token without EAS project id                       | app logs `STUB: push not registered`              | founder: RUNBOOK §2.1         |
-| WhatsApp / Firebase push / browser-alert keys                 | console senders until set up                      | founder: RUNBOOK "Alerts"     |
-| Payout file in a bank / Orange Money / Afrimoney format       | simple CSV / Excel only (D-092)                   | **founder: send a sample**    |
-| Payslip and client-report PDFs in French / Krio               | English only (D-094)                              | later                         |
-| Patrols on iPhone                                             | Android only for now (D-051)                      | when iPhones are used         |
+| Stub                                                    | Where                                             | Real work in                  |
+| ------------------------------------------------------- | ------------------------------------------------- | ----------------------------- |
+| Demo seed: no clock-in/location history                 | `packages/db/src/seed/demo.ts`                    | later (simulator covers it)   |
+| k6 load tests (simulator live mode is real)             | `infra/k6`, `tools/simulator`                     | Phase 10                      |
+| Telemetry exporters (OTel/Sentry)                       | `apps/api/src/telemetry.ts` logs STUB if env set  | Phase 10                      |
+| Platform plans, billing, usage, impersonation           | not built                                         | Phase 9                       |
+| Play Integrity decoding (no Google project yet)         | `INTEGRITY_PROVIDER=none` → `NoIntegrityVerifier` | founder: RUNBOOK setup        |
+| iPhone safety check (App Attest)                        | `GuardDeviceModule.swift` throws "not available"  | when iPhones are used         |
+| Automatic face matching                                 | not built; `SELFIE_MISMATCH` reserved             | later (people compare now)    |
+| NFC checkpoints (incl. NTAG 424 DNA)                    | not built; QR only (D-044, D-050)                 | **Phase 9 — remind founder**  |
+| Krio read-aloud → English voice; Krio text DRAFT        | `apps/guard/src/components/read-aloud-button.tsx` | review before pilot           |
+| Guard app download link in "Send the app"               | `NEXT_PUBLIC_GUARD_APP_URL`                       | when the APK/Play link exists |
+| SMS sending (no SMS company chosen)                     | `SMS_PROVIDER=console`; skipped in production     | **founder: choose (D-079)**   |
+| Guard push token without EAS project id                 | app logs `STUB: push not registered`              | founder: RUNBOOK §2.1         |
+| WhatsApp / Firebase push / browser-alert keys           | console senders until set up                      | founder: RUNBOOK "Alerts"     |
+| Payout file in a bank / Orange Money / Afrimoney format | simple CSV / Excel only (D-092)                   | **founder: send a sample**    |
+| Payslip and client-report PDFs in French / Krio         | English only (D-094)                              | later                         |
+| Patrols on iPhone                                       | Android only for now (D-051)                      | when iPhones are used         |
 
 ## Known gaps / decisions to revisit
 
