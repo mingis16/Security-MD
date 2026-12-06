@@ -328,7 +328,11 @@
       "past_due": "Payment late",
       "suspended": "Paused",
       "archived": "Closed"
-    }
+    },
+    "quota": "Messages / month",
+    "quotaPrompt": "WhatsApp + SMS allowed each month for {name} (SOS always sends):",
+    "quotaInvalid": "Please type a whole number, 0 or more.",
+    "quotaChange": "Change the monthly message allowance for {name}"
   },
   "sites": {
     "title": "Sites",

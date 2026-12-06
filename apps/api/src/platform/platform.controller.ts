@@ -33,6 +33,7 @@ import {
   CreateTenantRequest,
   ListTenantsQuery,
   PlatformTenantsService,
+  SetMessageQuotaRequest,
   SetStatusRequest,
 } from "./platform-tenants.service.js";
 
@@ -164,5 +165,22 @@ export class PlatformTenantsController {
     @ReqCtx() ctx: RequestCtx,
   ) {
     return this.tenants.setStatus(p, z.uuid().parse(id), SetStatusRequest.parse(body), ctx);
+  }
+
+  @Post(":id/message-quota")
+  @HttpCode(200)
+  @Requires("platform.tenants.write")
+  setMessageQuota(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @Body() body: unknown,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
+    return this.tenants.setMessageQuota(
+      p,
+      z.uuid().parse(id),
+      SetMessageQuotaRequest.parse(body),
+      ctx,
+    );
   }
 }

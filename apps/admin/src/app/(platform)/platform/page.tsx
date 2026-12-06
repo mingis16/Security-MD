@@ -26,6 +26,8 @@ interface TenantRow {
   createdAt: string;
   lastActivityAt: string | null;
   onboardingCompletedAt: string | null;
+  /** WhatsApp + SMS allowance per month (Phase 7). */
+  messageQuotaMonthly: number;
 }
 
 const STATUS_UI: Record<TenantStatus, UiStatus> = {
@@ -192,6 +194,27 @@ export default function PlatformCompaniesPage() {
     }
   }
 
+  async function setQuota(row: TenantRow) {
+    const raw = window.prompt(
+      t("platform.quotaPrompt", { name: row.name }),
+      String(row.messageQuotaMonthly),
+    );
+    if (raw === null) return;
+    const n = Number(raw.trim());
+    if (!Number.isInteger(n) || n < 0) return setError(t("platform.quotaInvalid"));
+    const reason = window.prompt(t("platform.reason"));
+    if (!reason || reason.trim().length < 3) return;
+    try {
+      await api(`/v1/platform/tenants/${row.id}/message-quota`, {
+        method: "POST",
+        body: { messageQuotaMonthly: n, reason },
+      });
+      await load();
+    } catch (err) {
+      setError(errorText(err, t("common.error"), t("common.offline")));
+    }
+  }
+
   return (
     <main className="mx-auto w-full max-w-6xl p-4 lg:p-8">
       <header className="mb-6 flex items-center justify-between gap-3">
@@ -278,6 +301,7 @@ export default function PlatformCompaniesPage() {
                 <th className="px-4 py-3 font-semibold">{t("users.status")}</th>
                 <th className="px-4 py-3 text-right font-semibold">{t("platform.staff")}</th>
                 <th className="px-4 py-3 text-right font-semibold">{t("platform.guards")}</th>
+                <th className="px-4 py-3 text-right font-semibold">{t("platform.quota")}</th>
                 <th className="px-4 py-3 font-semibold">{t("platform.lastActivity")}</th>
                 <th className="px-4 py-3" />
               </tr>
@@ -301,6 +325,20 @@ export default function PlatformCompaniesPage() {
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">{r.staff}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{r.guards}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">
+                    {canWrite ? (
+                      <button
+                        type="button"
+                        className="font-medium text-primary underline"
+                        aria-label={t("platform.quotaChange", { name: r.name })}
+                        onClick={() => void setQuota(r)}
+                      >
+                        {format.number(r.messageQuotaMonthly)}
+                      </button>
+                    ) : (
+                      format.number(r.messageQuotaMonthly)
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-muted-foreground">
                     {r.lastActivityAt ? format.relativeTime(new Date(r.lastActivityAt)) : "—"}
                   </td>

@@ -27,6 +27,12 @@ export const SetStatusRequest = z.object({
   reason: z.string().trim().min(3).max(500),
 });
 
+/** The company's monthly WhatsApp + SMS allowance (spec §14 quotas; SOS always sends). */
+export const SetMessageQuotaRequest = z.object({
+  messageQuotaMonthly: z.number().int().min(0).max(1_000_000),
+  reason: z.string().trim().min(3).max(500),
+});
+
 export const ListTenantsQuery = z.object({
   q: z.string().trim().max(100).optional(),
   status: TenantStatus.optional(),
@@ -84,6 +90,7 @@ export class PlatformTenantsService {
             trialEndsAt: t.trialEndsAt,
             onboardingCompletedAt: t.onboardingCompletedAt,
             createdAt: t.createdAt,
+            messageQuotaMonthly: t.messageQuotaMonthly,
             staff: sql<number>`(select count(*)::int from users u where u.tenant_id = ${t.id} and u.role <> 'GUARD' and u.deleted_at is null)`,
             guards: sql<number>`(select count(*)::int from users u where u.tenant_id = ${t.id} and u.role = 'GUARD' and u.deleted_at is null)`,
             lastActivityAt: sql<Date | null>`(select max(a.created_at) from audit_logs a where a.tenant_id = ${t.id})`,
@@ -214,5 +221,49 @@ export class PlatformTenantsService {
     );
     this.tenantDb.forgetStatus(tenantId);
     return result;
+  }
+
+  /** Change a company's monthly WhatsApp + SMS allowance. Recorded in both audit logs. */
+  async setMessageQuota(
+    p: Principal,
+    tenantId: string,
+    input: z.infer<typeof SetMessageQuotaRequest>,
+    ctx: RequestCtx,
+  ) {
+    return this.db.run(
+      {
+        actor: actor(p),
+        action: "platform.tenant_message_quota_changed",
+        targetTenantId: tenantId,
+        targetType: "tenant",
+        targetId: tenantId,
+        reason: input.reason,
+        data: { to: input.messageQuotaMonthly },
+        ctx,
+      },
+      async (tx) => {
+        const [before] = await tx
+          .select({ cap: schema.tenants.messageQuotaMonthly })
+          .from(schema.tenants)
+          .where(and(eq(schema.tenants.id, tenantId), isNull(schema.tenants.deletedAt)));
+        if (!before) throw new AppProblem("NOT_FOUND");
+        if (before.cap !== input.messageQuotaMonthly) {
+          await tx
+            .update(schema.tenants)
+            .set({ messageQuotaMonthly: input.messageQuotaMonthly })
+            .where(eq(schema.tenants.id, tenantId));
+          await this.audit.record(tx, {
+            tenantId,
+            actor: actor(p),
+            action: "company.message_quota_changed",
+            targetType: "company",
+            targetId: tenantId,
+            data: { from: before.cap, to: input.messageQuotaMonthly, reason: input.reason },
+            ctx,
+          });
+        }
+        return { id: tenantId, messageQuotaMonthly: input.messageQuotaMonthly };
+      },
+    );
   }
 }
