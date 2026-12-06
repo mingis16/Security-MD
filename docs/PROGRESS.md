@@ -454,19 +454,20 @@ _On the real phone (RUNBOOK §2):_
 
 ## Verification status (what actually ran)
 
-| Check                                                                                                                                           | Where     | Result                                                                               |
-| ----------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------ |
-| `pnpm format:check`, `lint`, `typecheck` (all turbo tasks) — phase-6                                                                            | dev PC    | ✅ 2026-12-06                                                                        |
-| Unit tests (shared 171 · api 65 · admin 52 · guard 56 · ui-tokens 14 · db 11 · worker 5)                                                        | dev PC    | ✅ 2026-12-06                                                                        |
-| `next build` (admin, incl. `/live-map`, `/today`)                                                                                               | dev PC    | ✅ 2026-12-06                                                                        |
-| Integration (Testcontainers): DB 237 + API 121 tests, incl. **1,000-guard live map latency** (p95 1.5 s) and the simulator against the real API | dev PC    | ✅ 2026-12-06                                                                        |
-| CI on `phase-6`                                                                                                                                 | GitHub CI | ✅ run 47649113085 (commit 0ae7fd6)                                                  |
-| Phase 5: CI run 47526770758 (commit 997adf5) ✅ — DB 202 + API 103 integration, 1,000-guard patrol simulation                                   |           |                                                                                      |
-| Phase 4: CI run 47498369357 (commit e955ea4) ✅                                                                                                 |           |                                                                                      |
-| Phase 3: CI run 47491771499 (commit 1adda85) ✅                                                                                                 |           |                                                                                      |
-| Guard native module (Kotlin/Swift) compiled                                                                                                     | EAS       | ⏳ first EAS build, or a local APK once the Android SDK install finishes (slow line) |
-| Real phone, airplane mode, 5-guard usability session                                                                                            | founder   | ⏳                                                                                   |
-| Phase 2: CI run 47297303821 (commit 31dec0b) ✅ · local integration 2026-12-04 ✅                                                               |           |                                                                                      |
+| Check                                                                                                                           | Where     | Result                                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------ |
+| `pnpm format:check`, `lint`, `typecheck` (all turbo tasks) — phase-7                                                            | dev PC    | ✅ 2026-12-06                                                                        |
+| Unit tests (shared 183 · api 65 · admin 59 · guard 64 · ui-tokens 14 · worker 13 · db 11)                                       | dev PC    | ✅ 2026-12-06                                                                        |
+| `next build` (admin, incl. `/alerts`, `/settings/alerts`, `/settings/notifications`)                                            | dev PC    | ✅ 2026-12-06                                                                        |
+| Integration (Testcontainers): DB 263 + API 142 tests, incl. the **ladders simulator** (each step exactly once, crash + restart) | dev PC    | ✅ 2026-12-06                                                                        |
+| CI on `phase-7`                                                                                                                 | GitHub CI | see hand-off                                                                         |
+| Phase 6: CI run 47649113085 (commit 0ae7fd6) ✅ — 1,000-guard live map p95 1.5 s                                                |           |                                                                                      |
+| Phase 5: CI run 47526770758 (commit 997adf5) ✅ — DB 202 + API 103 integration, 1,000-guard patrol simulation                   |           |                                                                                      |
+| Phase 4: CI run 47498369357 (commit e955ea4) ✅                                                                                 |           |                                                                                      |
+| Phase 3: CI run 47491771499 (commit 1adda85) ✅                                                                                 |           |                                                                                      |
+| Guard native module (Kotlin/Swift) compiled                                                                                     | EAS       | ⏳ first EAS build, or a local APK once the Android SDK install finishes (slow line) |
+| Real phone, airplane mode, 5-guard usability session                                                                            | founder   | ⏳                                                                                   |
+| Phase 2: CI run 47297303821 (commit 31dec0b) ✅ · local integration 2026-12-04 ✅                                               |           |                                                                                      |
 
 ## Stubs (STUB-labelled, visible in UI/logs)
 
