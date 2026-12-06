@@ -123,6 +123,30 @@ export const AttendanceSettings = z.object({
   reviewSamplePercent: int(0, 100).default(5),
 });
 
+/**
+ * Live tracking during shifts (spec §9.7, §12.1; Phase 6). Location is only ever recorded between
+ * clock-in and clock-out; "left site" uses `shiftRules.leaveSiteGraceMinutes`.
+ */
+export const TrackingSettings = z.object({
+  /** Off ⇒ the app never starts tracking and the server refuses location points. */
+  enabled: z.boolean().default(true),
+  /** How often the phone sends its saved points (it sends at once when the guard leaves the site). */
+  uploadEverySeconds: int(60, 300).default(120),
+  /** No points for this long ⇒ "tracking lost" (amber), kept separate from "left site" (red). */
+  trackingLostMinutes: int(5, 60).default(10),
+  /** The phone warns the guard ("You are outside your site") during the grace time. */
+  warnGuardOutside: z.boolean().default(true),
+  /** Random "Are you there?" checks with a photo (§9.7, optional; DECISIONS D-066). */
+  presenceChecks: z
+    .object({
+      enabled: z.boolean().default(false),
+      perShift: int(1, 6).default(2),
+      answerMinutes: int(2, 10).default(3),
+    })
+    .prefault({}),
+});
+export type TrackingSettings = z.infer<typeof TrackingSettings>;
+
 export const TenantSettings = z.object({
   version: z.literal(1).default(1),
   workTypes: z.array(WorkType).min(1).max(3).default(["static"]),
@@ -132,6 +156,7 @@ export const TenantSettings = z.object({
   patrols: PatrolSettings.prefault({}),
   pay: PayRules.prefault({}),
   attendance: AttendanceSettings.prefault({}),
+  tracking: TrackingSettings.prefault({}),
 });
 export type TenantSettings = z.infer<typeof TenantSettings>;
 export type TenantSettingsInput = z.input<typeof TenantSettings>;

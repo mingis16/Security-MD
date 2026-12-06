@@ -14,4 +14,5 @@ export * from "./jobs";
 export * from "./attendance";
 export * from "./effective-attendance";
 export * from "./patrol";
+export * from "./tracking";
 export * as payroll from "./payroll";

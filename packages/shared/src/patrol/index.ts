@@ -319,7 +319,14 @@ export interface PatrolIssueItem {
   voiceSeconds: number | null;
 }
 
-export const ALERT_KINDS = ["patrol_missed", "patrol_issue"] as const;
+/** Alert kinds. Phase 5: patrols; Phase 6: live tracking (left site, tracking lost, presence check missed). */
+export const ALERT_KINDS = [
+  "patrol_missed",
+  "patrol_issue",
+  "left_site",
+  "tracking_lost",
+  "presence_missed",
+] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 
 export interface AlertView {

@@ -13,8 +13,17 @@ import { z } from "zod";
 import { PatrolPayload } from "./patrol";
 import { Lat, Lon, type GeoPolygon, type Position } from "./sites";
 
-/** Event types the guard app can send in Phase 3. The rest of ATTENDANCE_EVENT_TYPES come later. */
-export const GUARD_EVENT_TYPES = ["CLOCK_IN", "CLOCK_OUT", "SOS", "PATROL"] as const;
+/**
+ * Event types the guard app can send (Phase 3: clock + SOS; Phase 5: PATROL; Phase 6: PRESENCE_CHECK,
+ * the answer to a random "Are you there?" check). Zone and tracking events are worked out by the server.
+ */
+export const GUARD_EVENT_TYPES = [
+  "CLOCK_IN",
+  "CLOCK_OUT",
+  "SOS",
+  "PATROL",
+  "PRESENCE_CHECK",
+] as const;
 export const GuardEventType = z.enum(GUARD_EVENT_TYPES);
 export type GuardEventType = z.infer<typeof GuardEventType>;
 
@@ -77,10 +86,16 @@ export const GuardEventPayload = z
       .optional(),
     /** PATROL only (Phase 5, spec §10): the quick report, checkpoint scans, optional photo / voice. */
     patrol: PatrolPayload.nullable().optional(),
+    /** PRESENCE_CHECK only (Phase 6, spec §9.7): which check this answers. */
+    presence: z.object({ checkId: z.uuid() }).nullable().optional(),
   })
   .refine((e) => (e.type === "PATROL") === !!e.patrol, {
     message: "Patrol details belong to PATROL events only, and PATROL events need them",
     path: ["patrol"],
+  })
+  .refine((e) => (e.type === "PRESENCE_CHECK") === !!e.presence, {
+    message: "Presence check details belong to PRESENCE_CHECK events only, and they need them",
+    path: ["presence"],
   });
 export type GuardEventPayload = z.infer<typeof GuardEventPayload>;
 
