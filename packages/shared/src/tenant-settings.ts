@@ -148,6 +148,50 @@ export const TrackingSettings = z.object({
 });
 export type TrackingSettings = z.infer<typeof TrackingSettings>;
 
+/** Columns a payout sheet can have (spec §11.5); the bank / mobile-money file layout comes later. */
+export const PAYOUT_COLUMNS = [
+  "badge",
+  "name",
+  "phone",
+  "method",
+  "provider",
+  "account",
+  "amount",
+  "currency",
+  "site",
+  "period",
+] as const;
+export type PayoutColumn = (typeof PAYOUT_COLUMNS)[number];
+
+export const PayoutSheetSettings = z.object({
+  columns: z
+    .array(z.enum(PAYOUT_COLUMNS))
+    .min(1)
+    .max(PAYOUT_COLUMNS.length)
+    .refine((c) => new Set(c).size === c.length, "Each column once")
+    .default(["badge", "name", "phone", "provider", "account", "amount", "currency"]),
+  /** Amounts in major units with decimals ("2897.92") or whole minor units ("289792"). */
+  amountAs: z.enum(["major", "minor"]).default("major"),
+});
+export type PayoutSheetSettings = z.infer<typeof PayoutSheetSettings>;
+
+/**
+ * Client portal (spec §12.3; Phase 8, D-093). Names and clock-in photos are shown by default — the
+ * founder's choice — and the company can switch either off. Guards are told in the photo consent.
+ */
+export const PortalSettings = z.object({
+  showGuardNames: z.boolean().default(true),
+  showPhotos: z.boolean().default(true),
+  /** A PDF of yesterday, emailed to each client contact in the morning (company time). */
+  dailyReport: z
+    .object({
+      enabled: z.boolean().default(true),
+      hour: int(5, 11).default(7),
+    })
+    .prefault({}),
+});
+export type PortalSettings = z.infer<typeof PortalSettings>;
+
 export const TenantSettings = z.object({
   version: z.literal(1).default(1),
   workTypes: z.array(WorkType).min(1).max(3).default(["static"]),
@@ -159,6 +203,8 @@ export const TenantSettings = z.object({
   attendance: AttendanceSettings.prefault({}),
   tracking: TrackingSettings.prefault({}),
   alerts: AlertSettings.prefault({}),
+  payout: PayoutSheetSettings.prefault({}),
+  portal: PortalSettings.prefault({}),
 });
 export type TenantSettings = z.infer<typeof TenantSettings>;
 export type TenantSettingsInput = z.input<typeof TenantSettings>;

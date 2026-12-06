@@ -23,7 +23,15 @@ export class SiteScope {
       .select({ siteId: schema.userSiteScopes.siteId })
       .from(schema.userSiteScopes)
       .where(eq(schema.userSiteScopes.userId, p.userId));
-    return rows.map((r) => r.siteId);
+    const ids = new Set(rows.map((r) => r.siteId));
+    if (p.role === "CLIENT_VIEWER") {
+      // A client contact sees every site of their client (D-093), plus any given by hand.
+      const own = await tx.execute<{ id: string }>(sql`
+        SELECT s.id FROM ${schema.sites} s JOIN ${schema.users} u ON u.client_id = s.client_id
+         WHERE u.id = ${p.userId}::uuid AND s.deleted_at IS NULL`);
+      for (const r of own.rows) ids.add(r.id);
+    }
+    return [...ids];
   }
 
   /** A WHERE condition on a site-id column, or undefined when everything is visible. */

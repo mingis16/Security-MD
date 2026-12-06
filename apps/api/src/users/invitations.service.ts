@@ -66,6 +66,7 @@ export class InvitationsService {
       role: InvitableRole;
       invitedBy: string | null;
       byPlatform: boolean;
+      clientId?: string | null;
     },
   ): Promise<CreatedInvite> {
     const id = newId();
@@ -93,6 +94,7 @@ export class InvitationsService {
       invitedBy: a.invitedBy,
       invitedByPlatform: a.byPlatform,
       expiresAt,
+      clientId: a.role === "CLIENT_VIEWER" ? (a.clientId ?? null) : null,
     });
     return { id, token, email: a.email, fullName: a.fullName, role: a.role, expiresAt };
   }
@@ -196,6 +198,7 @@ export class InvitationsService {
           email: i.email,
           passwordHash,
           status: "active",
+          clientId: i.role === "CLIENT_VIEWER" ? i.clientId : null,
         });
         await tx.insert(schema.authLookups).values({
           kind: "email",

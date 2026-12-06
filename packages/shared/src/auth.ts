@@ -50,6 +50,8 @@ export const InviteRequest = z.object({
   email: Email,
   fullName: z.string().trim().min(2).max(120),
   role: z.enum(INVITABLE_ROLES),
+  /** Client contacts (CLIENT_VIEWER): the client whose sites they see in the portal (Phase 8). */
+  clientId: z.uuid().nullish(),
 });
 export type InviteRequest = z.infer<typeof InviteRequest>;
 

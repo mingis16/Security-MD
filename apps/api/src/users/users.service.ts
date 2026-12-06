@@ -7,6 +7,7 @@ import { AuditService } from "../audit/audit.service.js";
 import type { RequestCtx, TenantPrincipal } from "../auth/principal.js";
 import { SessionsService } from "../auth/sessions.service.js";
 import { AppProblem } from "../common/problem.filter.js";
+import { fieldError } from "../common/validation.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
 import { InvitationsService } from "./invitations.service.js";
 
@@ -102,7 +103,15 @@ export class UsersService {
   async invite(p: TenantPrincipal, input: InviteRequest, ctx: RequestCtx) {
     if (!canAssignRole(p.role, input.role)) throw new AppProblem("FORBIDDEN");
     await this.invitations.assertEmailFree(input.email);
+    const clientId = input.role === "CLIENT_VIEWER" ? (input.clientId ?? null) : null;
     const { invite, companyName } = await this.tenantDb.run(p.tenantId, async (tx) => {
+      if (clientId) {
+        const [c] = await tx
+          .select({ id: schema.clients.id })
+          .from(schema.clients)
+          .where(and(eq(schema.clients.id, clientId), isNull(schema.clients.deletedAt)));
+        if (!c) throw fieldError(["clientId"], "Pick a client from the list");
+      }
       const [t] = await tx.select({ name: schema.tenants.name }).from(schema.tenants);
       const invite = await this.invitations.createInTx(tx, {
         tenantId: p.tenantId,
@@ -111,6 +120,7 @@ export class UsersService {
         role: input.role,
         invitedBy: p.userId,
         byPlatform: false,
+        clientId,
       });
       await this.audit.record(tx, {
         tenantId: p.tenantId,
@@ -118,7 +128,7 @@ export class UsersService {
         action: "user.invited",
         targetType: "invitation",
         targetId: invite.id,
-        data: { email: input.email, role: input.role, fullName: input.fullName },
+        data: { email: input.email, role: input.role, fullName: input.fullName, clientId },
         ctx,
       });
       return { invite, companyName: t?.name ?? "" };
@@ -146,6 +156,7 @@ export class UsersService {
         role: old.role,
         invitedBy: p.userId,
         byPlatform: false,
+        clientId: old.clientId,
       });
       await this.audit.record(tx, {
         tenantId: p.tenantId,
