@@ -120,14 +120,8 @@ export class PatrolProcessor extends WorkerHost {
           r.alerts.push(...b.alerts);
           if (b.checked + b.failed < SWEEP_BATCH || Date.now() - started > 45_000) break;
         }
-        for (const a of r.alerts) {
-          // STUB: real push to the site's managers arrives with the alert ladder in Phase 7. The
-          // alert row is already stored and shows in the admin app.
-          this.logger.warn(
-            { tenantId: a.tenantId, guardId: a.guardId, siteId: a.siteId, streak: a.streak },
-            "STUB push: missed patrols",
-          );
-        }
+        // New alert rows are due at once: the alert scheduler (alerts.processor) tells people within
+        // a minute, following the company's "patrol missed" ladder.
         if (r.checked || r.failed)
           this.logger.log({ ...r, alerts: r.alerts.length }, "patrol sweep");
         return { ...r, alerts: r.alerts.length };

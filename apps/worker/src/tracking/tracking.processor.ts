@@ -58,12 +58,12 @@ export const livePipelineProvider: Provider = {
   useFactory: () => new LivePipeline(loadWorkerEnv().REDIS_URL),
 };
 
-/** STUB: real pushes to managers arrive with the alert ladder in Phase 7; the alert row is stored. */
-export function logStubPushes(logger: Logger, alerts: readonly TrackingAlert[]): void {
+/** New alert rows are due at once: the alert scheduler tells people within a minute (Phase 7). */
+export function logAlerts(logger: Logger, alerts: readonly TrackingAlert[]): void {
   for (const a of alerts)
-    logger.warn(
+    logger.log(
       { tenantId: a.tenantId, kind: a.kind, guardId: a.guardId, siteId: a.siteId },
-      `STUB push: ${a.kind}`,
+      "alert raised",
     );
 }
 
@@ -93,7 +93,7 @@ export class PingIngestService implements OnApplicationBootstrap, OnApplicationS
       {
         consumer: `${hostname()}-${process.pid}`,
         onError: (err, what) => this.logger.warn({ err: err.message }, `live pipeline: ${what}`),
-        onChanges: (c) => logStubPushes(this.logger, c.alerts),
+        onChanges: (c) => logAlerts(this.logger, c.alerts),
       },
     );
     this.consumer = consumer;
@@ -176,7 +176,7 @@ export class TrackingProcessor extends WorkerHost {
           await this.pipe.publisher.publish(r, Date.now(), (err, what) =>
             this.logger.warn({ err: err.message }, `presence sweep: ${what}`),
           );
-          logStubPushes(this.logger, r.alerts);
+          logAlerts(this.logger, r.alerts);
           checked += r.checked;
           failed += r.failed;
           alerts += r.alerts.length;

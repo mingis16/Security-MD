@@ -31,12 +31,13 @@ import {
   type Recipient,
   type RecipientGroup,
   renderDigest,
+  renderGuardPush,
   renderNotice,
   renderSystem,
   type RenderedNotice,
   type ShiftRules,
   type StaffChannel,
-  type TenantSettings,
+  TenantSettings,
   type WellnessSettings,
 } from "@guardops/shared";
 import { and, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
@@ -323,6 +324,8 @@ export interface DueNotice {
   /** Step number for de-duplication (ladder index, then ladder length + repeat number). */
   step: number;
   emergency: boolean;
+  /** For the live "alerts changed" event: supervisors only hear about their own sites. */
+  siteId: string | null;
   userIds: string[];
   facts: NoticeFacts;
 }
@@ -476,6 +479,7 @@ export async function advanceDueAlerts(
       kind: a.kind,
       step: stepNo,
       emergency: EMERGENCY_KINDS.has(a.kind),
+      siteId: a.siteId,
       userIds,
       facts: {
         alertId: a.id,
@@ -564,6 +568,8 @@ export interface Outgoing {
   to: string;
   webPush?: RecipientWithAddress["webPush"];
   emergency: boolean;
+  /** The person's language (WhatsApp picks the template language from it). */
+  locale: string;
 }
 
 export function monthStart(now: Date): Date {
@@ -709,6 +715,7 @@ export async function queueNotifications(
       to: addressFor(g.r, g.channel) ?? "",
       webPush: g.channel === "webpush" ? g.r.webPush : undefined,
       emergency: g.emergency,
+      locale: g.r.locale,
     });
   }
 
@@ -761,6 +768,7 @@ async function quotaNotices(
         message: renderSystem(key, o.locale, { used: after, cap }),
         to: o.email,
         emergency: false,
+        locale: o.locale,
       });
     }
   }
@@ -888,6 +896,7 @@ export async function fallbackFor(
     ),
     to,
     emergency,
+    locale: r.locale,
   };
 }
 
@@ -948,6 +957,7 @@ export async function pendingOutgoing(tx: Tx, now: Date): Promise<Outgoing[]> {
       to,
       webPush: row.channel === "webpush" ? r.webPush : undefined,
       emergency: EMERGENCY_KINDS.has(f.kind),
+      locale: r.locale,
     });
   }
   return out;
@@ -980,4 +990,180 @@ export async function runAlertTick(
     skipped: queued.skipped,
     quota: queued.quota,
   };
+}
+
+// ── outside the ladders: guard pushes, test messages, delivery reports ─────────────────────────
+
+/** The company's settings with every default filled in. */
+export async function tenantSettings(tx: Tx, tenantId: string): Promise<TenantSettings> {
+  const [t] = await tx
+    .select({ settings: tenants.settings })
+    .from(tenants)
+    .where(eq(tenants.id, tenantId));
+  return TenantSettings.parse(t?.settings ?? {});
+}
+
+/**
+ * App pushes to guards (shift changes, open shifts, "help is coming"…). One log row per guard; `key`
+ * (the job id) makes a retried job tell nobody twice. Guards without a push token get a skipped row,
+ * so the admin can see why nothing arrived.
+ */
+export async function queueGuardPush(
+  tx: Tx,
+  tenantId: string,
+  p: { key: string; userIds: string[]; kind: string; data: Record<string, string> },
+  available: ChannelAvailability,
+  now: Date,
+): Promise<Outgoing[]> {
+  const people = await loadRecipients(tx, p.userIds);
+  const out: Outgoing[] = [];
+  for (const id of p.userIds) {
+    const r = people.get(id);
+    if (!r) continue;
+    const to = available.push ? r.pushToken : null;
+    const ins = await tx
+      .insert(notificationsLog)
+      .values({
+        id: newId(),
+        tenantId,
+        createdAt: now,
+        userId: id,
+        channel: "push",
+        template: `guard:${p.kind}`,
+        dedupKey: `g:${p.key}:${id}`,
+        toMasked: "push",
+        ...(to
+          ? {}
+          : {
+              status: "skipped" as const,
+              skipReason: available.push ? "no_push_token" : "push_not_set_up",
+            }),
+      })
+      .onConflictDoNothing()
+      .returning({ id: notificationsLog.id });
+    if (!ins.length || !to) continue;
+    out.push({
+      digestId: newId(),
+      logIds: [ins[0]!.id],
+      userId: id,
+      channel: "push",
+      message: renderGuardPush(p.kind, r.locale, p.data),
+      to,
+      emergency: p.kind === "sos_seen",
+      locale: r.locale,
+    });
+  }
+  return out;
+}
+
+/**
+ * "Send me a test message": one message on every channel this person can get. Test WhatsApp/SMS count
+ * towards the allowance like any other (and are refused once it is used up).
+ */
+export async function queueTestMessage(
+  tx: Tx,
+  tenantId: string,
+  userId: string,
+  key: string,
+  available: ChannelAvailability,
+  now: Date,
+): Promise<Outgoing[]> {
+  const r = (await loadRecipients(tx, [userId])).get(userId);
+  if (!r) return [];
+  const [t] = await tx
+    .select({ cap: tenants.messageQuotaMonthly })
+    .from(tenants)
+    .where(eq(tenants.id, tenantId));
+  const q = quotaState(await messagesUsed(tx, now), t?.cap ?? 0);
+  const plan = planChannels(r, available, { emergency: false, quotaLeft: q.left });
+  const out: Outgoing[] = [];
+  for (const channel of [...plan.primary, ...plan.extra]) {
+    const to = addressFor(r, channel);
+    if (!to) continue;
+    const ins = await tx
+      .insert(notificationsLog)
+      .values({
+        id: newId(),
+        tenantId,
+        createdAt: now,
+        userId,
+        channel,
+        template: "test",
+        dedupKey: `t:${key}:${channel}`,
+        toMasked: maskAddress(channel, to),
+        billable: PAID_CHANNELS.has(channel),
+      })
+      .onConflictDoNothing()
+      .returning({ id: notificationsLog.id });
+    if (!ins.length) continue;
+    out.push({
+      digestId: newId(),
+      logIds: [ins[0]!.id],
+      userId,
+      channel,
+      message: renderSystem("test", r.locale, { channel }),
+      to,
+      webPush: channel === "webpush" ? r.webPush : undefined,
+      emergency: false,
+      locale: r.locale,
+    });
+  }
+  return out;
+}
+
+/** Browser subscriptions the push service says are gone (404/410) are removed. */
+export async function pruneWebPush(tx: Tx, ids: string[]) {
+  if (ids.length)
+    await tx.delete(webPushSubscriptions).where(inArray(webPushSubscriptions.id, ids));
+}
+
+export async function touchWebPush(tx: Tx, ids: string[], now: Date) {
+  if (ids.length)
+    await tx
+      .update(webPushSubscriptions)
+      .set({ lastUsedAt: now })
+      .where(inArray(webPushSubscriptions.id, ids));
+}
+
+/** Expo says the app was removed or the token replaced: stop sending to it. */
+export async function forgetPushToken(tx: Tx, token: string) {
+  await tx
+    .update(devices)
+    .set({ pushToken: null, pushTokenAt: null })
+    .where(eq(devices.pushToken, token));
+}
+
+const DELIVERY_RANK = { queued: 0, sent: 1, delivered: 2, read: 3, failed: 9, skipped: 9 } as const;
+
+/**
+ * A delivery report from the provider (WhatsApp webhook): sent → delivered → read never goes back;
+ * "failed" after "sent" is kept, and returns the row ids that the caller should fall back from.
+ */
+export async function recordDelivery(
+  tx: Tx,
+  logIds: string[],
+  status: "sent" | "delivered" | "read" | "failed",
+  error: string | null,
+  now: Date,
+): Promise<string[]> {
+  if (!logIds.length) return [];
+  const rows = await tx
+    .select({ id: notificationsLog.id, status: notificationsLog.status })
+    .from(notificationsLog)
+    .where(inArray(notificationsLog.id, logIds));
+  const failed: string[] = [];
+  for (const r of rows) {
+    if (r.status === "failed" || r.status === "skipped") continue;
+    if (status !== "failed" && DELIVERY_RANK[status] <= DELIVERY_RANK[r.status]) continue;
+    await tx
+      .update(notificationsLog)
+      .set(
+        status === "failed"
+          ? { status, error: (error ?? "failed").slice(0, 500) }
+          : { status, ...(r.status === "queued" ? { sentAt: now } : {}) },
+      )
+      .where(eq(notificationsLog.id, r.id));
+    if (status === "failed") failed.push(r.id);
+  }
+  return failed;
 }

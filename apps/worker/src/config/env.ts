@@ -20,11 +20,52 @@ export const WorkerEnvSchema = z.object({
     .enum(["true", "false"])
     .default("true")
     .transform((v) => v === "true"),
+
+  // ── Phase 7: who gets told, and how (RUNBOOK "Alert messages") ──────────────────────────────────
+  /** Links in messages point here (the admin website). */
+  ADMIN_WEB_URL: z.string().url().default("http://localhost:3000"),
+  /** console = print to the log (dev only — in production a console channel counts as "not set up"). */
+  PUSH_PROVIDER: z.enum(["console", "expo"]).default("console"),
+  /** Optional Expo access token (Expo → Access tokens) when "enhanced push security" is on. SECRET. */
+  EXPO_ACCESS_TOKEN: z.string().optional(),
+  WHATSAPP_PROVIDER: z.enum(["console", "cloud"]).default("console"),
+  /** Meta WhatsApp Cloud API: permanent system-user token. SECRET. */
+  WHATSAPP_TOKEN: z.string().optional(),
+  WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
+  /** Approved utility template with two body variables: {{1}} title, {{2}} message. */
+  WHATSAPP_TEMPLATE: z.string().default("guardops_alert"),
+  WHATSAPP_GRAPH_URL: z.string().url().default("https://graph.facebook.com/v21.0"),
+  /** STUB: no SMS company chosen yet (founder to-do) — only the console provider exists. */
+  SMS_PROVIDER: z.enum(["console"]).default("console"),
+  MAIL_PROVIDER: z.enum(["console", "smtp"]).default("console"),
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().positive().default(1025),
+  SMTP_FROM: z.string().default("GuardOps <no-reply@guardops.local>"),
+  /** Browser alerts (Web Push). Make a pair with `npx web-push generate-vapid-keys`. Private key: SECRET. */
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT: z.string().default("mailto:alerts@guardops.local"),
 });
 export type WorkerEnv = z.infer<typeof WorkerEnvSchema>;
 
 export function loadWorkerEnv(source: NodeJS.ProcessEnv = process.env): WorkerEnv {
-  const parsed = WorkerEnvSchema.safeParse(source);
+  const parsed = WorkerEnvSchema.superRefine((env, ctx) => {
+    const need = (when: boolean, key: keyof typeof env, why: string) => {
+      if (when && !env[key]) ctx.addIssue({ code: "custom", path: [key], message: why });
+    };
+    need(
+      env.WHATSAPP_PROVIDER === "cloud",
+      "WHATSAPP_TOKEN",
+      "is required when WHATSAPP_PROVIDER=cloud",
+    );
+    need(
+      env.WHATSAPP_PROVIDER === "cloud",
+      "WHATSAPP_PHONE_NUMBER_ID",
+      "is required when WHATSAPP_PROVIDER=cloud",
+    );
+    need(env.MAIL_PROVIDER === "smtp", "SMTP_HOST", "is required when MAIL_PROVIDER=smtp");
+    need(!!env.VAPID_PUBLIC_KEY, "VAPID_PRIVATE_KEY", "is required with VAPID_PUBLIC_KEY");
+  }).safeParse(source);
   if (!parsed.success) {
     const lines = parsed.error.issues
       .map((i) => `  - ${i.path.join(".")}: ${i.message}`)

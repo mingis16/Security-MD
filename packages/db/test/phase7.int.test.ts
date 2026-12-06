@@ -14,6 +14,9 @@ import { createDb, type Db, newId, withTenant } from "../src/client";
 import {
   fallbackFor,
   markSent,
+  queueGuardPush,
+  queueTestMessage,
+  recordDelivery,
   runAlertTick,
   tenantsWithAlertWork,
   wellnessAnswered,
@@ -369,5 +372,84 @@ describe.skipIf(!hasDocker)("Phase 7 alert engine", () => {
     expect(await alertOf(ba.assignmentId, "late")).toBeUndefined();
     await tick(b, at(5));
     expect(await alertOf(ba.assignmentId, "late")).toBeDefined();
+  });
+
+  it("guard pushes: one per guard per job, a retried job tells nobody twice; no token → recorded skip", async () => {
+    const c = await company("gpush");
+    const g = await booking(c);
+    const [noToken] = [newId()];
+    await q(
+      `insert into users (id, tenant_id, role, full_name) values ($1, $2, 'GUARD', 'No Phone')`,
+      [noToken, c.tenantId],
+    );
+    const push = (now: Date) =>
+      withTenant(appDb, c.tenantId, (tx) =>
+        queueGuardPush(
+          tx,
+          c.tenantId,
+          {
+            key: "job-1",
+            userIds: [g.guardId, noToken],
+            kind: "replacement",
+            data: { site: "Aberdeen Bank" },
+          },
+          ALL,
+          now,
+        ),
+      );
+    const first = await push(at(0));
+    expect(first).toHaveLength(1);
+    expect(first[0]!.message.body).toBe(
+      "You are asked to cover a shift at Aberdeen Bank. Open the app.",
+    );
+    expect(await push(at(1))).toHaveLength(0);
+    const rows = (
+      await q(
+        `select user_id, status, skip_reason from notifications_log where tenant_id = $1 order by status`,
+        [c.tenantId],
+      )
+    ).rows;
+    expect(rows).toEqual([
+      { user_id: g.guardId, status: "queued", skip_reason: null },
+      { user_id: noToken, status: "skipped", skip_reason: "no_push_token" },
+    ]);
+  });
+
+  it("test message: every channel the person can get; counts towards the allowance", async () => {
+    const c = await company("testmsg");
+    const out = await withTenant(appDb, c.tenantId, (tx) =>
+      queueTestMessage(tx, c.tenantId, c.supId, "t1", NO_SMS, at(0)),
+    );
+    expect(out.map((o) => o.channel).sort()).toEqual(["email", "whatsapp"]);
+    const billable = (
+      await q(`select count(*)::int n from notifications_log where tenant_id = $1 and billable`, [
+        c.tenantId,
+      ])
+    ).rows[0].n;
+    expect(billable).toBe(1);
+  });
+
+  it("delivery reports only move forward; a late 'failed' asks for the fallback", async () => {
+    const c = await company("dlr");
+    const out = await withTenant(appDb, c.tenantId, (tx) =>
+      queueTestMessage(tx, c.tenantId, c.supId, "t2", ALL, at(0)),
+    );
+    const wa = out.find((o) => o.channel === "whatsapp")!;
+    const status = async () =>
+      (await q(`select status from notifications_log where id = $1`, [wa.logIds[0]])).rows[0]
+        .status;
+    const report = (s: "sent" | "delivered" | "read" | "failed") =>
+      withTenant(appDb, c.tenantId, (tx) =>
+        recordDelivery(tx, wa.logIds, s, "undeliverable", at(1)),
+      );
+    await withTenant(appDb, c.tenantId, (tx) =>
+      markSent(tx, wa.logIds, { ok: true, providerId: "wamid.1" }, at(0)),
+    );
+    await report("read");
+    await report("delivered");
+    expect(await status()).toBe("read");
+    expect(await report("failed")).toEqual(wa.logIds);
+    expect(await status()).toBe("failed");
+    expect(await report("failed")).toEqual([]);
   });
 });

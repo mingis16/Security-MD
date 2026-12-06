@@ -396,7 +396,20 @@ export interface LiveDelta {
   acceptedAt?: string;
 }
 
-export const LIVE_EVENTS = { guards: "live:guards", alert: "live:alert" } as const;
+export const LIVE_EVENTS = {
+  guards: "live:guards",
+  alert: "live:alert",
+  /** Phase 7: alerts were raised, escalated, acknowledged or resolved — refresh the list and badge. */
+  alerts: "live:alerts",
+} as const;
+
+/** Pushed on `live:alerts` (to the company room, and to each site's room for its own alerts). */
+export interface LiveAlertsChanged {
+  alertIds: string[];
+  /** Something urgent (SOS, missed wellness check): the admin plays a sound. */
+  emergency: boolean;
+  at: string;
+}
 
 /** Pushed on `live:alert`: a tracking alert was raised, or closed on its own (guard came back). */
 export interface LiveAlertEvent {

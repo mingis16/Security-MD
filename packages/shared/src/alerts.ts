@@ -567,3 +567,13 @@ export function renderGuardPush(
   const t = (table as Record<string, string>)[kind] ?? GUARD_PUSH.en![kind as GuardPushKind];
   return { title: "GuardOps", body: fill(t ?? kind, data), path: "/" };
 }
+
+// ── WhatsApp delivery reports ───────────────────────────────────────────────────────────────────
+
+/**
+ * Redis key the worker writes after sending a WhatsApp message: provider message id → "tenantId:logId,…".
+ * The webhook (no login, no company) finds the right company's rows from it without a cross-company
+ * search. Kept for 7 days — reports come within minutes.
+ */
+export const whatsappMessageKey = (providerId: string) => `guardops:wa:${providerId}`;
+export const WHATSAPP_KEY_TTL_S = 7 * 24 * 3600;

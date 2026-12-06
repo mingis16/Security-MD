@@ -2,6 +2,12 @@ import { BullModule } from "@nestjs/bullmq";
 import { Module } from "@nestjs/common";
 import { LoggerModule } from "nestjs-pino";
 import { JOB_QUEUES } from "@guardops/shared";
+import {
+  AlertsProcessor,
+  alertsRuntimeProvider,
+  AlertsScheduler,
+  NotifyProcessor,
+} from "./alerts/alerts.processor.js";
 import { SELFIE_PURGE_QUEUE } from "./attendance/selfie.processor.js";
 import { loadWorkerEnv } from "./config/env.js";
 import { Databases } from "./db/databases.js";
@@ -30,8 +36,9 @@ const env = () => loadWorkerEnv();
  * Worker root module. Phase 2: staff imports and the nightly roster top-up. Phase 3: selfie stamping
  * and the nightly selfie clean-up. Phase 5: the missed-patrol detector (Redis sorted set), patrol
  * photos and the patrol media clean-up. Phase 6: location ingestion (Redis Stream consumer group),
- * live map pushes (Socket.IO Redis emitter) and the presence sweep. Later phases add: outbox relay,
- * escalation scheduler, PDFs, payroll (spec §4, §14, §15).
+ * live map pushes (Socket.IO Redis emitter) and the presence sweep. Phase 7: the alert scheduler
+ * (late / absent / wellness, escalation ladders) and message sending (push, browser, WhatsApp, SMS,
+ * email). Later phases add: PDFs, payroll (spec §4, §14, §15).
  */
 @Module({
   imports: [
@@ -69,6 +76,8 @@ const env = () => loadWorkerEnv();
       { name: SELFIE_PURGE_QUEUE },
       { name: JOB_QUEUES.patrols },
       { name: JOB_QUEUES.tracking },
+      { name: JOB_QUEUES.alerts },
+      { name: JOB_QUEUES.notify },
     ),
   ],
   providers: [
@@ -88,6 +97,10 @@ const env = () => loadWorkerEnv();
     PingIngestService,
     TrackingProcessor,
     TrackingScheduler,
+    alertsRuntimeProvider,
+    AlertsProcessor,
+    NotifyProcessor,
+    AlertsScheduler,
   ],
 })
 export class WorkerModule {}
