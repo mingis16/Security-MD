@@ -117,6 +117,12 @@ export const users = pgTable("users", {
     .notNull()
     .default(sql`'{whatsapp,sms,email}'`),
   whatsappOptInAt: tz("whatsapp_opt_in_at"),
+  /** Phase 8: payout sheet details. */
+  payoutMethod: text("payout_method", { enum: ["mobile_money", "bank", "cash"] }),
+  payoutProvider: text("payout_provider"),
+  payoutAccount: text("payout_account"),
+  /** Phase 8: CLIENT_VIEWER → the client whose sites they see. */
+  clientId: uuid("client_id"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
   deletedAt: tz("deleted_at"),
@@ -199,6 +205,8 @@ export const invitations = pgTable("invitations", {
   acceptedAt: tz("accepted_at"),
   acceptedUserId: uuid("accepted_user_id"),
   revokedAt: tz("revoked_at"),
+  /** Phase 8: client contact invitations. */
+  clientId: uuid("client_id"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -839,4 +847,189 @@ export const presenceEvents = pgTable("presence_events", {
   point: geometry("point", "Point"),
   data: jsonb("data").$type<Record<string, unknown>>().notNull().default({}),
   createdAt: createdAt(),
+});
+
+// ── Phase 8: pay (spec §11), leave, holidays, client portal ───────────────────────────────────────
+export const leaveEntries = pgTable("leave_entries", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  userId: uuid("user_id").notNull(),
+  startDate: date("start_date").notNull(),
+  endDate: date("end_date").notNull(),
+  kind: text("kind", { enum: ["annual", "sick", "family", "unpaid", "other"] }).notNull(),
+  paid: boolean("paid").notNull(),
+  reason: text("reason"),
+  createdBy: uuid("created_by"),
+  createdAt: createdAt(),
+  cancelledAt: tz("cancelled_at"),
+  cancelledBy: uuid("cancelled_by"),
+  updatedAt: updatedAt(),
+});
+
+export const publicHolidays = pgTable("public_holidays", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  date: date("date").notNull(),
+  name: text("name").notNull(),
+  createdBy: uuid("created_by"),
+  createdAt: createdAt(),
+});
+
+export const payAdjustments = pgTable("pay_adjustments", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  userId: uuid("user_id").notNull(),
+  kind: text("kind", {
+    enum: ["advance", "loan", "uniform", "other_deduction", "bonus", "allowance", "correction"],
+  }).notNull(),
+  direction: text("direction", { enum: ["add", "deduct"] }).notNull(),
+  totalMinor: bigint("total_minor", { mode: "bigint" }).notNull(),
+  currency: char("currency", { length: 3 }).notNull(),
+  instalments: smallint("instalments").notNull().default(1),
+  startPeriod: char("start_period", { length: 7 }).notNull(),
+  description: text("description").notNull(),
+  sourcePeriod: char("source_period", { length: 7 }),
+  createdBy: uuid("created_by"),
+  createdAt: createdAt(),
+  cancelledAt: tz("cancelled_at"),
+  cancelledBy: uuid("cancelled_by"),
+  cancelReason: text("cancel_reason"),
+  updatedAt: updatedAt(),
+});
+
+export const payWaivers = pgTable("pay_waivers", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  assignmentId: uuid("assignment_id").notNull(),
+  userId: uuid("user_id").notNull(),
+  rule: text("rule", { enum: ["absent", "late", "left_early", "missed_patrols"] }).notNull(),
+  reason: text("reason").notNull(),
+  createdBy: uuid("created_by"),
+  createdAt: createdAt(),
+  revokedAt: tz("revoked_at"),
+  revokedBy: uuid("revoked_by"),
+  updatedAt: updatedAt(),
+});
+
+export const payPeriods = pgTable("pay_periods", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  year: smallint("year").notNull(),
+  month: smallint("month").notNull(),
+  status: text("status", { enum: ["open", "locked"] })
+    .notNull()
+    .default("open"),
+  currency: char("currency", { length: 3 }).notNull(),
+  totals: jsonb("totals").$type<Record<string, unknown>>(),
+  reconciliation: jsonb("reconciliation").$type<Record<string, unknown>>(),
+  lockedAt: tz("locked_at"),
+  lockedBy: uuid("locked_by"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const payRunningTotals = pgTable(
+  "pay_running_totals",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    userId: uuid("user_id").notNull(),
+    year: smallint("year").notNull(),
+    month: smallint("month").notNull(),
+    currency: char("currency", { length: 3 }).notNull(),
+    ok: boolean("ok").notNull().default(true),
+    problem: text("problem"),
+    baseMinor: bigint("base_minor", { mode: "bigint" }).notNull().default(0n),
+    addedMinor: bigint("added_minor", { mode: "bigint" }).notNull().default(0n),
+    takenOffMinor: bigint("taken_off_minor", { mode: "bigint" }).notNull().default(0n),
+    grossMinor: bigint("gross_minor", { mode: "bigint" }).notNull().default(0n),
+    netMinor: bigint("net_minor", { mode: "bigint" }).notNull().default(0n),
+    dailyWageMinor: bigint("daily_wage_minor", { mode: "bigint" }).notNull().default(0n),
+    salaryMinor: bigint("salary_minor", { mode: "bigint" }).notNull().default(0n),
+    daysWorked: smallint("days_worked").notNull().default(0),
+    absentDays: smallint("absent_days").notNull().default(0),
+    leaveDays: smallint("leave_days").notNull().default(0),
+    lateMinutes: integer("late_minutes").notNull().default(0),
+    earlyLeaveMinutes: integer("early_leave_minutes").notNull().default(0),
+    missedPatrols: integer("missed_patrols").notNull().default(0),
+    extraShifts: smallint("extra_shifts").notNull().default(0),
+    pendingShifts: smallint("pending_shifts").notNull().default(0),
+    capped: boolean("capped").notNull().default(false),
+    warn: boolean("warn").notNull().default(false),
+    estimate: boolean("estimate").notNull().default(true),
+    lines: jsonb("lines").$type<StoredPayLine[]>().notNull().default([]),
+    updatedAt: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.userId, t.year, t.month] })],
+);
+
+export const payDirty = pgTable(
+  "pay_dirty",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    userId: uuid("user_id").notNull(),
+    year: smallint("year").notNull(),
+    month: smallint("month").notNull(),
+    queuedAt: tz("queued_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.userId, t.year, t.month] })],
+);
+
+/** A pay line as stored in JSON (bigints as digit strings). */
+export interface StoredPayLine {
+  code: string;
+  amountMinor: string;
+  date: string | null;
+  assignmentId: string | null;
+  adjustmentId: string | null;
+  quantity: number;
+  detail: Record<string, string | number>;
+  waived: { reason: string; originalMinor: string } | null;
+}
+
+export const payslips = pgTable("payslips", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  periodId: uuid("period_id").notNull(),
+  userId: uuid("user_id").notNull(),
+  currency: char("currency", { length: 3 }).notNull(),
+  baseMinor: bigint("base_minor", { mode: "bigint" }).notNull(),
+  addedMinor: bigint("added_minor", { mode: "bigint" }).notNull(),
+  takenOffMinor: bigint("taken_off_minor", { mode: "bigint" }).notNull(),
+  grossMinor: bigint("gross_minor", { mode: "bigint" }).notNull(),
+  netMinor: bigint("net_minor", { mode: "bigint" }).notNull(),
+  summary: jsonb("summary").$type<Record<string, unknown>>().notNull(),
+  dailyWages: jsonb("daily_wages").$type<Record<string, unknown>[]>().notNull(),
+  rules: jsonb("rules").$type<Record<string, unknown>>().notNull(),
+  staff: jsonb("staff").$type<Record<string, unknown>>().notNull(),
+  createdAt: createdAt(),
+});
+
+export const payrollLines = pgTable("payroll_lines", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  periodId: uuid("period_id").notNull(),
+  payslipId: uuid("payslip_id").notNull(),
+  userId: uuid("user_id").notNull(),
+  code: text("code").notNull(),
+  amountMinor: bigint("amount_minor", { mode: "bigint" }).notNull(),
+  quantity: integer("quantity").notNull(),
+  lineDate: date("line_date"),
+  assignmentId: uuid("assignment_id"),
+  adjustmentId: uuid("adjustment_id"),
+  detail: jsonb("detail").$type<Record<string, string | number>>().notNull().default({}),
+  waived: jsonb("waived").$type<{ reason: string; originalMinor: string } | null>(),
+  createdAt: createdAt(),
+});
+
+export const payQuestions = pgTable("pay_questions", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  userId: uuid("user_id").notNull(),
+  period: char("period", { length: 7 }).notNull(),
+  message: text("message").notNull(),
+  createdAt: createdAt(),
+  answeredAt: tz("answered_at"),
+  answeredBy: uuid("answered_by"),
+  answer: text("answer"),
+  updatedAt: updatedAt(),
 });

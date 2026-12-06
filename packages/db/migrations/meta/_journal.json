@@ -57,6 +57,13 @@
       "when": 1796716800000,
       "tag": "0007_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796803200000,
+      "tag": "0008_pay",
+      "breakpoints": true
     }
   ]
 }

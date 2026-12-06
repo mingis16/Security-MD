@@ -322,6 +322,121 @@ const FIXTURES: Record<string, Fixture> = {
       params: [id, d.tenantId, d.userId, `https://push.example.test/${id}`],
     };
   },
+  leave_entries: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: `insert into leave_entries (id, tenant_id, user_id, start_date, end_date, kind, paid)
+            values ($1, $2, $3, '2026-11-02', '2026-11-03', 'annual', true)`,
+      params: [id, d.tenantId, d.userId],
+    };
+  },
+  public_holidays: (d) => {
+    const id = newId();
+    // A different day each time (unique per company and date).
+    const day = new Date(Date.UTC(2030, 0, 1) + Math.floor(Math.random() * 3000) * 86_400_000);
+    return {
+      id,
+      sql: `insert into public_holidays (id, tenant_id, date, name) values ($1, $2, $3, 'Fixture Day')`,
+      params: [id, d.tenantId, day.toISOString().slice(0, 10)],
+    };
+  },
+  pay_adjustments: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: `insert into pay_adjustments (id, tenant_id, user_id, kind, direction, total_minor, currency, start_period, description)
+            values ($1, $2, $3, 'bonus', 'add', 1000, 'SLE', '2026-11', 'Fixture')`,
+      params: [id, d.tenantId, d.userId],
+    };
+  },
+  pay_waivers: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: `insert into pay_waivers (id, tenant_id, assignment_id, user_id, rule, reason)
+            values ($1, $2, $3, $4, 'late', 'Fixture reason')`,
+      params: [id, d.tenantId, newId(), d.userId],
+    };
+  },
+  pay_periods: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: `insert into pay_periods (id, tenant_id, year, month, currency) values ($1, $2, $3, $4, 'SLE')`,
+      params: [
+        id,
+        d.tenantId,
+        2100 + Math.floor(Math.random() * 33),
+        1 + Math.floor(Math.random() * 12),
+      ],
+    };
+  },
+  pay_running_totals: (d) => {
+    const id = newId(); // the key is the (fresh) guard's id
+    return {
+      id,
+      sql: `with g as (insert into users (id, tenant_id, role, full_name) values ($1, $2, 'GUARD', 'Fixture Guard') returning id)
+            insert into pay_running_totals (tenant_id, user_id, year, month, currency) select $2, g.id, 2026, 11, 'SLE' from g`,
+      params: [id, d.tenantId],
+    };
+  },
+  pay_dirty: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: `with g as (insert into users (id, tenant_id, role, full_name) values ($1, $2, 'GUARD', 'Fixture Guard') returning id)
+            insert into pay_dirty (tenant_id, user_id, year, month) select $2, g.id, 2026, 11 from g`,
+      params: [id, d.tenantId],
+    };
+  },
+  payslips: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: `with p as (insert into pay_periods (id, tenant_id, year, month, currency) values ($3, $2, $4, $5, 'SLE') returning id)
+            insert into payslips (id, tenant_id, period_id, user_id, currency, base_minor, added_minor, taken_off_minor,
+                                  gross_minor, net_minor, summary, daily_wages, rules, staff)
+            select $1, $2, p.id, $6, 'SLE', 0, 0, 0, 0, 0, '{}', '[]', '{}', '{}' from p`,
+      params: [
+        id,
+        d.tenantId,
+        newId(),
+        2133 + Math.floor(Math.random() * 33),
+        1 + Math.floor(Math.random() * 12),
+        d.userId,
+      ],
+    };
+  },
+  payroll_lines: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: `with p as (insert into pay_periods (id, tenant_id, year, month, currency) values ($3, $2, $4, $5, 'SLE') returning id),
+                 s as (insert into payslips (id, tenant_id, period_id, user_id, currency, base_minor, added_minor, taken_off_minor,
+                                             gross_minor, net_minor, summary, daily_wages, rules, staff)
+                       select $6, $2, p.id, $7, 'SLE', 0, 0, 0, 0, 0, '{}', '[]', '{}', '{}' from p returning id, period_id)
+            insert into payroll_lines (id, tenant_id, period_id, payslip_id, user_id, code, amount_minor, quantity)
+            select $1, $2, s.period_id, s.id, $7, 'SALARY', 0, 1 from s`,
+      params: [
+        id,
+        d.tenantId,
+        newId(),
+        2166 + Math.floor(Math.random() * 33),
+        1 + Math.floor(Math.random() * 12),
+        newId(),
+        d.userId,
+      ],
+    };
+  },
+  pay_questions: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: `insert into pay_questions (id, tenant_id, user_id, period, message) values ($1, $2, $3, '2026-11', 'Fixture?')`,
+      params: [id, d.tenantId, d.userId],
+    };
+  },
 };
 
 /** Tables whose key column isn't called `id`. */
@@ -329,6 +444,8 @@ const KEY_COLUMN: Record<string, string> = {
   patrol_status: "assignment_id",
   shift_presence: "assignment_id",
   location_pings: "batch_id",
+  pay_running_totals: "user_id",
+  pay_dirty: "user_id",
 };
 const keyOf = (table: string) => KEY_COLUMN[table] ?? "id";
 
