@@ -421,28 +421,28 @@ _On the real phone (RUNBOOK §2):_
 
 ## Stubs (STUB-labelled, visible in UI/logs)
 
-| Stub                                             | Where                                                 | Real work in                  |
-| ------------------------------------------------ | ----------------------------------------------------- | ----------------------------- |
-| Demo seed: no clock-in/location history, no closed pay period | `packages/db/src/seed/demo.ts`           | Phase 8 (pay period)          |
-| k6 load tests (simulator live mode is real)      | `infra/k6`, `tools/simulator`                         | Phase 10                      |
-| Telemetry exporters (OTel/Sentry)                | `apps/api/src/telemetry.ts` logs STUB if env set      | Phase 10                      |
-| Client portal page                               | placeholder with STUB banner                          | Phase 8                       |
-| Platform plans, billing, usage, impersonation    | not built                                             | Phase 9                       |
-| Settings → Notifications / Alerts / Holidays     | cards marked "Coming in a later phase (STUB)"         | Phases 7–8                    |
-| Push to guards (new shift, open shift, moved)    | `ConsolePushNotifier` logs `STUB push`                | Phase 7                       |
-| Play Integrity decoding (no Google project yet)  | `INTEGRITY_PROVIDER=none` → `NoIntegrityVerifier`     | founder: RUNBOOK setup        |
-| iPhone safety check (App Attest)                 | `GuardDeviceModule.swift` throws "not available"      | when iPhones are used         |
-| Automatic face matching                          | not built; `SELFIE_MISMATCH` reserved                 | later (people compare now)    |
-| NFC checkpoints (incl. NTAG 424 DNA)             | not built; QR only (D-044, D-050)                     | **Phase 9 — remind founder**  |
-| Krio read-aloud → English voice; Krio text DRAFT | `apps/guard/src/components/read-aloud-button.tsx`     | review before pilot           |
-| SOS push to supervisors                          | `ConsolePushNotifier`                                 | Phase 7                       |
-| Guard app download link in "Send the app"        | `NEXT_PUBLIC_GUARD_APP_URL`                           | when the APK/Play link exists |
-| Guard app My Pay tab                             | `apps/guard/app/(tabs)/pay.tsx`                       | Phase 8                       |
-| Home "absent" card and setup checklist          | `(agency)/home` (StubBanner)                          | Phase 7                       |
-| Left-site / tracking-lost / presence-check push  | worker logs `STUB push`; alert stored and shown       | Phase 7                       |
-| Missed-patrol push to supervisors                | worker logs `STUB push`; alert is stored and shown    | Phase 7                       |
-| Patrols on iPhone                                | Android only for now (D-051)                          | when iPhones are used         |
-| Schedule cell patrol % (spec §10.3)              | not built; Patrols page shows it                      | Phase 7                       |
+| Stub                                                          | Where                                              | Real work in                  |
+| ------------------------------------------------------------- | -------------------------------------------------- | ----------------------------- |
+| Demo seed: no clock-in/location history, no closed pay period | `packages/db/src/seed/demo.ts`                     | Phase 8 (pay period)          |
+| k6 load tests (simulator live mode is real)                   | `infra/k6`, `tools/simulator`                      | Phase 10                      |
+| Telemetry exporters (OTel/Sentry)                             | `apps/api/src/telemetry.ts` logs STUB if env set   | Phase 10                      |
+| Client portal page                                            | placeholder with STUB banner                       | Phase 8                       |
+| Platform plans, billing, usage, impersonation                 | not built                                          | Phase 9                       |
+| Settings → Notifications / Alerts / Holidays                  | cards marked "Coming in a later phase (STUB)"      | Phases 7–8                    |
+| Push to guards (new shift, open shift, moved)                 | `ConsolePushNotifier` logs `STUB push`             | Phase 7                       |
+| Play Integrity decoding (no Google project yet)               | `INTEGRITY_PROVIDER=none` → `NoIntegrityVerifier`  | founder: RUNBOOK setup        |
+| iPhone safety check (App Attest)                              | `GuardDeviceModule.swift` throws "not available"   | when iPhones are used         |
+| Automatic face matching                                       | not built; `SELFIE_MISMATCH` reserved              | later (people compare now)    |
+| NFC checkpoints (incl. NTAG 424 DNA)                          | not built; QR only (D-044, D-050)                  | **Phase 9 — remind founder**  |
+| Krio read-aloud → English voice; Krio text DRAFT              | `apps/guard/src/components/read-aloud-button.tsx`  | review before pilot           |
+| SOS push to supervisors                                       | `ConsolePushNotifier`                              | Phase 7                       |
+| Guard app download link in "Send the app"                     | `NEXT_PUBLIC_GUARD_APP_URL`                        | when the APK/Play link exists |
+| Guard app My Pay tab                                          | `apps/guard/app/(tabs)/pay.tsx`                    | Phase 8                       |
+| Home "absent" card and setup checklist                        | `(agency)/home` (StubBanner)                       | Phase 7                       |
+| Left-site / tracking-lost / presence-check push               | worker logs `STUB push`; alert stored and shown    | Phase 7                       |
+| Missed-patrol push to supervisors                             | worker logs `STUB push`; alert is stored and shown | Phase 7                       |
+| Patrols on iPhone                                             | Android only for now (D-051)                       | when iPhones are used         |
+| Schedule cell patrol % (spec §10.3)                           | not built; Patrols page shows it                   | Phase 7                       |
 
 ## Known gaps / decisions to revisit
 
