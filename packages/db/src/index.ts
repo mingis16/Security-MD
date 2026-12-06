@@ -147,3 +147,14 @@ export {
   type DailyReportPdfInput,
   type PayslipPdfInput,
 } from "./pdf";
+export {
+  buildDailyReport,
+  dayBefore,
+  type DailyReportMail,
+  hhmm,
+  markReportSent,
+  maskEmail,
+  queueDailyReports,
+  runDailyReports,
+  tenantsWithClientContacts,
+} from "./jobs/client-report";

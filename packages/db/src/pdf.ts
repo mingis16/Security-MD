@@ -352,8 +352,6 @@ export function dailyReportPdf(r: DailyReportPdfInput): Promise<Buffer> {
       .font("Helvetica")
       .fontSize(8)
       .fillColor(MUTED)
-      .text(
-        "Times are local. Sent every morning; you can stop it from the client portal or by asking us.",
-      );
+      .text("Times are local to the sites. To stop these emails, ask your security company.");
   });
 }
