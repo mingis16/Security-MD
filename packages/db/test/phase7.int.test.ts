@@ -286,12 +286,14 @@ describe.skipIf(!hasDocker)("Phase 7 alert engine", () => {
     ]);
     // An SOS after the cap still goes by WhatsApp.
     const alertId = newId();
+    // Due at an explicit time: the default `now()` (microseconds, database clock) could be later
+    // than a JS `new Date()` taken in the same millisecond, which made this step flaky.
     await q(
-      `insert into alerts (id, tenant_id, kind, priority, site_id, guard_id, assignment_id)
-       values ($1, $2, 'sos', 'high', $3, $4, $5)`,
-      [alertId, c.tenantId, c.siteId, g1.guardId, g1.assignmentId],
+      `insert into alerts (id, tenant_id, kind, priority, site_id, guard_id, assignment_id, next_step_at)
+       values ($1, $2, 'sos', 'high', $3, $4, $5, $6)`,
+      [alertId, c.tenantId, c.siteId, g1.guardId, g1.assignmentId, at(35)],
     );
-    const s = await tick(c, new Date(), ALL, alertId);
+    const s = await tick(c, at(35), ALL, alertId);
     expect(s.outgoing.map((o) => o.channel)).toEqual(["whatsapp", "whatsapp"]);
     // The owner's warnings are sent once a month only.
     const again = await tick(c, at(36));

@@ -542,6 +542,7 @@ _On the real phone (RUNBOOK §2):_
 
 ## Known gaps / decisions to revisit
 
+- **Fixed flaky test (Phase 7, 2026-12-06):** `packages/db/test/phase7.int.test.ts` › "the allowance…" failed in a full run and in CI: the SOS row was due at the database's `now()` (microseconds) while the test ticked at a JS `new Date()` that could fall in the same millisecond, so the SOS was "not due yet". The test now sets an explicit due time; the assertions are unchanged.
 - **Not built in Phase 8:** guards asking for leave in the app (the office marks it), sending payslips by WhatsApp, a per-contact "stop these emails" switch for the daily client report, payslip download inside the guard app (on screen only; the office prints the PDF).
 
 - An access token stays valid up to 15 minutes after a role change or switch-off (sessions are revoked; refresh then fails).
