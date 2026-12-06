@@ -13,6 +13,8 @@ export const JOB_QUEUES = {
   selfies: "selfies",
   patrols: "patrols",
   tracking: "tracking",
+  alerts: "alerts",
+  notify: "notify",
 } as const;
 
 export const StaffImportJob = z.object({ tenantId: z.uuid(), importJobId: z.uuid() });

@@ -4,6 +4,7 @@
  * Bit k−1 of the 128-bit maps on `patrol_status` belongs to slot k.
  */
 import { z } from "zod";
+import type { AlertKind } from "../alerts";
 
 /** Bitmap width for patrol_status slot maps (§10.5): covers 24 h at 15-minute intervals. */
 export const PATROL_MAX_SLOTS = 128 as const;
@@ -318,16 +319,6 @@ export interface PatrolIssueItem {
   voiceUrl: string | null;
   voiceSeconds: number | null;
 }
-
-/** Alert kinds. Phase 5: patrols; Phase 6: live tracking (left site, tracking lost, presence check missed). */
-export const ALERT_KINDS = [
-  "patrol_missed",
-  "patrol_issue",
-  "left_site",
-  "tracking_lost",
-  "presence_missed",
-] as const;
-export type AlertKind = (typeof ALERT_KINDS)[number];
 
 export interface AlertView {
   id: string;

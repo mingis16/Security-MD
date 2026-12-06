@@ -65,8 +65,6 @@ export const StrictnessLevel = z.enum(STRICTNESS_LEVELS);
 export type StrictnessLevel = z.infer<typeof StrictnessLevel>;
 
 export const ALERT_SEVERITIES = ["low", "medium", "high", "critical"] as const;
-export const ALERT_STATUSES = ["open", "acknowledged", "resolved"] as const;
-
 export const PATROL_SLOT_STATUSES = ["ON_TIME", "LATE", "MISSED", "UPCOMING"] as const;
 export type PatrolSlotStatus = (typeof PATROL_SLOT_STATUSES)[number];
 

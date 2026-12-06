@@ -15,4 +15,5 @@ export * from "./attendance";
 export * from "./effective-attendance";
 export * from "./patrol";
 export * from "./tracking";
+export * from "./alerts";
 export * as payroll from "./payroll";

@@ -15,7 +15,7 @@ import { Lat, Lon, type GeoPolygon, type Position } from "./sites";
 
 /**
  * Event types the guard app can send (Phase 3: clock + SOS; Phase 5: PATROL; Phase 6: PRESENCE_CHECK,
- * the answer to a random "Are you there?" check). Zone and tracking events are worked out by the server.
+ * the answer to a random "Are you there?" check; Phase 7: WELLNESS_ACK, "I'm safe"). Zone and tracking events are worked out by the server.
  */
 export const GUARD_EVENT_TYPES = [
   "CLOCK_IN",
@@ -23,6 +23,7 @@ export const GUARD_EVENT_TYPES = [
   "SOS",
   "PATROL",
   "PRESENCE_CHECK",
+  "WELLNESS_ACK",
 ] as const;
 export const GuardEventType = z.enum(GUARD_EVENT_TYPES);
 export type GuardEventType = z.infer<typeof GuardEventType>;
@@ -524,6 +525,15 @@ export interface GuardToday {
   minAppVersion: string;
   /** Live tracking during shifts (Phase 6, spec §9.7, §12.1). */
   tracking: GuardTrackingInfo;
+  /** "Are you safe?" checks while on duty (Phase 7, spec §12.1); null when the company has them off. */
+  wellness: { everyMinutes: number; answerMinutes: number; lastAt: string | null } | null;
+  /** The guard's SOS from the last 2 hours, and who saw it (Phase 7: "Help is coming"). */
+  sos: {
+    alertId: string;
+    at: string;
+    acknowledgedAt: string | null;
+    acknowledgedByName: string | null;
+  } | null;
 }
 
 export interface GuardTrackingInfo {

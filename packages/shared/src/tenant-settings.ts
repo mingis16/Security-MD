@@ -6,6 +6,7 @@
  * digit string (JSON has no bigint) and multipliers are basis points (1.0 = 10000) — never floats.
  */
 import { z } from "zod";
+import { AlertSettings } from "./alerts";
 import { DailyRateMethod, StrictnessLevel } from "./enums";
 
 export const WORK_TYPES = ["static", "mobile_patrol", "event"] as const;
@@ -157,6 +158,7 @@ export const TenantSettings = z.object({
   pay: PayRules.prefault({}),
   attendance: AttendanceSettings.prefault({}),
   tracking: TrackingSettings.prefault({}),
+  alerts: AlertSettings.prefault({}),
 });
 export type TenantSettings = z.infer<typeof TenantSettings>;
 export type TenantSettingsInput = z.input<typeof TenantSettings>;
