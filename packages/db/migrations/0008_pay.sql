@@ -321,7 +321,7 @@ CREATE OR REPLACE FUNCTION app.pay_on_assignment() RETURNS trigger
   END $$;
 --> statement-breakpoint
 CREATE TRIGGER pay_dirty_assignment
-  AFTER INSERT OR DELETE OR UPDATE OF status, late_minutes, early_leave_minutes, start_at, end_at, guard_id, is_secondary
+  AFTER INSERT OR DELETE OR UPDATE OF status, late_minutes, early_leave_minutes, start_at, end_at, guard_id, is_overtime
   ON shift_assignments FOR EACH ROW EXECUTE FUNCTION app.pay_on_assignment();
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION app.pay_on_patrol() RETURNS trigger
