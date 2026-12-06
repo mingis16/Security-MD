@@ -705,12 +705,13 @@ export class PayService {
     const st = await this.status(tx, ym);
     if (st?.status !== "locked")
       throw new AppProblem("CONFLICT", "Close the month first, then export it");
+    const periodId = st.id;
     const r = await tx.execute<Row>(sql`
       SELECT ps.id, ps.user_id, ps.currency, ps.base_minor::text, ps.added_minor::text,
              ps.taken_off_minor::text, ps.gross_minor::text, ps.net_minor::text, ps.summary, ps.staff
         FROM payslips ps WHERE ps.period_id = ${st.id}::uuid
        ORDER BY ps.staff->>'fullName', ps.id`);
-    return r.rows;
+    return Object.assign(r.rows, { periodId });
   }
 
   exportPayroll(p: TenantPrincipal, key: string, format: ExportFormat, reqCtx: RequestCtx) {
@@ -756,8 +757,9 @@ export class PayService {
           cur,
         ];
       });
-      await this.record(tx, p, reqCtx, "pay.exported", "pay_period", key, {
+      await this.record(tx, p, reqCtx, "pay.exported", "pay_period", slips.periodId, {
         kind: "payroll",
+        period: key,
         format,
         rows: rows.length,
       });
@@ -807,8 +809,9 @@ export class PayService {
           };
           return cfg.columns.map((c) => v[c] ?? "");
         });
-      await this.record(tx, p, reqCtx, "pay.exported", "pay_period", key, {
+      await this.record(tx, p, reqCtx, "pay.exported", "pay_period", slips.periodId, {
         kind: "payout",
+        period: key,
         format,
         rows: rows.length,
       });

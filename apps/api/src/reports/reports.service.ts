@@ -184,8 +184,14 @@ export class ReportsService {
         actor: { type: "user", id: p.userId },
         action: "reports.exported",
         targetType: "report",
-        targetId: "attendance",
-        data: { from: q.from, to: q.to, groupBy: q.groupBy, format, rows: rows.length },
+        data: {
+          report: "attendance",
+          from: q.from,
+          to: q.to,
+          groupBy: q.groupBy,
+          format,
+          rows: rows.length,
+        },
         ctx,
       });
       return buildExport(`attendance-${q.groupBy}-${q.from}-${q.to}`, format, header, body);
