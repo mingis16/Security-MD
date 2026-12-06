@@ -2,6 +2,7 @@
 
 import { LogOut, PauseCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -45,7 +46,13 @@ function SuspendedBanner() {
 
 function Gate({ children }: { children: React.ReactNode }) {
   const { session } = useSession();
-  if (!session) {
+  const router = useRouter();
+  // Client contacts have their own read-only portal (spec §12.3).
+  const client = session?.user.role === "CLIENT_VIEWER";
+  useEffect(() => {
+    if (client) router.replace("/portal");
+  }, [client, router]);
+  if (!session || client) {
     return (
       <div className="flex flex-col gap-4" aria-busy>
         <Skeleton className="h-9 w-64" />
@@ -105,7 +112,15 @@ function Shell({ children }: { children: React.ReactNode }) {
     <AppShell
       alertCount={alerts}
       checkingCount={checking}
-      hidden={session && !reviewer ? ["checking"] : []}
+      hidden={
+        session
+          ? [
+              ...(reviewer ? [] : ["checking"]),
+              ...(can("pay.read") ? [] : ["pay"]),
+              ...(can("reports.read") ? [] : ["reports"]),
+            ]
+          : []
+      }
       headerRight={<UserMenu />}
       banner={<SuspendedBanner />}
     >

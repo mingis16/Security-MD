@@ -9,6 +9,7 @@ import {
   Footprints,
   History,
   Megaphone,
+  MonitorSmartphone,
   PartyPopper,
   Users,
   Wallet,
@@ -18,7 +19,6 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
-import { StatusChip } from "@/components/ui/status-chip";
 import { useSession } from "@/lib/session";
 
 /** Settings shells (spec §12.2): editable versions of the wizard, users & roles, and the activity log. */
@@ -76,6 +76,20 @@ export default function SettingsPage() {
       show: can("pay.read"),
     },
     {
+      href: "/settings/holidays",
+      icon: PartyPopper,
+      title: t("holidays"),
+      body: t("holidaysBody"),
+      show: can("company.read"),
+    },
+    {
+      href: "/settings/portal",
+      icon: MonitorSmartphone,
+      title: t("portal"),
+      body: t("portalBody"),
+      show: can("company.read"),
+    },
+    {
       href: "/settings/users",
       icon: Users,
       title: t("users"),
@@ -89,9 +103,6 @@ export default function SettingsPage() {
       body: t("auditBody"),
       show: can("audit.read"),
     },
-  ];
-  const later: { icon: LucideIcon; title: string }[] = [
-    { icon: PartyPopper, title: t("holidays") },
   ];
   return (
     <>
@@ -113,15 +124,6 @@ export default function SettingsPage() {
               </Card>
             </Link>
           ))}
-        {later.map(({ icon: Icon, title }) => (
-          <Card key={title} className="flex items-center gap-4 p-5 opacity-80" data-stub>
-            <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground [&_svg]:size-6">
-              <Icon aria-hidden />
-            </span>
-            <span className="flex-1 font-semibold">{title}</span>
-            <StatusChip status="idle" size="sm" label={t("comingPhase")} />
-          </Card>
-        ))}
       </div>
     </>
   );

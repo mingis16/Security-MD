@@ -41,6 +41,15 @@ function InviteForm({ onDone }: { onDone: (msg: string) => void }) {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<InvitableRole>("SUPERVISOR");
+  const [clientId, setClientId] = useState("");
+  const [clients, setClients] = useState<{ id: string; name: string }[]>([]);
+  const isClient = role === "CLIENT_VIEWER";
+  useEffect(() => {
+    if (!isClient) return;
+    api<{ id: string; name: string }[]>("/v1/clients")
+      .then(setClients)
+      .catch(() => undefined);
+  }, [isClient]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -53,7 +62,7 @@ function InviteForm({ onDone }: { onDone: (msg: string) => void }) {
     try {
       const r = await api<{ email: string; emailSent: boolean }>("/v1/users/invitations", {
         method: "POST",
-        body: { fullName, email, role },
+        body: { fullName, email, role, ...(isClient && clientId ? { clientId } : {}) },
       });
       onDone(r.emailSent ? t("users.sent", { email: r.email }) : t("users.notSent"));
       setFullName("");
@@ -107,9 +116,34 @@ function InviteForm({ onDone }: { onDone: (msg: string) => void }) {
           </select>
         )}
       </Field>
+      {isClient ? (
+        <Field label={t("users.client")} hint={t("users.clientHelp")} error={fieldErrors.clientId}>
+          {({ inputId }) => (
+            <select
+              id={inputId}
+              value={clientId}
+              onChange={(e) => setClientId(e.target.value)}
+              className="h-11 rounded-md border border-input bg-card px-3"
+              data-testid="invite-client"
+            >
+              <option value="">{t("users.pickClient")}</option>
+              {clients.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      ) : null}
       <FormError message={error} />
       <div>
-        <Button type="submit" icon={Send} loading={busy} disabled={!fullName || !email}>
+        <Button
+          type="submit"
+          icon={Send}
+          loading={busy}
+          disabled={!fullName || !email || (isClient && !clientId)}
+        >
           {t("users.send")}
         </Button>
       </div>
