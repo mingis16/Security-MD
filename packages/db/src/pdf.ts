@@ -13,7 +13,7 @@ const LINE = "#e5e7eb";
 const RED = "#b91c1c";
 
 /** Helvetica (WinAnsi) has no narrow no-break space; Intl uses it in some locales. */
-const plain = (s: string) => s.replace(/[  ]/g, " ");
+const plain = (s: string) => s.replace(/[202f00a0]/g, " ");
 export const moneyText = (minor: bigint | string, currency: string) =>
   plain(formatMoney(money(BigInt(minor), currency), "en"));
 
