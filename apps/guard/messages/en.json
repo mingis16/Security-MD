@@ -22,7 +22,7 @@
     "clockedOut": "Clocked out ✓",
     "noShift": "No shift now",
     "nextShift": "Next shift {when}",
-    "sosSent": "SOS sent. Help is coming.",
+    "sosSent": "SOS sent. Your supervisor is being told.",
     "sosSaved": "SOS saved. It will send when there is signal.",
     "gpsWait": "Finding your place…",
     "gpsAccuracy": "GPS {meters} m",
@@ -288,5 +288,24 @@
       "Choose \"Unrestricted\" or \"Don't optimise\".",
       "If your phone has a cleaner or power saver app, add this app to its allowed list."
     ]
+  },
+  "sos": {
+    "smsButton": "Also send a text message",
+    "smsBody": "SOS! {name} needs help at {site}.",
+    "noNumber": "No supervisor number saved on this phone. Shout for help or call someone.",
+    "helpComing": "Help is coming",
+    "waiting": "Your SOS was sent. Waiting for an answer…",
+    "seenBy": "{name} saw your SOS"
+  },
+  "wellness": {
+    "title": "Are you safe?",
+    "body": "Open the app and press I'M SAFE.",
+    "answerBy": "Press the button before {time}, or your supervisor will be told.",
+    "safe": "I'M SAFE"
+  },
+  "push": {
+    "channelDefault": "Messages from work",
+    "channelSos": "Emergencies",
+    "channelWellness": "Are you safe? checks"
   }
 }

@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import i18n from "../src/i18n";
-import { kv, ready } from "../src/lib/services";
+import { kv, loadToday, ready } from "../src/lib/services";
 import { useApp } from "../src/lib/store";
 import { restorePresenceCheck } from "../src/lib/tracking-task";
 
@@ -26,16 +26,28 @@ export default function RootLayout() {
     })();
   }, []);
 
-  // Tapping a tracking notification: a presence check opens the selfie; "outside" opens Home.
+  // Tapping a notification: a presence check opens the selfie; "Are you safe?", "outside" and the
+  // server's pushes (shift changes, help is coming — Phase 7) open Home with fresh data.
   useEffect(() => {
     if (!booted) return;
     const sub = Notifications.addNotificationResponseReceivedListener((r) => {
-      const kind = (r.notification.request.content.data as { kind?: string } | undefined)?.kind;
-      if (kind === "presence")
+      const data = r.notification.request.content.data as
+        { kind?: string; path?: string } | undefined;
+      if (data?.kind === "presence")
         router.push({ pathname: "/clock", params: { type: "PRESENCE_CHECK" } });
-      else if (kind === "outside") router.push("/(tabs)");
+      else if (data?.kind === "outside" || data?.kind === "wellness" || data?.path) {
+        void loadToday();
+        router.push("/(tabs)");
+      }
     });
-    return () => sub.remove();
+    // A server push while the app is open (e.g. "help is coming"): refresh Home straight away.
+    const got = Notifications.addNotificationReceivedListener((n) => {
+      if ((n.request.content.data as { path?: string } | undefined)?.path) void loadToday();
+    });
+    return () => {
+      sub.remove();
+      got.remove();
+    };
   }, [booted]);
 
   // Force update (spec §12.1) and "session ended" can happen on any call, from any screen.

@@ -13,7 +13,7 @@
     "clockedOut": "Départ noté ✓",
     "noShift": "Pas de service maintenant",
     "nextShift": "Prochain service {when}",
-    "sosSent": "SOS envoyé. L'aide arrive.",
+    "sosSent": "SOS envoyé. Votre superviseur est prévenu.",
     "sosSaved": "SOS gardé. Il partira quand il y aura du réseau.",
     "gpsWait": "Recherche de votre position…",
     "gpsAccuracy": "GPS {meters} m",
@@ -279,5 +279,24 @@
       "Choisissez « Non restreinte » ou « Ne pas optimiser ».",
       "Si votre téléphone a une appli de nettoyage ou d'économie d'énergie, ajoutez cette appli à sa liste autorisée."
     ]
+  },
+  "sos": {
+    "smsButton": "Envoyer aussi un SMS",
+    "smsBody": "SOS ! {name} a besoin d'aide à {site}.",
+    "noNumber": "Aucun numéro de superviseur sur ce téléphone. Criez à l'aide ou appelez quelqu'un.",
+    "helpComing": "L'aide arrive",
+    "waiting": "Votre SOS est envoyé. En attente d'une réponse…",
+    "seenBy": "{name} a vu votre SOS"
+  },
+  "wellness": {
+    "title": "Êtes-vous en sécurité ?",
+    "body": "Ouvrez l'application et appuyez sur JE VAIS BIEN.",
+    "answerBy": "Appuyez avant {time}, sinon votre superviseur sera prévenu.",
+    "safe": "JE VAIS BIEN"
+  },
+  "push": {
+    "channelDefault": "Messages du travail",
+    "channelSos": "Urgences",
+    "channelWellness": "Contrôles « Êtes-vous en sécurité ? »"
   }
 }

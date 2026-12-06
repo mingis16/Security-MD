@@ -23,13 +23,19 @@ import { Image, Text, View } from "react-native";
 import { BigButton } from "@/components/big-button";
 import { PatrolCard } from "@/components/patrol-card";
 import { Screen } from "@/components/screen";
+import { SosBanner } from "@/components/sos-banner";
 import { SosBar } from "@/components/sos-bar";
 import { StatusChip } from "@/components/status-chip";
+import { WellnessCard } from "@/components/wellness-card";
+import { sendWellnessAck } from "@/lib/actions";
+import { sosState, wellnessAsking, wellnessDue } from "@/lib/alerts";
+import { api } from "@/lib/api";
 import { formatDistance, formatDuration, formatTime } from "@/lib/format";
 import { isClockedIn, localClockState } from "@/lib/local-clock";
 import { localPatrolSlots, patrolView } from "@/lib/patrol";
-import { planPatrolReminders } from "@/lib/reminders";
-import { kv, loadToday } from "@/lib/services";
+import { registerPush } from "@/lib/push";
+import { planPatrolReminders, planWellnessReminder } from "@/lib/reminders";
+import { kv, loadHelp, loadToday } from "@/lib/services";
 import { useApp } from "@/lib/store";
 import { syncTracking, tracking } from "@/lib/tracking-task";
 
@@ -46,6 +52,8 @@ export default function HomeScreen() {
   const [here, setHere] = useState<{ distanceM: number; accuracyM: number } | null>(null);
   const [battery, setBattery] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now());
+  const [safeAt, setSafeAt] = useState<number | null>(null);
+  const [safeBusy, setSafeBusy] = useState(false);
   const card: GuardShiftCard | null = today?.current ?? null;
   // The server's clock, so countdowns are right even if the phone clock is wrong.
   const offset = today ? Date.parse(today.serverTime) - Date.now() : 0;
@@ -53,6 +61,9 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       void loadToday();
+      // Keep the help numbers on the phone for an SOS text with no signal; tell the server our push token.
+      void loadHelp();
+      void registerPush(kv, (token) => api("POST", "/v1/me/push-token", { token }));
       void tracking.flush().catch(() => undefined);
       void Battery.getBatteryLevelAsync().then((l) =>
         setBattery(l >= 0 ? Math.round(l * 100) : null),
@@ -96,6 +107,23 @@ export default function HomeScreen() {
   );
 
   const clockedIn = card ? isClockedIn(card, local) : false;
+
+  // "Are you safe?" (Phase 7): a local alarm when due, and the "I'm safe" card on Home.
+  const due = wellnessDue(today, clockedIn);
+  useEffect(() => {
+    void planWellnessReminder(kv, due).catch(() => undefined);
+  }, [due?.dueAt, due?.answerBy]);
+  const sayingSafe = async () => {
+    if (!card) return;
+    setSafeBusy(true);
+    try {
+      await sendWellnessAck(card.assignmentId);
+      setSafeAt(Date.now() + offset);
+      void loadToday();
+    } finally {
+      setSafeBusy(false);
+    }
+  };
 
   // Live tracking follows the shift: on while clocked in, off otherwise (spec §9.7). Android only lets
   // the location service start while the app is open, so Home starts it.
@@ -230,6 +258,20 @@ export default function HomeScreen() {
           <StatusChip status="warn" icon={Radio} label={t("tracking.chipOff")} />
         ) : null}
       </View>
+
+      <SosBanner state={sosState(today, serverNow)} />
+
+      {wellnessAsking(due, serverNow, safeAt) && due ? (
+        <WellnessCard
+          answerBy={formatTime(
+            new Date(due.answerBy).toISOString(),
+            card?.site.timezone ?? "UTC",
+            i18n.language,
+          )}
+          busy={safeBusy}
+          onSafe={() => void sayingSafe()}
+        />
+      ) : null}
 
       {presence ? (
         <View

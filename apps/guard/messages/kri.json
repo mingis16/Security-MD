@@ -13,7 +13,7 @@
     "clockedOut": "Wi rayt se yu don go ✓",
     "noShift": "No wok naw",
     "nextShift": "Nɛks wok {when}",
-    "sosSent": "SOS don go. Ɛp de kam.",
+    "sosSent": "SOS don go. Dɛn de tɛl yu supavaysa.",
     "sosSaved": "SOS de na di fon. I go go we nɛtwɔk kam.",
     "gpsWait": "Wi de luk fɔ usay yu de…",
     "gpsAccuracy": "GPS {meters} m",
@@ -279,5 +279,24 @@
       "Pik \"Unrestricted\" ɔ \"Don't optimise\".",
       "If yu fon gɛt klina ɔ pawa seva ap, ad dis ap na di lis we dɛn gri."
     ]
+  },
+  "sos": {
+    "smsButton": "Sɛn tɛks mɛsej bak",
+    "smsBody": "SOS! {name} nid ɛp na {site}.",
+    "noNumber": "No supavaysa nɔmba nɔ de na dis fon. Ala fɔ ɛp ɔ kɔl pɔsin.",
+    "helpComing": "Ɛp de kam",
+    "waiting": "Yu SOS don go. Wi de wet fɔ ansa…",
+    "seenBy": "{name} don si yu SOS"
+  },
+  "wellness": {
+    "title": "Yu de sef?",
+    "body": "Opin di ap ɛn prɛs A DE SEF.",
+    "answerBy": "Prɛs di bɔtin bifo {time}, ɔ dɛn go tɛl yu supavaysa.",
+    "safe": "A DE SEF"
+  },
+  "push": {
+    "channelDefault": "Mɛsej frɔm wok",
+    "channelSos": "Ɛmajɛnsi",
+    "channelWellness": "Yu de sef? chɛk"
   }
 }

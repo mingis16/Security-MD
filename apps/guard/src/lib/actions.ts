@@ -85,8 +85,20 @@ export async function sendEvent(e: {
   return { kind: "queued" };
 }
 
-/** SOS: quick location, no selfie, never blocked (falls back to the queue; SMS fallback is Phase 7). */
-export async function sendSos(assignmentId: string | null): Promise<SendOutcome> {
+/**
+ * SOS: quick location, no selfie, never blocked. If the server can't be reached in 5 s it stays in the
+ * queue, and the caller offers a text message to the supervisor (Phase 7) — `location` is for that SMS.
+ */
+export async function sendSos(
+  assignmentId: string | null,
+): Promise<SendOutcome & { location: EventLocation | null }> {
   const location = await quickFix();
-  return sendEvent({ type: "SOS", assignmentId, location, selfie: null, waitMs: 5000 });
+  const o = await sendEvent({ type: "SOS", assignmentId, location, selfie: null, waitMs: 5000 });
+  return { ...o, location };
+}
+
+/** "I'm safe" (Phase 7): answers the "Are you safe?" check; queued like every action. */
+export async function sendWellnessAck(assignmentId: string): Promise<SendOutcome> {
+  const location = await quickFix();
+  return sendEvent({ type: "WELLNESS_ACK", assignmentId, location, selfie: null, waitMs: 5000 });
 }

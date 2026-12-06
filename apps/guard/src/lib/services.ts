@@ -5,6 +5,7 @@ import { File } from "expo-file-system";
 import type {
   ClockBatchRequest,
   ClockBatchResponse,
+  GuardHelp,
   GuardToday,
   IntegrityReport,
   IntegrityResult,
@@ -133,6 +134,25 @@ export function startSync(): void {
 }
 
 const TODAY_KEY = "today.cache";
+const HELP_KEY = "help.cache";
+
+/** Who to call or text (Help tab, SOS text fallback) — from the server, else the last copy. */
+export async function loadHelp(): Promise<GuardHelp | null> {
+  try {
+    const h = await api<GuardHelp>("GET", "/v1/me/help");
+    await kv.set(HELP_KEY, JSON.stringify(h));
+    return h;
+  } catch {
+    const raw = await kv.get(HELP_KEY);
+    return raw ? (JSON.parse(raw) as GuardHelp) : null;
+  }
+}
+
+/** The last copy of the help numbers, without asking the server (for an SOS with no signal). */
+export async function cachedHelp(): Promise<GuardHelp | null> {
+  const raw = await kv.get(HELP_KEY);
+  return raw ? (JSON.parse(raw) as GuardHelp) : null;
+}
 
 /** Today's shift — from the server when online, else the last copy (so clocking works offline). */
 export async function loadToday(): Promise<GuardToday | null> {

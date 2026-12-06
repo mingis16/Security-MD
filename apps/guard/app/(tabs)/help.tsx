@@ -15,11 +15,8 @@ import { Text } from "react-native";
 import { BigButton } from "@/components/big-button";
 import { Screen } from "@/components/screen";
 import { SosBar } from "@/components/sos-bar";
-import { api } from "@/lib/api";
-import { kv } from "@/lib/services";
+import { loadHelp } from "@/lib/services";
 import { lock } from "@/lib/session";
-
-const CACHE = "help.cache";
 
 /** Help (spec §5.2, §12.1): call or WhatsApp the supervisor, replay the guide, change language. */
 export default function HelpScreen() {
@@ -28,15 +25,8 @@ export default function HelpScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      void api<GuardHelp>("GET", "/v1/me/help")
-        .then(async (h) => {
-          setHelp(h);
-          await kv.set(CACHE, JSON.stringify(h));
-        })
-        .catch(async () => {
-          const raw = await kv.get(CACHE);
-          if (raw) setHelp(JSON.parse(raw) as GuardHelp);
-        });
+      // From the server, else the copy kept on the phone (also used for the SOS text, Phase 7).
+      void loadHelp().then((h) => h && setHelp(h));
     }, []),
   );
 

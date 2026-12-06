@@ -54,3 +54,36 @@ export async function planPatrolReminders(
   await kv.set(SCHEDULED_KEY, JSON.stringify(ids));
   return ids.length;
 }
+
+const WELLNESS_KEY = "wellness.reminder";
+
+/**
+ * One local alarm for the next "Are you safe?" check (Phase 7), on the loud "wellness" channel. Planned
+ * on the phone so it rings without signal; re-planned whenever the due time changes.
+ */
+export async function planWellnessReminder(
+  kv: Kv,
+  due: { dueAt: number; answerBy: number } | null,
+  now = Date.now(),
+): Promise<boolean> {
+  const old = await kv.get(WELLNESS_KEY);
+  if (old) await Notifications.cancelScheduledNotificationAsync(old).catch(() => undefined);
+  await kv.set(WELLNESS_KEY, "");
+  if (!due || due.answerBy <= now) return false;
+  const perm = await Notifications.getPermissionsAsync();
+  if (!perm.granted) return false;
+  const id = await Notifications.scheduleNotificationAsync({
+    content: {
+      title: i18n.t("wellness.title"),
+      body: i18n.t("wellness.body"),
+      data: { kind: "wellness" },
+    },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date: new Date(Math.max(due.dueAt, now + 1000)),
+      channelId: "wellness",
+    },
+  });
+  await kv.set(WELLNESS_KEY, id);
+  return true;
+}
