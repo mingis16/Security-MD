@@ -354,7 +354,7 @@ Windows wiped the original folder under `INetCache` on 2026-12-02. The repo now 
 
 ### D-068 · Left site and tracking lost
 
-**Decision.** A point is inside (within the boundary + buffer), outside (clearly beyond it, counting the GPS error), or unsure (weak GPS or a fake location) — unsure points never change the state. Outside → after the company's grace time (`leaveSiteGraceMinutes`, default 10) with no return → **left site** (red, high priority). Back inside closes the alert. No points for `trackingLostMinutes` (default 10) → **tracking lost** (amber, kept separate from left site). A 30-second worker sweep, driven by a Redis sorted set of the next due moment per shift (`guardops:presence:due`, rebuilt at start), ends grace times and spots silence. Pushes to the supervisor's phone are a STUB until Phase 7. **Why.** Spec §9.7: don't punish weak GPS; "phone died" is not "walked away".
+**Decision.** A point is inside (within the boundary + buffer), outside (clearly beyond it, counting the GPS error), or unsure (weak GPS or a fake location) — unsure points never change the state. Outside → after the company's grace time (`leaveSiteGraceMinutes`, default 5) with no return → **left site** (red, high priority). Back inside closes the alert. No points for `trackingLostMinutes` (default 10) → **tracking lost** (amber, kept separate from left site). A 30-second worker sweep, driven by a Redis sorted set of the next due moment per shift (`guardops:presence:due`, rebuilt at start), ends grace times and spots silence. Pushes to the supervisor's phone are a STUB until Phase 7. **Why.** Spec §9.7: don't punish weak GPS; "phone died" is not "walked away".
 
 ### D-069 · Phase 6 defaults (founder)
 
