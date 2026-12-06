@@ -1,6 +1,6 @@
 /**
  * Payroll calculator (spec §11). Phase 2 adds the daily wage (§11.2) used by the live preview on the
- * staff Pay section; the full `calculatePay(inputs, rules) → lines` arrives in Phase 8.
+ * staff Pay section; Phase 8 adds `calculatePay(inputs, rules) → result` (./calculate.ts).
  * ESLint and a test ban float maths in this folder: everything is bigint minor units.
  */
 import type { DailyRateMethod } from "../enums";
@@ -76,3 +76,5 @@ export function countWorkDays(
   const limit = longShiftDoubleDayHours === null ? null : longShiftDoubleDayHours * 60;
   return shiftMinutes.reduce((n, m) => n + (limit !== null && m > limit ? 2 : 1), 0);
 }
+
+export * from "./calculate";
