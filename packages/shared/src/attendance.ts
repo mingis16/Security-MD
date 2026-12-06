@@ -525,6 +525,8 @@ export interface GuardToday {
   minAppVersion: string;
   /** Live tracking during shifts (Phase 6, spec §9.7, §12.1). */
   tracking: GuardTrackingInfo;
+  /** Photo consent version this guard agreed to (null = never); the app asks again when older. */
+  photoConsentVersion: number | null;
   /** "Are you safe?" checks while on duty (Phase 7, spec §12.1); null when the company has them off. */
   wellness: { everyMinutes: number; answerMinutes: number; lastAt: string | null } | null;
   /** The guard's SOS from the last 2 hours, and who saw it (Phase 7: "Help is coming"). */
@@ -554,8 +556,14 @@ export interface GuardHelp {
   companyPhone: string | null;
 }
 
-/** Photo/biometric consent recorded at activation (spec §9.4). Version bumps if the text changes. */
-export const PHOTO_CONSENT_VERSION = 1;
+/**
+ * Photo/biometric consent recorded at activation (spec §9.4). Version bumps if the text changes.
+ * v2 (Phase 8, D-093): the text also says the company's clients may see the clock-in photo. Guards who
+ * agreed to v1 are asked again in the app; until they agree, clients never see their photo.
+ */
+export const PHOTO_CONSENT_VERSION = 2;
+/** First consent version that tells guards clients may see their clock-in photo. */
+export const PHOTO_CONSENT_CLIENTS_VERSION = 2;
 
 export const DevicePublicKey = z
   .string()

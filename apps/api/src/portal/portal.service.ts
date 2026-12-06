@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { buildDailyReport, dailyReportPdf, type Tx } from "@guardops/db";
-import { TenantSettings } from "@guardops/shared";
+import { PHOTO_CONSENT_CLIENTS_VERSION, TenantSettings } from "@guardops/shared";
 import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { TenantPrincipal } from "../auth/principal.js";
@@ -94,9 +94,11 @@ export class PortalService {
         done: number | null;
         expected: number | null;
         selfie_key: string | null;
+        consent: number | null;
       }>(sql`
         SELECT pr.assignment_id, pr.site_id, u.full_name, pr.clocked_in_at, pr.end_at,
                ps.completed_count AS done, ps.expected_count AS expected,
+               u.photo_consent_version AS consent,
                (SELECT e.selfie_key FROM attendance_events e
                  WHERE e.assignment_id = pr.assignment_id AND e.type = 'CLOCK_IN'
                    AND e.decision <> 'rejected' AND e.selfie_key IS NOT NULL
@@ -129,7 +131,9 @@ export class PortalService {
           until: r.end_at,
           patrols: r.expected ? { done: r.done ?? 0, expected: r.expected } : null,
           photoUrl:
+            // Only guards who agreed to the text that says clients may see the photo (D-093).
             c.portal.showPhotos &&
+            (r.consent ?? 0) >= PHOTO_CONSENT_CLIENTS_VERSION &&
             r.selfie_key?.startsWith(prefix) &&
             new Date(r.clocked_in_at).getTime() >= keepFrom
               ? await this.storage.signedUrl(r.selfie_key, 600).catch(() => null)

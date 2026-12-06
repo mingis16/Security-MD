@@ -488,6 +488,34 @@ describe.skipIf(!dockerAvailable)("Phase 8 pay, reports and client portal API", 
     await q(`update tenants set settings = settings - 'portal' where id = $1`, [tenantId]);
   });
 
+  it("guards agree again to the photo text before clients see their photo (D-093)", async () => {
+    const g = guards[1]!;
+    await q(`update users set photo_consent_version = 1 where id = $1`, [g.guardId]);
+    const call = await phone(g);
+    const t1 = await call("get", "/v1/me/today").expect(200);
+    expect(t1.body.photoConsentVersion).toBe(1);
+    await call("post", "/v1/me/consents/photo", { version: 1 }).expect(400);
+    await call("post", "/v1/me/consents/photo", { version: 2 }).expect(200);
+    const t2 = await call("get", "/v1/me/today").expect(200);
+    expect(t2.body.photoConsentVersion).toBe(2);
+    const [audit] = (
+      await q(
+        `select data from audit_logs where action = 'staff.photo_consent' and target_id = $1`,
+        [g.guardId],
+      )
+    ).rows;
+    expect(audit.data).toEqual({ version: 2 });
+    // A client never sees the photo of a guard still on the old text.
+    await q(`update users set photo_consent_version = 1 where tenant_id = $1 and role = 'GUARD'`, [
+      tenantId,
+    ]);
+    const o = await api.get(clientActor, "/v1/portal/overview").expect(200);
+    expect(o.body.onDuty.every((x: { photoUrl: string | null }) => x.photoUrl === null)).toBe(true);
+    await q(`update users set photo_consent_version = 2 where tenant_id = $1 and role = 'GUARD'`, [
+      tenantId,
+    ]);
+  });
+
   it("invites a client contact for one client", async () => {
     const [c] = (
       await q(`select id from clients where tenant_id = $1 order by name limit 1`, [tenantId])

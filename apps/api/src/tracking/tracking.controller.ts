@@ -44,6 +44,15 @@ export class MeTrackingController {
     assertTenant(p);
     return this.tracking.consent(p, ConsentBody.parse(body).version, ctx);
   }
+
+  /** The guard agreed to the (new) face-photo text, incl. clients seeing clock-in photos (D-093). */
+  @Post("consents/photo")
+  @HttpCode(200)
+  @Requires("self.attendance")
+  photoConsent(@CurrentPrincipal() p: Principal, @Body() body: unknown, @ReqCtx() ctx: RequestCtx) {
+    assertTenant(p);
+    return this.tracking.photoConsent(p, ConsentBody.parse(body).version, ctx);
+  }
 }
 
 /** Live operations in the admin app (spec §12.2): map, Home numbers, routes, Today. */

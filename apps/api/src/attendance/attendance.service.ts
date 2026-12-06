@@ -729,6 +729,7 @@ export class AttendanceService {
           fullName: schema.users.fullName,
           preferredLanguage: schema.users.preferredLanguage,
           referencePhotoStatus: schema.users.referencePhotoStatus,
+          photoConsentVersion: schema.users.photoConsentVersion,
         })
         .from(schema.users)
         .where(eq(schema.users.id, p.userId));
@@ -900,6 +901,7 @@ export class AttendanceService {
         consentVersion: data.consentVersion,
         lostRecently: data.lostRecently,
       },
+      photoConsentVersion: data.guard!.photoConsentVersion ?? null,
       // Phase 7: "Are you safe?" checks while on duty (only when the company turned them on).
       wellness:
         company.settings.alerts.wellness.enabled && data.presence

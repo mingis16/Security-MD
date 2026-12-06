@@ -16,6 +16,7 @@ import {
   PRESENCE_DUE_KEY,
   type TenantSettings,
   TenantSettings as TenantSettingsSchema,
+  PHOTO_CONSENT_VERSION,
   TRACKING_CONSENT_VERSION,
   type TrackingState,
   type ZoneState,
@@ -458,6 +459,32 @@ export class TrackingService {
         tenantId: p.tenantId,
         actor: { type: "user", id: p.userId },
         action: "staff.tracking_consent",
+        targetType: "user",
+        targetId: p.userId,
+        data: { version },
+        ctx,
+      });
+    });
+    return { version };
+  }
+
+  /** The guard read the face-photo text again (v2: clients may see clock-in photos) and agreed. */
+  async photoConsent(
+    p: TenantPrincipal,
+    version: number,
+    ctx: RequestCtx,
+  ): Promise<{ version: number }> {
+    if (version !== PHOTO_CONSENT_VERSION)
+      throw new AppProblem("VALIDATION_FAILED", "Please update the app");
+    await this.tenantDb.run(p.tenantId, async (tx) => {
+      await tx
+        .update(schema.users)
+        .set({ photoConsentAt: new Date(), photoConsentVersion: version })
+        .where(eq(schema.users.id, p.userId));
+      await this.audit.record(tx, {
+        tenantId: p.tenantId,
+        actor: { type: "user", id: p.userId },
+        action: "staff.photo_consent",
         targetType: "user",
         targetId: p.userId,
         data: { version },

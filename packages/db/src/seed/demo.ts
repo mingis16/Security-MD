@@ -20,7 +20,7 @@ import {
   randomBytes,
   randomUUID,
 } from "node:crypto";
-import { TenantSettings, TRACKING_CONSENT_VERSION } from "@guardops/shared";
+import { PHOTO_CONSENT_VERSION, TenantSettings, TRACKING_CONSENT_VERSION } from "@guardops/shared";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type pg from "pg";
 import { withTenant } from "../client";
@@ -328,7 +328,7 @@ export async function seedDemo(pool: pg.Pool, o: SeedOptions): Promise<SeedResul
         `INSERT INTO users (id, tenant_id, role, full_name, badge_number, pin_hash, home_site_id,
            employment_start, photo_consent_at, photo_consent_version, tracking_consent_at,
            tracking_consent_version, payout_method, payout_provider, payout_account)
-         SELECT id, $2, 'GUARD', name, badge, $3, site, $4, now(), 1, now(), $5, 'mobile_money',
+         SELECT id, $2, 'GUARD', name, badge, $3, site, $4, now(), $9, now(), $5, 'mobile_money',
                 CASE WHEN n % 3 = 0 THEN 'Afrimoney' ELSE 'Orange Money' END,
                 CASE WHEN n % 3 = 0 THEN '030' ELSE '076' END || lpad((100000 + n)::text, 6, '0')
          FROM unnest($1::uuid[], $6::text[], $7::text[], $8::uuid[]) WITH ORDINALITY AS u(id, name, badge, site, n)`,
@@ -341,6 +341,7 @@ export async function seedDemo(pool: pg.Pool, o: SeedOptions): Promise<SeedResul
           part.map((g) => g.name),
           part.map((g) => g.badge),
           part.map((g) => g.site.id),
+          PHOTO_CONSENT_VERSION,
         ],
       );
       await c.query(
