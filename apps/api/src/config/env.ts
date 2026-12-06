@@ -82,6 +82,12 @@ export const EnvSchema = z
     GUARD_APP_CERT_SHA256: z.string().default(""),
     /** Service-account key JSON for the Google Cloud project, base64-encoded. Secret. */
     GOOGLE_SERVICE_ACCOUNT_JSON_B64: z.string().optional(),
+
+    /**
+     * off = sign-in rate limits switched off, for the simulator / load tests on your own computer
+     * (1,000 fake phones sign in from one address). Refused in production.
+     */
+    RATE_LIMITS: z.enum(["on", "off"]).default("on"),
   })
   .transform((env) => ({
     ...env,
@@ -130,6 +136,13 @@ export const EnvSchema = z
         code: "custom",
         path: ["GOOGLE_SERVICE_ACCOUNT_JSON_B64"],
         message: "is required when INTEGRITY_PROVIDER=google",
+      });
+    }
+    if (env.NODE_ENV === "production" && env.RATE_LIMITS === "off") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["RATE_LIMITS"],
+        message: "cannot be off in production",
       });
     }
     if (env.NODE_ENV === "production" && env.STORAGE_PROVIDER === "memory") {

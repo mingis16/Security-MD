@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import type { Redis } from "ioredis";
 import { AppProblem } from "../common/problem.filter.js";
+import { ENV, type Env } from "../config/env.js";
 import { REDIS } from "../infra/infra.module.js";
 
 /**
@@ -12,9 +13,20 @@ import { REDIS } from "../infra/infra.module.js";
 export class RateLimitService {
   private readonly logger = new Logger("RateLimit");
 
-  constructor(@Inject(REDIS) private readonly redis: Redis) {}
+  private readonly off: boolean;
+
+  constructor(
+    @Inject(REDIS) private readonly redis: Redis,
+    @Inject(ENV) env: Env,
+  ) {
+    // Development only (the env check refuses it in production): the simulator signs in 1,000 phones.
+    this.off = env.RATE_LIMITS === "off";
+    if (this.off)
+      this.logger.warn("Sign-in rate limits are OFF (RATE_LIMITS=off, development only)");
+  }
 
   async hit(bucket: string, key: string | null, limit: number, windowS = 60): Promise<void> {
+    if (this.off) return;
     const k = `rl:${bucket}:${key ?? "unknown"}`;
     let count: number;
     try {

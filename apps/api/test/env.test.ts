@@ -45,6 +45,14 @@ describe("env config", () => {
     expect(loadEnv({ ...base, NODE_ENV: "production" }).COOKIE_SECURE).toBe(true);
   });
 
+  it("sign-in rate limits can be switched off for the simulator, never in production", () => {
+    expect(loadEnv(base).RATE_LIMITS).toBe("on");
+    expect(loadEnv({ ...base, RATE_LIMITS: "off" }).RATE_LIMITS).toBe("off");
+    expect(() => loadEnv({ ...base, NODE_ENV: "production", RATE_LIMITS: "off" })).toThrow(
+      /RATE_LIMITS/,
+    );
+  });
+
   it("SMTP needs a host", () => {
     expect(() => loadEnv({ ...base, MAIL_PROVIDER: "smtp" })).toThrow(/SMTP_HOST/);
   });
