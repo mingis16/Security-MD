@@ -397,6 +397,18 @@ export interface LiveDelta {
 }
 
 export const LIVE_EVENTS = { guards: "live:guards", alert: "live:alert" } as const;
+
+/** Pushed on `live:alert`: a tracking alert was raised, or closed on its own (guard came back). */
+export interface LiveAlertEvent {
+  alertId: string;
+  kind: "left_site" | "tracking_lost" | "presence_missed";
+  priority: "high" | "low";
+  siteId: string;
+  guardId: string;
+  assignmentId: string;
+  at: string;
+  resolved: boolean;
+}
 /** Server-side throttle per guard (spec §15). */
 export const LIVE_THROTTLE_MS = 5_000;
 

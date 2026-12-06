@@ -50,6 +50,16 @@ export {
   type TrackingChanges,
 } from "./jobs/tracking";
 export {
+  type ConsumerStats,
+  type LiveEmitter,
+  LivePublisher,
+  LiveThrottle,
+  PING_DEAD_KEY,
+  PingConsumer,
+  type PingConsumerOptions,
+  type PipelineRedis,
+} from "./jobs/live-pipeline";
+export {
   faceKey,
   patrolMediaKeys,
   rawSelfieKey,

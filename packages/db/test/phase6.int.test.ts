@@ -225,7 +225,18 @@ describe.skipIf(!hasDocker)("Phase 6 tracking tables and jobs", () => {
       [await batch(A, id, [{ min: 25, where: INSIDE }])],
       at(25),
     );
-    expect(back.resolved).toEqual([{ tenantId: A.tenantId, alertId: out2.alerts[0]!.alertId }]);
+    expect(back.resolved).toEqual([
+      {
+        tenantId: A.tenantId,
+        alertId: out2.alerts[0]!.alertId,
+        kind: "left_site",
+        priority: "high",
+        assignmentId: out2.alerts[0]!.assignmentId,
+        guardId: out2.alerts[0]!.guardId,
+        siteId: A.siteId,
+        resolvedAt: expect.any(String),
+      },
+    ]);
     expect(await eventsOf(id)).toEqual(["ZONE_EXIT", "ZONE_RETURN"]);
     const [alert] = await alertsOf(id);
     expect(alert.resolved_at).not.toBeNull();

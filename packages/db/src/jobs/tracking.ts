@@ -56,7 +56,7 @@ export interface TrackingChanges {
   deltas: (LiveDelta & { tenantId: string })[];
   alerts: TrackingAlert[];
   /** Alerts closed because the guard came back / the phone was heard again. */
-  resolved: { tenantId: string; alertId: string }[];
+  resolved: (Omit<TrackingAlert, "createdAt"> & { resolvedAt: string })[];
   /** Due-index updates: when to look at a shift next (null = stop watching). */
   watch: { member: string; at: Date | null }[];
   /** Latest position per guard, for the Redis hash (null = remove: shift over). */
@@ -167,7 +167,16 @@ async function recordEvents(
           data: sql`${alerts.data} || ${JSON.stringify({ autoResolved: e.type, at: e.at.toISOString() })}::jsonb`,
         })
         .where(sql`${alerts.id} = ${close} AND ${alerts.resolvedAt} IS NULL`);
-      out.resolved.push({ tenantId: r.tenantId, alertId: close });
+      out.resolved.push({
+        alertId: close,
+        tenantId: r.tenantId,
+        kind: e.type === "ZONE_RETURN" ? "left_site" : "tracking_lost",
+        priority: e.type === "ZONE_RETURN" ? "high" : "low",
+        assignmentId: r.assignmentId,
+        guardId: r.guardId,
+        siteId: r.siteId,
+        resolvedAt: now.toISOString(),
+      });
       if (e.type === "ZONE_RETURN") next.left = null;
       else next.lost = null;
     }
@@ -242,7 +251,8 @@ export async function ingestPingBatches(
           if (r.isMock) mocksStored.set(r.assignmentId, (mocksStored.get(r.assignmentId) ?? 0) + 1);
       }
 
-      // ── 2. move each shift's live picture forward ──
+      // ── 2. move each shift's live picture forward (one UPDATE for all of them, below) ──
+      const updates: SummaryUpdate[] = [];
       for (const id of ids) {
         const found = byShift.get(id);
         if (!found) continue;
@@ -281,26 +291,22 @@ export async function ingestPingBatches(
         );
         const plan = r.presencePlan;
         const next = nextLook(r, state, plan, r.presenceDueBy);
-        await tx
-          .update(shiftPresence)
-          .set({
-            zone: state.zone,
-            outsideSince: state.outsideSince,
-            tracking: state.tracking,
-            lastPingAt: state.lastPingAt,
-            ...(newest && {
-              lastPoint:
-                sql`ST_SetSRID(ST_MakePoint(${newest.lon}, ${newest.lat}), 4326)` as unknown as string,
-              lastAccuracyM: newest.acc,
-              lastBattery: newest.battery,
-              lastSpeed: newest.speed,
-            }),
-            mockPoints: sql`${shiftPresence.mockPoints} + ${mocks}`,
-            leftAlertId: alertIds.left,
-            lostAlertId: alertIds.lost,
-            nextCheckAt: next,
-          })
-          .where(eq(shiftPresence.assignmentId, id));
+        updates.push({
+          id,
+          zone: state.zone,
+          outside_since: state.outsideSince?.toISOString() ?? null,
+          tracking: state.tracking,
+          last_ping_at: state.lastPingAt?.toISOString() ?? null,
+          lon: newest?.lon ?? null,
+          lat: newest?.lat ?? null,
+          acc: newest?.acc ?? null,
+          battery: newest?.battery ?? null,
+          speed: newest?.speed ?? null,
+          mocks,
+          left_alert_id: alertIds.left,
+          lost_alert_id: alertIds.lost,
+          next_check_at: next?.toISOString() ?? null,
+        });
         out.watch.push({ member: presenceMember(tenantId, id), at: next });
 
         const acceptedAt = mine.map((b) => b.acceptedAt).sort()[0];
@@ -339,9 +345,52 @@ export async function ingestPingBatches(
           });
         }
       }
+      if (updates.length) await updateSummaries(tx, updates);
     });
   }
   return out;
+}
+
+/** New values for one shift's summary row; no new position ⇒ the stored one is kept. */
+interface SummaryUpdate {
+  id: string;
+  zone: ZoneState;
+  outside_since: string | null;
+  tracking: TrackingState;
+  last_ping_at: string | null;
+  lon: number | null;
+  lat: number | null;
+  acc: number | null;
+  battery: number | null;
+  speed: number | null;
+  mocks: number;
+  left_alert_id: string | null;
+  lost_alert_id: string | null;
+  next_check_at: string | null;
+}
+
+/** One round trip for every shift in the group (a per-row UPDATE capped a burst at ~200 batches/s). */
+async function updateSummaries(tx: Tx, rows: SummaryUpdate[]): Promise<void> {
+  await tx.execute(sql`
+    UPDATE shift_presence AS sp SET
+      zone = v.zone,
+      outside_since = v.outside_since,
+      tracking = v.tracking,
+      last_ping_at = v.last_ping_at,
+      last_point = CASE WHEN v.lon IS NULL THEN sp.last_point
+                        ELSE ST_SetSRID(ST_MakePoint(v.lon, v.lat), 4326) END,
+      last_accuracy_m = CASE WHEN v.lon IS NULL THEN sp.last_accuracy_m ELSE v.acc END,
+      last_battery = CASE WHEN v.lon IS NULL THEN sp.last_battery ELSE v.battery END,
+      last_speed = CASE WHEN v.lon IS NULL THEN sp.last_speed ELSE v.speed END,
+      mock_points = sp.mock_points + v.mocks,
+      left_alert_id = v.left_alert_id,
+      lost_alert_id = v.lost_alert_id,
+      next_check_at = v.next_check_at
+    FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS v(
+      id uuid, zone text, outside_since timestamptz, tracking text, last_ping_at timestamptz,
+      lon float8, lat float8, acc real, battery smallint, speed real, mocks integer,
+      left_alert_id uuid, lost_alert_id uuid, next_check_at timestamptz)
+    WHERE sp.assignment_id = v.id`);
 }
 
 /**

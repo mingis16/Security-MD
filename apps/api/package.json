@@ -45,6 +45,7 @@
     "@guardops/config": "workspace:*",
     "@guardops/simulator": "workspace:*",
     "@nestjs/testing": "^12.6.3",
+    "@socket.io/redis-emitter": "^5.1.0",
     "@swc/core": "^1.16.22",
     "@testcontainers/postgresql": "^12.2.2",
     "@types/node": "^24.5.2",
