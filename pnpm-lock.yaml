@@ -787,6 +787,10 @@ importers:
         version: 5.1.2(@types/node@24.19.4)(jsdom@31.0.1(@noble/hashes@1.8.0))(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
 
   tools/simulator:
+    dependencies:
+      '@guardops/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
     devDependencies:
       '@guardops/config':
         specifier: workspace:*

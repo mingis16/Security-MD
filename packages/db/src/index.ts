@@ -68,3 +68,5 @@ export {
   type ObjectStore,
   type S3Config,
 } from "./storage";
+
+export { seedDemo, type SeedOptions, type SeedResult, type SimGuardKey } from "./seed/demo";

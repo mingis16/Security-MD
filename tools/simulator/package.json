@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "tsx src/index.ts",
+    "start": "tsx --env-file-if-exists=../../.env src/index.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
   },
@@ -16,6 +16,10 @@
     "typescript": "~6.0.0"
   },
   "exports": {
-    "./patrols": "./src/patrols.ts"
+    "./patrols": "./src/patrols.ts",
+    "./live": "./src/live.ts"
+  },
+  "dependencies": {
+    "@guardops/shared": "workspace:*"
   }
 }

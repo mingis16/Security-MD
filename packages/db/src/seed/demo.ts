@@ -41,6 +41,8 @@ export interface SimGuardKey {
   name: string;
   deviceId: string;
   siteId: string;
+  /** "day" = 07:00–19:00, "night" = 19:00–07:00 (Freetown time = UTC). */
+  shift: "day" | "night";
   /** PKCS#8 PEM of the phone key (demo only: lives in a git-ignored file on this computer). */
   privateKey: string;
 }
@@ -450,6 +452,7 @@ export async function seedDemo(pool: pg.Pool, o: SeedOptions): Promise<SeedResul
           name: g.name,
           deviceId: g.deviceId,
           siteId: g.site.id,
+          shift: g.night ? ("night" as const) : ("day" as const),
           privateKey: g.privateKey,
         })),
       },
