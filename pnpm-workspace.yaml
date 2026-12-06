@@ -19,3 +19,6 @@ permissions:
 nodeLinker: hoisted
 autoInstallPeers: true
 strictPeerDependencies: false
+# Security fix (GHSA-37g9-w4hg-h9qr): socket.io-client's engine.io-client pinned an older ws 8.x.
+overrides:
+  "ws@>=8.0.0 <8.23.0": ^8.23.0
