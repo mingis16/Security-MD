@@ -19,6 +19,7 @@ import {
   SelfieStampProcessor,
 } from "./attendance/selfie.processor.js";
 import { PatrolProcessor, PatrolScheduler } from "./patrols/patrol.processor.js";
+import { PayProcessor, PayScheduler } from "./pay/pay.processor.js";
 import { StaffImportProcessor } from "./staff/import.processor.js";
 import { QUEUES } from "./queues.js";
 import { HeartbeatProcessor } from "./system/heartbeat.processor.js";
@@ -38,7 +39,7 @@ const env = () => loadWorkerEnv();
  * photos and the patrol media clean-up. Phase 6: location ingestion (Redis Stream consumer group),
  * live map pushes (Socket.IO Redis emitter) and the presence sweep. Phase 7: the alert scheduler
  * (late / absent / wellness, escalation ladders) and message sending (push, browser, WhatsApp, SMS,
- * email). Later phases add: PDFs, payroll (spec §4, §14, §15).
+ * email). Phase 8: pay running totals (outbox drain, corrections) and the morning client report PDFs.
  */
 @Module({
   imports: [
@@ -78,6 +79,7 @@ const env = () => loadWorkerEnv();
       { name: JOB_QUEUES.tracking },
       { name: JOB_QUEUES.alerts },
       { name: JOB_QUEUES.notify },
+      { name: JOB_QUEUES.pay },
     ),
   ],
   providers: [
@@ -101,6 +103,8 @@ const env = () => loadWorkerEnv();
     AlertsProcessor,
     NotifyProcessor,
     AlertsScheduler,
+    PayProcessor,
+    PayScheduler,
   ],
 })
 export class WorkerModule {}
