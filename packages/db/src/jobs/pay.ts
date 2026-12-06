@@ -98,8 +98,8 @@ type AsgRow = {
 
 /**
  * How a booked shift counts for pay (D-089):
- * completed → worked · on duty → worked once its end has passed · no-show → absent ·
- * on leave → paid / unpaid leave (from the leave entry; paid if none) · scheduled, confirmed, late →
+ * completed → worked · on duty / late → worked once its end has passed · no-show → absent ·
+ * on leave → paid / unpaid leave (from the leave entry; paid if none) · scheduled, confirmed →
  * not final yet · replaced, cancelled → not counted.
  */
 function shiftStatus(r: AsgRow, leavePaid: boolean | undefined): PayShift["status"] | null {
@@ -107,6 +107,8 @@ function shiftStatus(r: AsgRow, leavePaid: boolean | undefined): PayShift["statu
     case "completed":
       return "worked";
     case "on_duty":
+    case "late":
+      // "late" = clocked in late (demo data and older rows): worked once the shift is over.
       return r.ended ? "worked" : "pending";
     case "no_show":
       return "absent";
@@ -806,21 +808,24 @@ export async function lockPeriod(
               ${r.takenOffMinor.toString()}::bigint, ${r.grossMinor.toString()}::bigint,
               ${r.netMinor.toString()}::bigint, ${summary}::jsonb, ${dailyWages}::jsonb,
               ${rulesJson}::jsonb, ${staffJson}::jsonb)`);
-    for (const l of r.lines) {
+    // All of this payslip's lines in one statement.
+    const values = r.lines.map((l) => {
       const waived = l.waived
         ? JSON.stringify({
             reason: l.waived.reason,
             originalMinor: l.waived.originalMinor.toString(),
           })
         : null;
+      return sql`(${newId()}::uuid, ${ctx.tenantId}::uuid, ${periodId}::uuid, ${slipId}::uuid,
+                ${userId}::uuid, ${l.code}, ${l.amountMinor.toString()}::bigint, ${l.quantity},
+                ${l.date}::date, ${l.assignmentId}::uuid, ${l.adjustmentId}::uuid,
+                ${JSON.stringify(l.detail)}::jsonb, ${waived}::jsonb)`;
+    });
+    if (values.length)
       await tx.execute(sql`
         INSERT INTO payroll_lines (id, tenant_id, period_id, payslip_id, user_id, code, amount_minor,
                                    quantity, line_date, assignment_id, adjustment_id, detail, waived)
-        VALUES (${newId()}::uuid, ${ctx.tenantId}::uuid, ${periodId}::uuid, ${slipId}::uuid,
-                ${userId}::uuid, ${l.code}, ${l.amountMinor.toString()}::bigint, ${l.quantity},
-                ${l.date}::date, ${l.assignmentId}::uuid, ${l.adjustmentId}::uuid,
-                ${JSON.stringify(l.detail)}::jsonb, ${waived}::jsonb)`);
-    }
+        VALUES ${sql.join(values, sql`, `)}`);
     payslips++;
   }
   // The running totals now equal the recompute; nothing for this month is waiting any more.

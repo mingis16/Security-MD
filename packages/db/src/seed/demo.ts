@@ -6,8 +6,11 @@
  * Writes through the platform connection (it creates a company). Refuses to run twice for the same
  * slug. Deterministic: the same seed number gives the same company.
  *
+ * Phase 8: with `closePreviousMonth`, last month's pay is worked out and closed (payslips you can open),
+ * guards get mobile-money payout details, and `clientEmail` adds a client contact for the portal.
+ *
  * STUB: no clock-in / patrol / location history (those need signed phone events — the simulator makes
- * live ones), and no closed pay period (payroll arrives in Phase 8).
+ * live ones).
  */
 import {
   argon2 as nodeArgon2,
@@ -18,7 +21,11 @@ import {
   randomUUID,
 } from "node:crypto";
 import { TenantSettings, TRACKING_CONSENT_VERSION } from "@guardops/shared";
+import { drizzle } from "drizzle-orm/node-postgres";
 import type pg from "pg";
+import { withTenant } from "../client";
+import { drainPayDirty, loadPayContext, lockPeriod, prevMonth } from "../jobs/pay";
+import * as schema from "../schema";
 
 export interface SeedOptions {
   guards: number;
@@ -34,6 +41,10 @@ export interface SeedOptions {
   dataKey: string;
   seed: number;
   now?: Date;
+  /** Work out and close last month's pay (needs `daysBack` to reach back over it). */
+  closePreviousMonth?: boolean;
+  /** A client contact (portal) for the first client, with the owner's password. */
+  clientEmail?: string;
 }
 
 export interface SimGuardKey {
@@ -51,6 +62,9 @@ export interface SeedResult {
   tenantId: string;
   ownerEmail: string;
   counts: { sites: number; guards: number; shifts: number; assignments: number };
+  /** The closed pay month ("2026-11"), when asked for. */
+  closedPeriod: string | null;
+  clientEmail: string | null;
   sim: { tenantId: string; pin: string; guards: SimGuardKey[] };
 }
 
@@ -244,6 +258,18 @@ export async function seedDemo(pool: pg.Pool, o: SeedOptions): Promise<SeedResul
        SELECT id, $2, name FROM unnest($1::uuid[], $3::text[]) AS u(id, name)`,
       [clientIds, tenantId, [...CLIENTS]],
     );
+    if (o.clientEmail) {
+      const clientUserId = randomUUID();
+      await c.query(
+        `INSERT INTO users (id, tenant_id, role, full_name, email, password_hash, client_id)
+         VALUES ($1, $2, 'CLIENT_VIEWER', 'Demo Client Contact', $3, $4, $5)`,
+        [clientUserId, tenantId, o.clientEmail, ownerHash, clientIds[0]],
+      );
+      await c.query(
+        `INSERT INTO auth_lookups (kind, key_hash, tenant_id, user_id) VALUES ('email', $1, $2, $3)`,
+        [emailLookup(o.dataKey, o.clientEmail), tenantId, clientUserId],
+      );
+    }
     const sites = Array.from({ length: o.sites }, (_, i) => ({
       id: randomUUID(),
       postId: randomUUID(),
@@ -301,9 +327,11 @@ export async function seedDemo(pool: pg.Pool, o: SeedOptions): Promise<SeedResul
       await c.query(
         `INSERT INTO users (id, tenant_id, role, full_name, badge_number, pin_hash, home_site_id,
            employment_start, photo_consent_at, photo_consent_version, tracking_consent_at,
-           tracking_consent_version)
-         SELECT id, $2, 'GUARD', name, badge, $3, site, $4, now(), 1, now(), $5
-         FROM unnest($1::uuid[], $6::text[], $7::text[], $8::uuid[]) AS u(id, name, badge, site)`,
+           tracking_consent_version, payout_method, payout_provider, payout_account)
+         SELECT id, $2, 'GUARD', name, badge, $3, site, $4, now(), 1, now(), $5, 'mobile_money',
+                CASE WHEN n % 3 = 0 THEN 'Afrimoney' ELSE 'Orange Money' END,
+                CASE WHEN n % 3 = 0 THEN '030' ELSE '076' END || lpad((100000 + n)::text, 6, '0')
+         FROM unnest($1::uuid[], $6::text[], $7::text[], $8::uuid[]) WITH ORDINALITY AS u(id, name, badge, site, n)`,
         [
           part.map((g) => g.id),
           tenantId,
@@ -435,7 +463,37 @@ export async function seedDemo(pool: pg.Pool, o: SeedOptions): Promise<SeedResul
       [randomUUID(), tenantId, { guards: guards.length, sites: sites.length }],
     );
     await c.query("COMMIT");
+
+    // ── Phase 8: last month's pay, worked out and closed ──
+    let closedPeriod: string | null = null;
+    if (o.closePreviousMonth) {
+      const db = drizzle(pool, { schema });
+      const today = { year: now.getUTCFullYear(), month: now.getUTCMonth() + 1 };
+      const last = prevMonth(today);
+      const lastKey = `${last.year}-${String(last.month).padStart(2, "0")}`;
+      // A salary advance and a bonus, so the payslips show adjustments.
+      if (guards.length >= 2) {
+        await c.query(
+          `INSERT INTO pay_adjustments (id, tenant_id, user_id, kind, direction, total_minor, currency,
+             instalments, start_period, description, created_by)
+           VALUES ($1, $3, $4, 'advance', 'deduct', 50000, 'SLE', 2, $6, 'Salary advance', $7),
+                  ($2, $3, $5, 'bonus', 'add', 20000, 'SLE', 1, $6, 'Good work bonus', $7)`,
+          [randomUUID(), randomUUID(), tenantId, guards[0]!.id, guards[1]!.id, lastKey, ownerId],
+        );
+      }
+      await withTenant(db, tenantId, async (tx) => {
+        for (let i = 0; i < 1000; i++) {
+          const r = await drainPayDirty(tx, tenantId, now, 2000);
+          if (r.months === 0) break;
+        }
+        const ctx = await loadPayContext(tx, tenantId);
+        await lockPeriod(tx, ctx, last, ownerId, now);
+      });
+      closedPeriod = lastKey;
+    }
     return {
+      closedPeriod,
+      clientEmail: o.clientEmail ?? null,
       tenantId,
       ownerEmail: o.ownerEmail,
       counts: {
