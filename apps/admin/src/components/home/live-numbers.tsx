@@ -1,7 +1,7 @@
 "use client";
 
 import type { LiveSummary } from "@guardops/shared";
-import { Bell, Clock, Route, ShieldCheck, UserX } from "lucide-react";
+import { Bell, Clock, Route, ShieldCheck, UserRoundX, UserX } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { StatCard } from "@/components/ui/card";
@@ -31,7 +31,7 @@ export function LiveNumbers() {
   const n = (v: number | undefined) => (v === undefined ? "—" : String(v));
   return (
     <div
-      className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5"
+      className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6"
       data-testid="live-numbers"
     >
       <StatCard
@@ -46,6 +46,12 @@ export function LiveNumbers() {
         label={t("late")}
         value={n(s?.late)}
         status={s?.late ? "warn" : "idle"}
+      />
+      <StatCard
+        icon={UserRoundX}
+        label={t("absent")}
+        value={n(s?.absent)}
+        status={s?.absent ? "danger" : "idle"}
       />
       <StatCard
         icon={UserX}

@@ -57,6 +57,7 @@ function Gate({ children }: { children: React.ReactNode }) {
 }
 
 const CHECKING_REFRESH_MS = 60_000;
+const ALERTS_REFRESH_MS = 30_000;
 
 /** Shell with the "Needs checking" count (refreshed every minute) and role-based menu items. */
 function Shell({ children }: { children: React.ReactNode }) {
@@ -80,9 +81,29 @@ function Shell({ children }: { children: React.ReactNode }) {
       window.removeEventListener("guardops:checking-changed", onChange);
     };
   }, [reviewer]);
+  // Active alerts for the menu badge (Phase 7). The Alerts page fires "guardops:alerts-changed".
+  const watcher = !!session && can("live.view");
+  const [alerts, setAlerts] = useState(0);
+  useEffect(() => {
+    if (!watcher) return;
+    let stop = false;
+    const tick = () =>
+      api<{ active: number; emergency: number }>("/v1/alerts/counts")
+        .then((c) => !stop && setAlerts(c.active))
+        .catch(() => undefined);
+    void tick();
+    const id = setInterval(() => void tick(), ALERTS_REFRESH_MS);
+    const onChange = () => void tick();
+    window.addEventListener("guardops:alerts-changed", onChange);
+    return () => {
+      stop = true;
+      clearInterval(id);
+      window.removeEventListener("guardops:alerts-changed", onChange);
+    };
+  }, [watcher]);
   return (
     <AppShell
-      alertCount={0}
+      alertCount={alerts}
       checkingCount={checking}
       hidden={session && !reviewer ? ["checking"] : []}
       headerRight={<UserMenu />}

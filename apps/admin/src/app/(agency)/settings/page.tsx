@@ -55,6 +55,20 @@ export default function SettingsPage() {
       show: can("company.read"),
     },
     {
+      href: "/settings/alerts",
+      icon: Megaphone,
+      title: t("alerts"),
+      body: t("alertsBody"),
+      show: can("company.read"),
+    },
+    {
+      href: "/settings/notifications",
+      icon: Bell,
+      title: t("notifications"),
+      body: t("notificationsBody"),
+      show: true,
+    },
+    {
       href: "/settings/pay",
       icon: Wallet,
       title: t("pay"),
@@ -77,8 +91,6 @@ export default function SettingsPage() {
     },
   ];
   const later: { icon: LucideIcon; title: string }[] = [
-    { icon: Bell, title: t("notifications") },
-    { icon: Megaphone, title: t("alerts") },
     { icon: PartyPopper, title: t("holidays") },
   ];
   return (

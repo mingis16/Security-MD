@@ -45,7 +45,7 @@ export function StatCard({
   hint?: string;
 }) {
   return (
-    <Card className="p-5">
+    <Card className="p-5" data-status={status}>
       <div className="flex items-center gap-3">
         <span
           className={cn(

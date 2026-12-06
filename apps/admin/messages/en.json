@@ -255,7 +255,9 @@
       "helpPhoneHelp": "Guards call this when their site has no supervisor. Include the country code.",
       "samplePercent": "Random checks (% of good clock-ins)",
       "samplePercentHelp": "Even clock-ins that look fine are sometimes sent to “Needs checking”, so cheating can't hide. 5% is a good start. 0 turns it off."
-    }
+    },
+    "alertsBody": "Who is told about late, absent, SOS and missed patrols, and when.",
+    "notificationsBody": "Your phone, WhatsApp and browser alerts."
   },
   "users": {
     "title": "Users & roles",
@@ -837,6 +839,7 @@
     "noShifts": "No patrols for this day yet.",
     "noIssues": "No problems reported.",
     "noAlerts": "No open alerts.",
+    "allAlerts": "See every alert (late, absent, SOS…) on the Alerts page",
     "pick": "Pick a shift to see its rounds.",
     "doneOf": "{done}/{expected}",
     "issuesCount": "{count, plural, one {# problem} other {# problems}}",
@@ -1000,5 +1003,140 @@
     "checksOn": "Ask for random presence checks",
     "perShift": "Checks per shift",
     "answer": "Time to answer"
+  },
+  "alerts": {
+    "title": "Alerts",
+    "description": "Problems that need someone to act. Acknowledge to stop more messages; resolve when it is fixed.",
+    "emergencyNow": "Emergency — someone needs help now",
+    "view": {
+      "active": "Active",
+      "resolved": "Resolved"
+    },
+    "allKinds": "All kinds",
+    "allSites": "All sites",
+    "kind": {
+      "late": "Late",
+      "absent": "Absent",
+      "sos": "SOS",
+      "wellness_missed": "No answer to safety check",
+      "left_site": "Left the site",
+      "tracking_lost": "Phone not heard",
+      "presence_missed": "Missed presence check",
+      "patrol_missed": "Missed patrols",
+      "patrol_issue": "Problem reported",
+      "fake_gps": "Fake location"
+    },
+    "status": {
+      "open": "New",
+      "acknowledged": "Being handled",
+      "resolved": "Resolved"
+    },
+    "steps": "told {done} of {total} groups",
+    "acknowledge": "I'm on it",
+    "details": "Details",
+    "noneActive": "No active alerts. All good.",
+    "noneResolved": "No resolved alerts yet.",
+    "timeline": "What happened",
+    "event": {
+      "raised": "Alert started",
+      "step": "People told",
+      "repeat": "Told again",
+      "acknowledged": "Someone is on it",
+      "resolved": "Resolved",
+      "replaced": "Replacement sent",
+      "auto_resolved": "Fixed itself",
+      "no_messages": "Nobody could be told",
+      "pressed_again": "SOS pressed again",
+      "seen_again": "Happened again"
+    },
+    "told": "{count, plural, one {# person told} other {# people told}}",
+    "messages": "Messages sent",
+    "noMessages": "No messages sent yet.",
+    "channel": {
+      "push": "App",
+      "webpush": "Browser",
+      "whatsapp": "WhatsApp",
+      "sms": "SMS",
+      "email": "Email"
+    },
+    "delivery": {
+      "queued": "Waiting",
+      "sent": "Sent",
+      "delivered": "Delivered",
+      "read": "Read",
+      "failed": "Failed",
+      "skipped": "Not sent"
+    },
+    "note": "What was done (optional)",
+    "notePlaceholder": "e.g. Called the guard; he was at the back gate.",
+    "resolve": "Resolve",
+    "replace": "Send a replacement",
+    "replaceTitle": "Who can go now",
+    "noCandidates": "Nobody free can take this shift without breaking rest or hours rules.",
+    "distance": "{km} km away",
+    "distanceUnknown": "Distance unknown",
+    "hours": "{hours} h this week",
+    "secondShift": "Second shift — needs approval",
+    "send": "Send"
+  },
+  "alertSettings": {
+    "title": "Alerts to supervisors",
+    "description": "For each kind of problem: who is told, and how long to wait before telling the next person.",
+    "usage": "WhatsApp and SMS this month: {used} of {cap}",
+    "usageHelp": "At 80% the owner gets an email. At 100% we use email and this website instead. SOS always sends.",
+    "step": "Step {n}",
+    "after": "after",
+    "afterMinutes": "Minutes to wait",
+    "min": "min",
+    "group": {
+      "guard": "The guard",
+      "site_supervisors": "Site supervisors",
+      "ops_managers": "Operations managers",
+      "owners": "Owners"
+    },
+    "remove": "Remove",
+    "addStep": "Add a step",
+    "repeatEvery": "Repeat every",
+    "times": "times",
+    "order": "Each step must wait longer than the one before.",
+    "send": "Send this alert",
+    "wellness": "\"Are you safe?\" checks",
+    "wellnessOn": "Ask guards on duty if they are safe",
+    "wellnessEvery": "Ask every (minutes)",
+    "wellnessAnswer": "Minutes to answer",
+    "wellnessHelp": "The guard's phone asks \"Are you safe?\". No answer in time starts an emergency alert.",
+    "lowPriority": "Also tell people about small problems guards report on patrol",
+    "ladders": "Who is told, and when",
+    "laddersHelp": "Step 1 happens at once (or after the minutes you set). Each later step tells more people if nobody has acknowledged."
+  },
+  "myAlerts": {
+    "title": "My alerts",
+    "description": "How we reach you when something goes wrong.",
+    "phone": "My phone",
+    "phoneHint": "Include the country code, e.g. +232.",
+    "whatsappYes": "Yes, send me alerts on WhatsApp",
+    "whatsappConsent": "You agree to get work alerts from GuardOps on WhatsApp at this number. Untick to stop.",
+    "email": "Email: {email} — always used if nothing else works.",
+    "order": "Order to try",
+    "orderHelp": "We try the first one; if it fails we try the next. Email is always tried last.",
+    "channel": {
+      "whatsapp": "WhatsApp",
+      "sms": "SMS",
+      "email": "Email"
+    },
+    "notSetUp": "not set up yet",
+    "up": "Move up",
+    "down": "Move down",
+    "test": "Send me a test",
+    "testSent": "Test sent. It should arrive in a minute.",
+    "browser": "Browser alerts (free)",
+    "browserHelp": "Get a pop-up on this computer or phone, even when this page is closed.",
+    "browserNotSetUp": "Browser alerts are not set up on this server yet.",
+    "browserNo": "This browser cannot show alerts.",
+    "browserOn": "Turn on for this browser",
+    "browserOff": "Turn off for this browser",
+    "browserCount": "{count, plural, =0 {No browsers turned on} one {# browser turned on} other {# browsers turned on}}",
+    "browserDenied": "The browser blocked alerts. Allow notifications for this site in the browser settings.",
+    "browserFailed": "Could not turn on browser alerts. Try again."
   }
 }

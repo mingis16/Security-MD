@@ -10,6 +10,7 @@ import {
   type PatrolSummaryRow,
 } from "@guardops/shared";
 import { Check, Download, PartyPopper } from "lucide-react";
+import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { completionTone, ShiftDetail } from "@/components/patrols/shift-detail";
@@ -36,6 +37,7 @@ const DAY = 86_400_000;
 export default function PatrolsPage() {
   const t = useTranslations("patrols");
   const tc = useTranslations("common");
+  const ta = useTranslations("alerts");
   const format = useFormatter();
   const { session, can } = useSession();
   const tz = session?.company.timezone ?? "UTC";
@@ -96,7 +98,12 @@ export default function PatrolsPage() {
         .catch(fail);
     } else {
       setAlerts(null);
-      api<AlertView[]>("/v1/alerts").then(setAlerts).catch(fail);
+      // Only patrol alerts here; every kind of alert lives on the Alerts page (Phase 7).
+      api<AlertView[]>("/v1/alerts?status=active")
+        .then((list) =>
+          setAlerts(list.filter((a) => a.kind === "patrol_missed" || a.kind === "patrol_issue")),
+        )
+        .catch(fail);
     }
   }, [tab, query, by, tz, issueType, fail]);
 
@@ -361,6 +368,13 @@ export default function PatrolsPage() {
       ) : null}
 
       {tab === "alerts" ? (
+        <p className="mb-3">
+          <Link href="/alerts" className="font-medium text-primary underline">
+            {t("allAlerts")}
+          </Link>
+        </p>
+      ) : null}
+      {tab === "alerts" ? (
         !alerts ? (
           <Skeleton className="h-64 w-full" />
         ) : !alerts.length ? (
@@ -373,7 +387,7 @@ export default function PatrolsPage() {
                   <StatusChip
                     size="sm"
                     status={a.priority === "high" ? "danger" : "warn"}
-                    label={t(`alert.${a.kind}`)}
+                    label={ta(`kind.${a.kind}`)}
                   />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="font-semibold">

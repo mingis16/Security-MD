@@ -3,6 +3,7 @@
 import {
   LIVE_EVENTS,
   type LiveAlertEvent,
+  type LiveAlertsChanged,
   type LiveDelta,
   type LiveGuard,
   livePin,
@@ -85,6 +86,8 @@ export function applyDeltas(
 export function useLiveSocket(handlers: {
   onGuards: (deltas: LiveDelta[]) => void;
   onAlert?: (a: LiveAlertEvent) => void;
+  /** Phase 7: alerts were raised, escalated, acknowledged or resolved. */
+  onAlerts?: (e: LiveAlertsChanged) => void;
   onResync?: () => void;
 }): LiveStatus {
   const [status, setStatus] = useState<LiveStatus>("connecting");
@@ -131,6 +134,7 @@ export function useLiveSocket(handlers: {
     });
     s.on(LIVE_EVENTS.guards, (list: LiveDelta[]) => h.current.onGuards(list));
     s.on(LIVE_EVENTS.alert, (a: LiveAlertEvent) => h.current.onAlert?.(a));
+    s.on(LIVE_EVENTS.alerts, (e: LiveAlertsChanged) => h.current.onAlerts?.(e));
     return () => {
       stopped = true;
       s.removeAllListeners();
