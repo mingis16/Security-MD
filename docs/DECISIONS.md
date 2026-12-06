@@ -321,3 +321,57 @@ Windows wiped the original folder under `INetCache` on 2026-12-02. The repo now 
 ### D-060 · The 1,000-guard simulator is a test for now
 
 **Decision.** `tools/simulator` plans a seeded shift of patrols for N guards (on time, late, skipping, offline, double-tapping, wandering outside, arriving late) with its own answer key. `apps/api/test/phase5-simulator.int.test.ts` plays 1,000 guards into the real patrol engine and checks every guard's counts (first run: 17,197 ticks, 103 sweeps, slowest sweep 7.8 s, ~3 minutes). The live demo mode against a running API is still a STUB for Phase 6. **Why.** Spec §18 "done when", without waiting for Phase 6's live simulator.
+
+## Phase 6 · Live tracking (approved by the founder 2026-12-06; built 2026-12-06)
+
+### D-061 · Shift tracking is a foreground service, never "Allow all the time"
+
+**Decision.** The guard app tracks with an Android foreground service (expo-location + expo-task-manager) that shows a "Sharing your location" notification for the whole shift. It asks only for "while using the app" location; `ACCESS_BACKGROUND_LOCATION` stays blocked in `app.config.ts`. Android only lets such a service start while the app is on screen, so the Home screen starts it after clock-in. The task is registered in a custom entry file (`apps/guard/index.ts`) before the router loads, so Android can restart it with the app closed. **Why.** Spec §9.7 and §12.1: tracking only during shifts, visibly; Google Play rarely grants background location, and guards trust a visible notice more.
+
+### D-062 · Adaptive sampling on the phone
+
+**Decision.** The OS gives a fix about every 30 s (high accuracy). The phone keeps a fix only if the guard moved at least max(15 m, the fix's accuracy) since the last kept point, or 2½ minutes passed (heartbeat), or the fix crosses the site boundary. Kept points wait in SQLite (≤ 5,000 rows, ≤ 3 days) and go up in signed batches of ≤ 100 points from one switch-on. Each point carries the phone's monotonic time; the server dates it (`pingTime`). **Why.** Battery (target ≤ 15 % per 12-hour shift, still to be measured on a real phone) and data cost, without losing the moments that matter.
+
+### D-063 · Location points: hypertable, 90 days, no compression
+
+**Decision.** `location_pings` is a Timescale hypertable (daily chunks, append-only, RLS), dropped after **90 days** by a retention policy. Not compressed, for the same reason as D-056 (Timescale refuses compression with row-level security). **Why.** Spec §15 retention; tenant isolation over storage savings. Revisit in the Phase 10 load test.
+
+### D-064 · Zone and tracking events are kept apart from signed events
+
+**Decision.** Left site / came back / tracking lost / resumed / presence-check missed are written by the server into `presence_events`, not `attendance_events` (whose rows are signed by the phone and are evidence). One row per shift in `shift_presence` holds the live picture (zone, last point, last seen, counts). **Why.** Never mix server conclusions with signed phone evidence.
+
+### D-065 · Ingestion: API checks, Redis Stream, worker stores
+
+**Decision.** `POST /v1/me/pings` checks the signature, device and open shift, dates the points and drops a duplicate batch (`SET NX` on the batch id), then `XADD`s one entry to `guardops:pings` and answers at once. The worker reads the stream as consumer group `ingest` (100 entries per read), stores the points, moves each shift's picture with **one bulk UPDATE per read** (`jsonb_to_recordset`), raises / closes alerts, then `XACK` + `XDEL`. Entries left unacknowledged for 60 s are reclaimed (`XAUTOCLAIM`); after 5 tries an entry goes to `guardops:pings:dead` for a person to look at. Re-delivery is harmless (points are unique per batch + sequence). **Why.** The phone gets a fast answer; bursts are absorbed; one slow database moment never loses points. Measured: 1,000 guards bursting at 50× the real rate → p95 1.5 s from upload to the map.
+
+### D-066 · Random presence checks (built, off by default)
+
+**Decision.** Settings → Shift rules → Tracking: "Are you there?" checks, **off by default**; when on, 2 per shift at random times (1–6), answered within 3 minutes (2–10). The phone learns of a check in the reply to its next upload and shows a notification; the guard answers with a selfie (never a QR) through the clock-in flow (`PRESENCE_CHECK` event). No answer in time → a "presence check missed" alert. **Why.** Founder default; spec §9.7 lists them as optional.
+
+### D-067 · Live map pushes
+
+**Decision.** The worker keeps each company's latest positions in a Redis hash (`guardops:live:{company}`, merged by a Lua script so a zone-only change keeps the position) and pushes changes over Socket.IO through the Redis emitter. Rooms: one per company, one per site (supervisors join only their sites). Who may connect: a signed-in agency person with `live.view`, by the access cookie, from an allowed web origin (Origin is checked, so other websites can't use the browser's cookie); the connection closes when the access token expires and the browser refreshes and reconnects. Position-only updates are throttled to **one per guard per 5 s**; status changes and alerts go out at once. The page loads a snapshot first and re-syncs on reconnect or an unknown shift. **Why.** Spec §12.2 and the < 5 s target, with tenant isolation on the socket as well as the API.
+
+### D-068 · Left site and tracking lost
+
+**Decision.** A point is inside (within the boundary + buffer), outside (clearly beyond it, counting the GPS error), or unsure (weak GPS or a fake location) — unsure points never change the state. Outside → after the company's grace time (`leaveSiteGraceMinutes`, default 10) with no return → **left site** (red, high priority). Back inside closes the alert. No points for `trackingLostMinutes` (default 10) → **tracking lost** (amber, kept separate from left site). A 30-second worker sweep, driven by a Redis sorted set of the next due moment per shift (`guardops:presence:due`, rebuilt at start), ends grace times and spots silence. Pushes to the supervisor's phone are a STUB until Phase 7. **Why.** Spec §9.7: don't punish weak GPS; "phone died" is not "walked away".
+
+### D-069 · Phase 6 defaults (founder)
+
+**Decision.** Phones upload every **2 minutes** (60–300 s setting) and **at once** on leaving or returning to the site. The guard's phone warns "You are outside your site" during the grace time (setting, on by default). A **Today** page (everyone booked today, with status) ships in Phase 6. **Why.** Founder approval of the plan's defaults, 2026-12-06.
+
+### D-070 · Recording stops with the shift
+
+**Decision.** The phone records only while clocked in, and stops on its own **1 hour after the shift's end** even without a clock-out. When the server answers "stopped" (clocked out, shift over, tracking switched off) the phone stops and deletes that shift's unsent points. The server also refuses points dated outside the shift. **Why.** Privacy (spec §9.7, PRIVACY.md): no location outside work.
+
+### D-071 · `RATE_LIMITS=off` for the simulator
+
+**Decision.** A development-only switch turns off the sign-in rate limits (PIN sign-in is 30 per minute per address) so one computer can sign in hundreds of simulated phones. The API refuses to start with it in production and logs a warning when it is off. **Why.** `pnpm simulate live` needs it; the production safety stays.
+
+### D-072 · Demo seed
+
+**Decision.** `pnpm db:seed` writes the demo company with raw SQL through the platform connection: ~1,000 guards (one shared demo PIN), 150 sites around Freetown, 10 clients, salaries in leones, a week of past rosters with outcomes and a week ahead. Each guard gets a demo phone key; the private keys go to the git-ignored `.sim/` folder for the simulator. It refuses to run twice for the same company or in production. **STUB:** no clock-in / location history (that needs signed phone events) and no closed pay period (Phase 8). **Why.** Spec §13, without faking signed evidence.
+
+### D-073 · Simulator live mode
+
+**Decision.** `pnpm simulate live` runs simulated phones against a running API in real time: PIN sign-in, today's shift, signed clock-in inside the site, a random walk, signed batches with the app's own keep-point rule. Scripted: ~5 % walk out of the site (and come back after 15 minutes), ~2 % go silent, one presses SOS; `--clock-out` clocks everyone out on stop. Covered end to end by `apps/api/test/simulator-live.int.test.ts`; the 1,000-guard latency check is `live-pipeline.int.test.ts`. k6 load tests stay a STUB (Phase 10). **Why.** Spec §13 and §18 "done when".

@@ -50,6 +50,20 @@ It prints a one-time password. Sign in at `/platform/login`; MFA setup is requir
 
 **Reset the dev database:** `pnpm dev:services:down` then `docker volume rm guardops_pgdata`.
 
+**Demo data and simulated guards (Phase 6)**
+
+```bash
+pnpm db:seed                         # demo company: ~1,000 guards, 150 Freetown sites, rosters
+# in .env: RATE_LIMITS=off (development only), then restart `pnpm dev`
+pnpm simulate live --guards 200      # phones sign in, clock in and move; Ctrl+C stops
+pnpm simulate live --guards 200 --clock-out --minutes 30
+```
+
+- `db:seed` prints the demo owner's email and password and the guards' PIN. Options: `--guards`, `--sites`, `--slug`, `--days-back`, `--days-ahead`. It refuses to run twice for the same `--slug` (use a new one, or reset the database) and never runs with `NODE_ENV=production`.
+- The demo phones' private keys go to `.sim/demo-keys.json` (git-ignored). They are demo keys only; delete the folder with the demo company.
+- The simulator picks guards whose shift (day 07–19, night 19–07, Freetown time) is on now; others wait and check every 5 minutes. About 5 % walk out of their site after 3 minutes (back after 15), about 2 % go silent after 4 minutes, and one presses SOS after 2 minutes. Options: `--api`, `--keys`, `--upload-every`, `--sample`, `--leave-share`, `--silent-share`, `--no-sos`, `--seed`.
+- "Too many sign-ins" from the simulator means the API still has rate limits on.
+
 ## 2. Guard app
 
 - **Phase 0 (Expo Go):** run `pnpm --filter @guardops/guard dev`, then scan the QR code with the Expo Go app. The phone and PC must be on the same Wi-Fi network. If they aren't, use `npx expo start --tunnel`.
@@ -179,3 +193,14 @@ If Google is down or the key is wrong, nothing breaks: phones are recorded as "c
 - **Patrol ticks** (`patrol_logs`) are kept 12 months (Timescale retention job) and are not compressed (D-056). Photos and voice notes are deleted after 90 days (worker, 03:15 UTC).
 - **Checkpoint mode:** print the post's tags (Sites → a site → posts → checkpoints → Print QR posters) and stick them along the route. Guards must scan every tag of the post each round, in any order. NFC is not built (Phase 9).
 - **Simulator:** `pnpm --filter @guardops/simulator start patrols --guards 1000` prints a planned shift; `apps/api/test/phase5-simulator.int.test.ts` plays it into the real engine.
+
+### Live tracking (Phase 6)
+
+- **Settings → Shift rules → Tracking:** on/off, upload interval (60–300 s, default 120), "tracking lost" after (5–60 min, default 10), warn the guard on the phone, random presence checks (off by default). "Left site" uses the existing grace time under Shift rules.
+- **Path of a location point:** phone → `POST /v1/me/pings` → Redis Stream `guardops:pings` → worker (consumer group `ingest`) → `location_pings` + `shift_presence` → Redis hash `guardops:live:{company}` + Socket.IO pushes → Live Map. The worker must be running for the map to move.
+- **Stuck points:** entries a worker took but never finished are retried after 60 s; after 5 failed tries they move to `guardops:pings:dead`. Check with `redis-cli XLEN guardops:pings` (should stay near 0) and `XLEN guardops:pings:dead` (should be 0; if not, read the worker log, fix, then `XRANGE` the entries). The worker logs a stats line every minute.
+- **Left site / tracking lost** are found by a sweep every 30 s from `guardops:presence:due` (rebuilt from the database when the worker starts). Alerts show on the Live Map and in Patrols → Alerts; the push to the supervisor's phone is a STUB until Phase 7 (`STUB push` in the worker log).
+- **Retention:** location points 90 days (Timescale retention job on `location_pings`), not compressed (D-063).
+- **Live Map connection:** the browser connects to the API with its sign-in cookie; the page's origin must be in `CORS_ORIGINS`. Behind a proxy, allow WebSocket upgrades on the API host.
+- **Guards whose pins stop ("tracking lost") often:** usually the phone maker's battery saver. Ask the guard to follow the app's battery guide (Help → "Stop the phone from closing the app").
+- **`RATE_LIMITS=off`** is for the simulator on a dev PC only; the API refuses to start with it in production.

@@ -2,12 +2,68 @@
 
 **Where the code lives:** `C:\Users\USER\Projects\Security-MD` (moved 2026-12-02 after Windows wiped the old folder under `INetCache` — see DECISIONS D-020). GitHub: `mingis16/Security-MD`.
 
-**Current phase:** 5 · Patrols — **built on branch `phase-5` (from `phase-4`), awaiting founder review.** The founder approved the Phase 5 plan and its choices on 2026-12-05 (DECISIONS D-050 … D-060): NFC postponed to Phase 9, Android only, photo + voice notes, a test APK built on the dev PC.
-**Next phase:** 6 · Live operations. **Do not start without explicit OK.**
+**Current phase:** 6 · Live tracking — **built on branch `phase-6` (from `phase-5`), awaiting founder review.** The founder approved the Phase 6 plan and its defaults on 2026-12-06 (DECISIONS D-061 … D-073): uploads every 2 minutes and at once on leaving the site, presence checks built but off, the on-phone "outside your site" warning, and a Today page.
+**Next phase:** 7 · Alerts, escalations, notifications. **Do not start without explicit OK.**
 
-**Branches:** `phase-1` is merged into `main`. `phase-2`, `phase-3` and `phase-4` wait for review; `phase-5` builds on them.
+**Branches:** `phase-1` is merged into `main`. `phase-2` … `phase-5` wait for review; `phase-6` builds on them.
 
-**Founder to-do:** (1) Phase 0 UI-kit approval and the ⚠️ items D-012 … D-016 are still outstanding. (2) Phase 2 checklist further down. (3) **Phase 3:** make the free Expo account, do the first EAS build (RUNBOOK §2), run the 5-guard session (docs/UX_TEST.md), and get a Krio speaker to review `apps/guard/messages/kri.json`. (4) **Phase 4:** the checklist below; when ready, set up Google Play Integrity (RUNBOOK "Phone safety check", ~20 minutes, free). (5) **Phase 5:** the checklist below. The app gained voice recording and reminders (new native parts), so it needs a **new build** before the real-phone steps. (6) **Phase 9 reminder:** NFC checkpoints were postponed at your request (D-050). Bring them back up when Phase 9 starts.
+**Founder to-do:** (1) Phase 0 UI-kit approval and the ⚠️ items D-012 … D-016 are still outstanding. (2) Phase 2 checklist further down. (3) **Phase 3:** make the free Expo account, do the first EAS build (RUNBOOK §2), run the 5-guard session (docs/UX_TEST.md), and get a Krio speaker to review `apps/guard/messages/kri.json` (now with the tracking and battery-guide words too). (4) **Phase 4:** the checklist below; when ready, set up Google Play Integrity (RUNBOOK "Phone safety check", ~20 minutes, free). (5) **Phase 5:** the checklist below. (6) **Phase 6:** the checklist below. The app gained shift tracking (new native parts), so it needs a **new build** before the real-phone steps; measure the battery on a real 12-hour shift. (7) **Phase 9 reminder:** NFC checkpoints were postponed at your request (D-050). Bring them back up when Phase 9 starts.
+
+---
+
+## Phase 6 — built
+
+**"Done when" (SPEC §18):** "1,000 simulated guards move smoothly on the map with under 5 s latency." ✅
+
+- **1,000-guard test** (`apps/api/test/live-pipeline.int.test.ts`): 1,000 shifts send location batches in a burst (50× the real rate) through the real stream, worker code and live-map pushes. Every guard reaches the map; from upload to the browser **p95 ≈ 1.5 s** (limit 5 s). The 500 guards scripted to leave their site get exactly one "left site" alert each, and the map's snapshot shows 500 green / 500 red. (It writes the shifts and stream entries directly; the phone-to-API part is covered by the tests below.)
+- **Simulator live mode** (`apps/api/test/simulator-live.int.test.ts`): the demo seed, then simulated phones over HTTP against the real API: PIN sign-in, signed clock-in, signed batches, a guard walking out of the site, a phone going silent, an SOS, and clock-out when stopped.
+
+**How it works (D-061 … D-068):** after clock-in the phone shows a "Sharing your location" notice and takes a GPS fix about every 30 s. It keeps only useful points (moved ≥ 15 m, or every 2½ minutes, or crossing the site edge) and sends them, signed, every 2 minutes, or at once when the guard leaves or comes back. The API checks and queues them (Redis Stream); the worker stores them (kept 90 days) and updates each shift's picture. Outside the site longer than the grace time (default 10 min) → **left site** (red). No points for 10 min → **tracking lost** (amber, "phone may be off"). Recording stops at clock-out, or 1 hour after the shift's end at the latest.
+
+**Database** (`0006_tracking.sql`): `location_pings` (Timescale hypertable, daily chunks, append-only, 90-day retention, no compression: D-063), `shift_presence` (one row per shift: zone, last point, counts), `presence_events` (left site / back / lost / resumed / check missed: D-064), `presence_checks`; consent columns on `users`. All with RLS.
+
+**Shared:** batch and point schemas, `pingTime` (server dates every point), `keepPoint`, `classifyPoint`, the zone/tracking state machine, presence-check planning, live-map types and status colours.
+
+**API**
+
+- `POST /v1/me/pings` (signed batches; answers "stopped" when there is no open shift), `POST /v1/me/consents/tracking`.
+- Today on the phone carries the tracking settings; random presence checks come back in the upload reply.
+- Live map: `GET /v1/live/snapshot`, `GET /v1/live/route/:assignmentId`, a Socket.IO connection for pushes (cookie sign-in, Origin check, supervisors only their sites: D-067). `GET /v1/today` for the Today page; `GET /v1/live/summary` for Home.
+- `RATE_LIMITS=off` (development only) so the simulator can sign in many phones (D-071).
+
+**Worker:** reads the location stream (consumer group, retries, dead-letter stream), stores points, raises / closes alerts, pushes to the map (one update per guard per 5 s; status changes at once), and sweeps every 30 s for grace times ending, silence and missed presence checks. Pushes to supervisors' phones are a STUB log until Phase 7.
+
+**Admin**
+
+- **Live map** in the menu: guards as pins coloured by status (green on site, amber warning, red left site / SOS, grey not seen), each with its own symbol (✓ ! ✕ –), grouped into bubbles when zoomed out (a bubble takes its worst colour). Filters by site, status and name; a list beside the map; click a guard for their route today and a timeline (clock-in, left site, back, lost…). A red banner for urgent alerts. Updates arrive live; a chip shows "Live" or "Reconnecting".
+- **Today** page: everyone booked today (or another day), with status, clock times, site and last seen; filters and paging; refreshes every 30 s.
+- **Home** shows real numbers: on duty, of expected, left site, tracking lost, SOS.
+- **Settings → Shift rules → Tracking:** on/off, upload interval, "tracking lost" after, warn the guard, presence checks (off by default).
+
+**Guard app**
+
+- Tracking starts after clock-in (with a one-time consent screen that says exactly what is shared and when), shows a chip on Home ("Location shared" / "Location not shared"), warns "You are outside your site" during the grace time, and answers presence checks with a selfie.
+- **Battery guide** (Help → "Stop the phone from closing the app"): step-by-step for Tecno, Infinix, itel, Samsung, Xiaomi, Huawei, Oppo and others; shown again after tracking was lost.
+- New words in English, French and Krio (DRAFT).
+
+**Demo data:** `pnpm db:seed` makes a demo company (~1,000 guards, 150 sites around Freetown, a fortnight of rosters) and the simulator's phone keys (`.sim/`, never committed). `pnpm simulate live --guards 50` moves them on the Live Map.
+
+### Phase 6 manual checklist
+
+_On the dev PC (`cp .env.example .env`, `pnpm dev:services`):_
+
+1. `pnpm db:migrate` (adds the Phase 6 tables), then `pnpm db:seed`. It prints the demo owner's sign-in and the guards' PIN.
+2. Start the API with rate limits off for the simulator: in `.env` set `RATE_LIMITS=off`, then `pnpm dev`.
+3. Sign in to http://localhost:3000 as the demo owner (set up the authenticator). Open **Live map**.
+4. In another terminal: `pnpm simulate live --guards 200`. Within a minute pins appear around Freetown and move. Zoom out: bubbles with numbers; a bubble with a red guard is red.
+5. After ~3 minutes about 10 guards walk out of their site: after the grace time (10 min) they turn red and a red banner appears. After 15 minutes away they come back and turn green.
+6. After ~4 minutes a few phones go silent: after 10 minutes they turn amber ("tracking lost").
+7. One phone presses SOS after ~2 minutes: the SOS card on Home and the banner on the Live map.
+8. Click a guard: their route today and the timeline. Filter by site and by "Left site".
+9. **Today** page: everyone booked today with status; try another day. **Home**: the numbers match.
+10. **Settings → Shift rules → Tracking:** change the upload interval to 60 s → Save. Stop the simulator (Ctrl+C, or `--clock-out` to clock everyone out).
+11. Sign in as a supervisor with one site: the Live map shows only that site's guards.
+12. _On a real Android phone (after a new build):_ clock in → the consent screen → the "Sharing your location" notice. Walk 300 m away: the phone warns you and, after the grace time, the Live map shows you red. Walk back. Leave the phone in a pocket for an hour with the screen off: the pin keeps moving. Note the battery used over a full shift (target ≤ 15 %).
 
 ---
 
@@ -20,7 +76,7 @@
 
 **How a shift's patrols work (D-052, D-053):** round _k_ is due at shift start + _k_ × the interval, until the shift ends. A guard can tick from a few minutes early ("Can tick this early") until the next round opens; up to "Still on time until" counts as **on time**, after that as **late**. A round with no tick when its window closes is **missed**. Only rounds while the guard was clocked in count: a guard who clocks in at 09:00 isn't charged for 07:00.
 
-**Database** (`0005_patrols.sql`): `patrol_logs` (one row per tick, append-only, a Timescale hypertable, kept 2 years, no compression yet: D-056); `patrol_shifts` (each shift's counters and round bits, rebuilt from the logs if lost); `alerts`. All with RLS.
+**Database** (`0005_patrols.sql`): `patrol_logs` (one row per tick, append-only, a Timescale hypertable, kept 12 months, no compression yet: D-056); `patrol_shifts` (each shift's counters and round bits, rebuilt from the logs if lost); `alerts`. All with RLS.
 
 **Shared** (151 tests): the round timetable and windows (`slotDue`, `slotWindow`, `slotAt`, `countingRange`), the patrol verdict (`patrolVerdictFor`), missed counting (`newlyMissed`, `missedStreak`), and the new request/answer types.
 
@@ -56,7 +112,7 @@ _In a browser (with `pnpm dev` running):_
 
 1. `pnpm db:migrate` (adds the Phase 5 tables).
 2. **Settings → Patrols:** turn on photo and voice notes → Save.
-3. Patrols come from phones (steps 7–12), so do those first, or let the phone run through a shift. (`pnpm --filter @guardops/simulator start patrols` only prints a planned shift and its expected counts; filling a demo database is the Phase 6 STUB.) Open **Patrols**: rows show _done/expected · %_ in green, amber or red. Open one: the dots and ticks show.
+3. Patrols come from phones (steps 7–12), so do those first, or let the phone run through a shift. (`pnpm --filter @guardops/simulator start patrols` only prints a planned shift and its expected counts; for live demo data use `pnpm db:seed` + `pnpm simulate live`, Phase 6.) Open **Patrols**: rows show _done/expected · %_ in green, amber or red. Open one: the dots and ticks show.
 4. **Completion** tab: switch between site, guard and day. **Problems reported**: filter by "Fire or smoke". **Download spreadsheet** opens in Excel with one row per tick.
 5. **Alerts** tab: open a "Missed patrols" alert → **Mark as handled** → it leaves the list. **Settings → Activity log** shows who handled it.
 6. As a Supervisor: Patrols shows only their sites; the spreadsheet button needs the reports permission.
@@ -367,10 +423,9 @@ _On the real phone (RUNBOOK §2):_
 
 | Stub                                             | Where                                                 | Real work in                  |
 | ------------------------------------------------ | ----------------------------------------------------- | ----------------------------- |
-| Demo seed                                        | `pnpm db:seed` → `packages/db/scripts/seed.ts`        | Phase 6                       |
-| Simulator live mode (patrol planner is real)     | `pnpm simulate` → `tools/simulator`                   | Phase 6                       |
+| Demo seed: no clock-in/location history, no closed pay period | `packages/db/src/seed/demo.ts`           | Phase 8 (pay period)          |
+| k6 load tests (simulator live mode is real)      | `infra/k6`, `tools/simulator`                         | Phase 10                      |
 | Telemetry exporters (OTel/Sentry)                | `apps/api/src/telemetry.ts` logs STUB if env set      | Phase 10                      |
-| Admin Home numbers ("—") + banner                | `(agency)/home`                                       | Phases 3–7                    |
 | Client portal page                               | placeholder with STUB banner                          | Phase 8                       |
 | Platform plans, billing, usage, impersonation    | not built                                             | Phase 9                       |
 | Settings → Notifications / Alerts / Holidays     | cards marked "Coming in a later phase (STUB)"         | Phases 7–8                    |
@@ -380,13 +435,14 @@ _On the real phone (RUNBOOK §2):_
 | Automatic face matching                          | not built; `SELFIE_MISMATCH` reserved                 | later (people compare now)    |
 | NFC checkpoints (incl. NTAG 424 DNA)             | not built; QR only (D-044, D-050)                     | **Phase 9 — remind founder**  |
 | Krio read-aloud → English voice; Krio text DRAFT | `apps/guard/src/components/read-aloud-button.tsx`     | review before pilot           |
-| SOS push + admin card polling (no live map)      | `ConsolePushNotifier`, `components/home/sos-card.tsx` | Phases 6 + 7                  |
+| SOS push to supervisors                          | `ConsolePushNotifier`                                 | Phase 7                       |
 | Guard app download link in "Send the app"        | `NEXT_PUBLIC_GUARD_APP_URL`                           | when the APK/Play link exists |
 | Guard app My Pay tab                             | `apps/guard/app/(tabs)/pay.tsx`                       | Phase 8                       |
-| Admin Home numbers except SOS ("—")              | `(agency)/home`                                       | Phase 6                       |
+| Home "absent" card and setup checklist          | `(agency)/home` (StubBanner)                          | Phase 7                       |
+| Left-site / tracking-lost / presence-check push  | worker logs `STUB push`; alert stored and shown       | Phase 7                       |
 | Missed-patrol push to supervisors                | worker logs `STUB push`; alert is stored and shown    | Phase 7                       |
 | Patrols on iPhone                                | Android only for now (D-051)                          | when iPhones are used         |
-| Schedule cell patrol % (spec §10.3)              | not built; Patrols page shows it                      | Phase 6 (live ops)            |
+| Schedule cell patrol % (spec §10.3)              | not built; Patrols page shows it                      | Phase 7                       |
 
 ## Known gaps / decisions to revisit
 
@@ -399,13 +455,18 @@ _On the real phone (RUNBOOK §2):_
 - A printed QR code is a bearer secret: anyone with a photo of it can scan it. That's why a code always needs a face photo; reprint leaked codes (D-044).
 - The impossible-travel speed (150 km/h) is an API-only setting for now (D-046).
 - Address search uses public OpenStreetMap Nominatim (1 request a second). Fine for a pilot; switch to a paid geocoder before scale (D-022).
-- The schedule grid shows one site at a time. A multi-site view comes with live operations in Phase 6.
+- The schedule grid shows one site at a time (the Today page and Live map show every site).
 - Allowances can be stored with a salary (API), but the Pay tab doesn't edit them yet. They are needed for payroll in Phase 8.
 - One email = one company (D-012).
 - `patrol_logs` is not compressed and there is no daily roll-up table yet (D-056). Fine for a pilot; add compression and a roll-up before many companies (about 50 M ticks a year per 1,000 guards).
 - With QR checkpoints, the phone only **counts** codes (the codes are secret, so it can't tell which tag is which or show "Back gate ✓"). A wrong or repeated code is caught by the server and the patrol goes to **Check** (`CHECKPOINTS_INCOMPLETE`). A printed code is still a bearer secret (see above). NFC tags (Phase 9) would fix both.
 - A second tick in the same round is answered "already done" and not stored, so a photo or note attached to it is dropped (D-058). The guard sees the message.
 - The missed-patrol check runs every 60 s, so "on time" detection is within about a minute of a window closing.
+- `location_pings` is not compressed either (D-063): about 1 M points a day per 1,000 guards. Fine for a pilot; revisit in the Phase 10 load test.
+- The 1,000-guard latency test writes shifts and stream entries directly (it skips phone sign-in and clock-in); the phone-to-API path is tested with a handful of simulated phones.
+- Battery use of tracking (target ≤ 15 % per 12-hour shift) has not been measured on a real phone yet.
+- Some phone makers (Tecno, Infinix, Xiaomi…) close background apps anyway; the battery guide helps, and "tracking lost" shows when it happens. Nothing more can be done from the app.
+- The demo seed has no clock-in or location history (those need signed phone events); run the simulator for live data.
 
 ## Manual test checklist (once Docker runs on the dev PC)
 
@@ -457,4 +518,4 @@ _On the real phone (RUNBOOK §2):_
 
 ## Next
 
-Phase 6: live operations (SPEC §18). **Waiting for the founder's OK.**
+Phase 7: alerts, escalations, notifications (SPEC §18). **Waiting for the founder's OK.**

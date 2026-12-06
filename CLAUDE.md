@@ -27,7 +27,7 @@ packages/ui-tokens  design tokens → Tailwind v4 CSS (admin) + NativeWind prese
 packages/db         Drizzle ORM + SQL migrations (RLS, triggers, PostGIS, Timescale)
 packages/config     shared eslint / tsconfig / prettier
 infra/docker        docker-compose for dev services; initdb creates least-privilege DB roles
-tools/simulator     guard simulator (Phase 6)
+tools/simulator     guard simulator: patrol planner + live mode (simulated phones)
 ```
 
 ## Commands
@@ -37,14 +37,14 @@ tools/simulator     guard simulator (Phase 6)
 | Install                                                                | `pnpm install`                                                            |
 | Start dev services (Postgres+PostGIS+Timescale, Redis, MinIO, Mailpit) | `pnpm dev:services`                                                       |
 | Apply migrations                                                       | `pnpm db:migrate`                                                         |
-| Seed demo data                                                         | `pnpm db:seed` (STUB until Phase 6)                                       |
+| Seed demo data                                                         | `pnpm db:seed` (demo company + `.sim/` phone keys)                        |
 | Run everything in dev                                                  | `pnpm dev` (api :4000, admin :3000, worker, Expo)                         |
 | Guard app only                                                         | `pnpm --filter @guardops/guard dev` (needs an EAS dev build on the phone) |
 | Lint / typecheck / unit tests                                          | `pnpm lint` · `pnpm typecheck` · `pnpm test`                              |
 | DB integration tests (needs Docker)                                    | `pnpm test:integration`                                                   |
 | Admin e2e (Playwright)                                                 | `pnpm --filter @guardops/admin test:e2e`                                  |
 | Regenerate token CSS after editing tokens                              | `pnpm tokens:build`                                                       |
-| Simulator                                                              | `pnpm simulate` (STUB until Phase 6)                                      |
+| Simulator                                                              | `pnpm simulate live --guards 50` (API with `RATE_LIMITS=off`) · `patrols` |
 | First platform super admin                                             | `pnpm --filter @guardops/api platform:bootstrap -- --email … --name "…"`  |
 
 ## Conventions (SPEC §17 plus our decisions)
@@ -70,6 +70,7 @@ tools/simulator     guard simulator (Phase 6)
 - **Guard app code:** native calls go only through `apps/guard/modules/guard-device/index.ts` (`isAvailable` is false in Expo Go/Jest). Everything a guard sends goes into the SQLite outbox first (`src/lib/outbox.ts`) and the `SyncEngine` delivers it; never call the clock API directly from a screen. Every guard string needs en, fr and kri (Krio is a DRAFT until reviewed, D-037).
 - **Verification (Phase 4):** accept / flag / refuse comes only from `verdictFor()` and the reason lists in `packages/shared/src/attendance.ts`; final clock times come only from `effectiveAttendance()` (`effective-attendance.ts`) — payroll and reports must call it, never read raw events. Reviews and fixes are new rows (`attendance_reviews`, `attendance_overrides`); after writing one, call `CorrectionsService.recompute()`. Add a row to the cheating matrix in `apps/api/test/phase4.int.test.ts` for any new rule.
 - **Patrols (Phase 5):** round times, windows and the counting range come only from `packages/shared/src/patrol/index.ts` (`slotDue`, `slotWindow`, `slotAt`, `countingRange`); the accept / flag / refuse for a patrol from `patrolVerdictFor()`. `patrol_logs` is append-only; `patrol_shifts` holds the counters and is rebuilt from the logs, so change counters only in `PatrolsService.ingestTick` / `sync` and the worker's `processDuePatrols`. Any new rule needs a case in `apps/api/test/phase5.int.test.ts`, and the 1,000-guard simulation (`phase5-simulator.int.test.ts`) must still match exactly.
+- **Live tracking (Phase 6):** the keep-a-point rule, point dating, inside / outside / unsure and the zone state machine live only in `packages/shared/src/tracking.ts` (`keepPoint`, `pingTime`, `classifyPoint`), used by the phone, API and worker. The API never writes points: it checks, de-duplicates and `XADD`s to `guardops:pings`. Only the worker's `ingestPingBatches` (`packages/db/src/jobs/tracking.ts`) writes `location_pings` and moves the zone in `shift_presence` from points — keep its summary update a single bulk statement (it carries the 1,000-guard latency). The API's `TrackingService.sync` only makes the `shift_presence` row follow the clock times (clock-in, clock-out, corrections), and `answerPresence` records presence-check answers. Live-map pushes go through `LivePublisher` / `LiveHub` (rooms from `liveRooms`); never emit to a room without the company id in it. Location is recorded only during a clocked-in shift (D-070): any new path that stores points must refuse them outside the shift. The phone side is `apps/guard/src/lib/tracking.ts` (pure, tested) wired in `tracking-task.ts`; the task must stay registered from `apps/guard/index.ts`. Never add `ACCESS_BACKGROUND_LOCATION` (D-061). `live-pipeline.int.test.ts` must keep p95 < 5 s for 1,000 guards.
 - **New tenant table checklist:** `tenant_id uuid not null`, `call app.enable_tenant_rls(...)`, indexes lead with `tenant_id`, and a fixture in `packages/db/test/isolation.int.test.ts` (the suite fails without one).
 
 ## Environment notes
