@@ -1,7 +1,14 @@
 import type { GuardHelp } from "@guardops/shared";
 import * as Linking from "expo-linking";
 import { router, useFocusEffect } from "expo-router";
-import { BookOpen, Languages, Lock, MessageCircle, Phone } from "lucide-react-native";
+import {
+  BatteryCharging,
+  BookOpen,
+  Languages,
+  Lock,
+  MessageCircle,
+  Phone,
+} from "lucide-react-native";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text } from "react-native";
@@ -76,6 +83,12 @@ export default function HelpScreen() {
         icon={BookOpen}
         label={t("help.tutorial")}
         onPress={() => router.push({ pathname: "/welcome/tutorial", params: { from: "help" } })}
+      />
+      <BigButton
+        status="idle"
+        icon={BatteryCharging}
+        label={t("battery.title")}
+        onPress={() => router.push("/battery-guide")}
       />
       <BigButton
         status="idle"

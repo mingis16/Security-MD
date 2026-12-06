@@ -204,5 +204,80 @@
     "notSent": "La photo n'est pas partie. Vérifiez le réseau et réessayez.",
     "needed": "Prenez votre photo pour votre chef, s'il vous plaît.",
     "retake": "Votre chef demande une nouvelle photo."
+  },
+  "tracking": {
+    "channel": "Position en direct",
+    "serviceTitle": "Partage de votre position",
+    "serviceBody": "En service à {site}. S'arrête quand vous pointez la sortie.",
+    "chipOn": "Position partagée",
+    "chipOff": "Position non partagée",
+    "outsideTitle": "Vous êtes hors de votre site",
+    "outsideBody": "Retournez à {site} dans les {min} minutes, ou prévenez votre superviseur.",
+    "presenceTitle": "Contrôle de présence",
+    "presenceBody": "Contrôle de présence : prenez une photo de votre visage sur le site avant {time}.",
+    "presenceStart": "Prendre la photo",
+    "presenceDone": "Contrôle de présence envoyé ✓",
+    "consentTitle": "Partager votre position pendant le service",
+    "consentOnlyShift": "Seulement quand vous avez pointé l'arrivée. Cela s'arrête au pointage de sortie.",
+    "consentWhoSees": "Vos responsables voient où vous êtes sur une carte, pour votre sécurité et pour montrer que le site est gardé.",
+    "consentNotice": "Votre téléphone affiche un avis pendant tout le partage.",
+    "consentBattery": "Cela utilise un peu de batterie. Commencez avec un téléphone chargé.",
+    "consentKept": "L'historique de vos positions est gardé 90 jours, puis effacé.",
+    "consentAgree": "J'accepte",
+    "consentLater": "Pas maintenant",
+    "consentOffline": "Il faut du réseau. Réessayez quand vous avez du signal.",
+    "consentNeeded": "Votre entreprise partage la position des gardes sur la carte pendant le service. Lisez et acceptez.",
+    "consentStart": "Lire et accepter",
+    "lostRecently": "Votre téléphone a cessé d'envoyer sa position lors d'un service récent. Un réglage de batterie bloque peut-être l'appli."
+  },
+  "battery": {
+    "title": "Réglages de batterie",
+    "why": "Certains téléphones arrêtent les applis pour économiser la batterie. Votre entreprise ne vous voit plus sur la carte. Faites ces étapes une fois.",
+    "openBattery": "Ouvrir la batterie",
+    "openApp": "Ouvrir les réglages de l'appli",
+    "tecno": [
+      "Ouvrez Paramètres → Batterie → Lancement des applis (ou Phone Master → Économie d'énergie).",
+      "Trouvez cette appli et désactivez « Gestion auto ».",
+      "Activez « Lancement auto », « Lancement secondaire » et « Exécution en arrière-plan ».",
+      "Dans les applis récentes, tirez cette appli vers le bas pour la verrouiller."
+    ],
+    "infinix": [
+      "Ouvrez Paramètres → Batterie → Lancement des applis (ou Phone Master → Économie d'énergie).",
+      "Trouvez cette appli et désactivez « Gestion auto ».",
+      "Activez « Lancement auto », « Lancement secondaire » et « Exécution en arrière-plan ».",
+      "Dans les applis récentes, tirez cette appli vers le bas pour la verrouiller."
+    ],
+    "itel": [
+      "Ouvrez Paramètres → Batterie → Lancement des applis (ou Phone Master).",
+      "Trouvez cette appli et désactivez « Gestion auto ».",
+      "Autorisez l'exécution en arrière-plan.",
+      "Dans les applis récentes, verrouillez cette appli."
+    ],
+    "samsung": [
+      "Ouvrez Paramètres → Applications → cette appli → Batterie.",
+      "Choisissez « Non restreinte ».",
+      "Dans Paramètres → Batterie → Limites d'utilisation en arrière-plan, vérifiez que l'appli n'est pas « en veille »."
+    ],
+    "xiaomi": [
+      "Ouvrez Paramètres → Applications → Gérer les applications → cette appli.",
+      "Activez « Démarrage automatique ».",
+      "Économiseur de batterie → « Aucune restriction ».",
+      "Dans les applis récentes, appuyez longuement sur l'appli et touchez le cadenas."
+    ],
+    "huawei": [
+      "Ouvrez Paramètres → Batterie → Lancement d'applications.",
+      "Trouvez cette appli et désactivez « Gérer automatiquement ».",
+      "Activez les trois : lancement auto, lancement secondaire, exécution en arrière-plan."
+    ],
+    "oppo": [
+      "Ouvrez Paramètres → Batterie → cette appli (ou Applis → cette appli → Utilisation de la batterie).",
+      "Autorisez l'activité en arrière-plan et le lancement auto.",
+      "Dans les applis récentes, verrouillez cette appli."
+    ],
+    "other": [
+      "Ouvrez Paramètres → Applications → cette appli → Batterie.",
+      "Choisissez « Non restreinte » ou « Ne pas optimiser ».",
+      "Si votre téléphone a une appli de nettoyage ou d'économie d'énergie, ajoutez cette appli à sa liste autorisée."
+    ]
   }
 }

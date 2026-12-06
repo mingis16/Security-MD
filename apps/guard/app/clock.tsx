@@ -26,6 +26,7 @@ import { getFix } from "@/lib/location";
 import { prepareSelfie, safeDelete } from "@/lib/selfie";
 import { kv } from "@/lib/services";
 import { useApp } from "@/lib/store";
+import { clearPresenceCheck, stopTracking } from "@/lib/tracking-task";
 import { useTokens } from "@/theme";
 import { GuardDevice } from "../modules/guard-device";
 
@@ -40,8 +41,11 @@ const CHALLENGE_TRIES = 8;
 export default function ClockScreen() {
   const { t } = useTranslation();
   const tokens = useTokens();
-  const { type } = useLocalSearchParams<{ type: "CLOCK_IN" | "CLOCK_OUT" }>();
+  const { type } = useLocalSearchParams<{ type: "CLOCK_IN" | "CLOCK_OUT" | "PRESENCE_CHECK" }>();
   const today = useApp((s) => s.today);
+  // Presence check (Phase 6): same steps, always with a face photo, never a code.
+  const isPresence = type === "PRESENCE_CHECK";
+  const check = useApp((s) => s.presenceCheck);
   const card = today?.current ?? null;
   const threshold = card?.site.accuracyThresholdM ?? 50;
   const [step, setStep] = useState<Step>("gps");
@@ -60,13 +64,13 @@ export default function ClockScreen() {
     });
     setFix(f);
     if (!f || f.accuracyM > threshold) setStep("gpsPoor");
-    else if (today?.qrRequired) setStep("qr");
+    else if (today?.qrRequired && !isPresence) setStep("qr");
     else next(f, null);
   };
 
   /** A scanned code always needs a face photo too (a code alone could be photographed and shared). */
   const next = (f: EventLocation | null, code: string | null) => {
-    if (today?.selfieRequired || code) setStep("selfie");
+    if (today?.selfieRequired || code || isPresence) setStep("selfie");
     else void send(f, null, null);
   };
 
@@ -89,10 +93,14 @@ export default function ClockScreen() {
         location: f,
         selfie,
         qr: code,
+        presence: isPresence && check ? { checkId: check.id } : null,
       });
       const rejected = o.kind === "answered" && o.result.status === "rejected";
-      if (card && !rejected)
+      if (card && !rejected && !isPresence)
         await rememberClock(kv, card.assignmentId, type === "CLOCK_OUT" ? "out" : "in");
+      // Clocked out: send the last points and stop sharing the location now (spec §9.7).
+      if (!rejected && type === "CLOCK_OUT") void stopTracking();
+      if (!rejected && isPresence) void clearPresenceCheck();
       if (rejected) feedback.error();
       else feedback.success();
       setOutcome(o);
@@ -107,7 +115,11 @@ export default function ClockScreen() {
     void findGps();
   }, []);
 
-  const label = type === "CLOCK_OUT" ? t("clock.clockOut") : t("clock.clockIn");
+  const label = isPresence
+    ? t("tracking.presenceTitle")
+    : type === "CLOCK_OUT"
+      ? t("clock.clockOut")
+      : t("clock.clockIn");
 
   if (step === "gps" || step === "sending") {
     const words = step === "gps" ? t("clock.gpsWait") : t("clock.saving");
@@ -141,12 +153,14 @@ export default function ClockScreen() {
               onPress={() => void findGps()}
             />
             {/* Weak GPS: the post's printed code proves the place instead (a person still checks). */}
-            <BigButton
-              status="ok"
-              icon={QrCode}
-              label={t("qr.scan")}
-              onPress={() => setStep("qr")}
-            />
+            {isPresence ? null : (
+              <BigButton
+                status="ok"
+                icon={QrCode}
+                label={t("qr.scan")}
+                onPress={() => setStep("qr")}
+              />
+            )}
             {/* Never lock an honest guard out: send anyway and let a person check it (spec §9). */}
             <BigButton
               status="idle"
@@ -196,7 +210,11 @@ export default function ClockScreen() {
       : r.status === "flagged"
         ? { icon: TriangleAlert, tone: "warn" as const, words: t("clock.resultFlagged") }
         : { icon: CircleCheck, tone: "ok" as const, words: t("clock.resultAccepted") };
-  const title = type === "CLOCK_OUT" ? t("clock.clockedOut") : t("clock.clockedIn");
+  const title = isPresence
+    ? t("tracking.presenceDone")
+    : type === "CLOCK_OUT"
+      ? t("clock.clockedOut")
+      : t("clock.clockedIn");
   return (
     <Screen
       title={r?.status === "rejected" ? label : title}

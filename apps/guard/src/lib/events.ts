@@ -29,6 +29,8 @@ export async function buildSignedEvent(
     qr?: string | null;
     /** Patrol details (type PATROL only, Phase 5). */
     patrol?: PatrolPayload | null;
+    /** Which presence check this answers (type PRESENCE_CHECK only, Phase 6). */
+    presence?: { checkId: string } | null;
     offline: boolean;
     appVersion: string;
     phoneNow: Date;
@@ -47,6 +49,7 @@ export async function buildSignedEvent(
     // Only present when scanned, so events without a code sign exactly as before.
     ...(e.qr ? { qr: { code: e.qr } } : {}),
     ...(e.patrol ? { patrol: e.patrol } : {}),
+    ...(e.presence ? { presence: e.presence } : {}),
     offline: e.offline,
     appVersion: e.appVersion,
   };

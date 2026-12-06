@@ -33,6 +33,8 @@ export async function sendEvent(e: {
   photo?: { photoId: string; sha256: string; uri: string } | null;
   /** Patrol voice note. */
   voice?: { voiceId: string; sha256: string; uri: string } | null;
+  /** The presence check being answered (Phase 6). */
+  presence?: { checkId: string } | null;
   waitMs?: number;
 }): Promise<SendOutcome> {
   const binding = await loadBinding();
@@ -55,6 +57,7 @@ export async function sendEvent(e: {
       : null,
     qr: e.qr ?? null,
     patrol: e.patrol ?? null,
+    presence: e.presence ?? null,
     offline: !appStore.get().online,
     appVersion: APP_VERSION,
     phoneNow: new Date(),

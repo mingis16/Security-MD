@@ -213,5 +213,80 @@
     "notSent": "The photo did not send. Check your signal and try again.",
     "needed": "Please take your face photo for your manager.",
     "retake": "Your manager asked for a new face photo."
+  },
+  "tracking": {
+    "channel": "Live location",
+    "serviceTitle": "Sharing your location",
+    "serviceBody": "On shift at {site}. Stops when you clock out.",
+    "chipOn": "Location shared",
+    "chipOff": "Location not shared",
+    "outsideTitle": "You are outside your site",
+    "outsideBody": "Go back to {site} within {min} minutes, or tell your supervisor.",
+    "presenceTitle": "Presence check",
+    "presenceBody": "Presence check: take a photo of your face at your site before {time}.",
+    "presenceStart": "Take the photo",
+    "presenceDone": "Presence check sent ✓",
+    "consentTitle": "Share your location during shifts",
+    "consentOnlyShift": "Only while you are clocked in. It stops when you clock out.",
+    "consentWhoSees": "Your managers see where you are on a map, to keep you safe and to show the site is guarded.",
+    "consentNotice": "Your phone shows a notice the whole time it is sharing.",
+    "consentBattery": "It uses some battery. Start your shift with a charged phone.",
+    "consentKept": "Your location history is kept for 90 days, then deleted.",
+    "consentAgree": "I agree",
+    "consentLater": "Not now",
+    "consentOffline": "This needs signal. Try again when you have network.",
+    "consentNeeded": "Your company shares guards' location on the map during shifts. Please read and agree.",
+    "consentStart": "Read and agree",
+    "lostRecently": "Your phone stopped sending its location on a recent shift. A battery setting may be stopping the app."
+  },
+  "battery": {
+    "title": "Battery settings",
+    "why": "Some phones stop apps to save battery. Then your company cannot see you on the map. Do these steps once.",
+    "openBattery": "Open battery settings",
+    "openApp": "Open app settings",
+    "tecno": [
+      "Open Settings → Battery → App launch (or Phone Master → Power saving).",
+      "Find this app and turn off \"Auto-manage\".",
+      "Turn on \"Auto-launch\", \"Secondary launch\" and \"Run in background\".",
+      "In Recent apps, pull this app down to lock it."
+    ],
+    "infinix": [
+      "Open Settings → Battery → App launch (or Phone Master → Power saving).",
+      "Find this app and turn off \"Auto-manage\".",
+      "Turn on \"Auto-launch\", \"Secondary launch\" and \"Run in background\".",
+      "In Recent apps, pull this app down to lock it."
+    ],
+    "itel": [
+      "Open Settings → Battery → App launch (or Phone Master).",
+      "Find this app and turn off \"Auto-manage\".",
+      "Allow it to run in the background.",
+      "In Recent apps, lock this app."
+    ],
+    "samsung": [
+      "Open Settings → Apps → this app → Battery.",
+      "Choose \"Unrestricted\".",
+      "In Settings → Battery → Background usage limits, make sure this app is not in \"Sleeping apps\"."
+    ],
+    "xiaomi": [
+      "Open Settings → Apps → Manage apps → this app.",
+      "Turn on \"Autostart\".",
+      "Battery saver → choose \"No restrictions\".",
+      "In Recent apps, hold this app and tap the lock."
+    ],
+    "huawei": [
+      "Open Settings → Battery → App launch.",
+      "Find this app and turn off \"Manage automatically\".",
+      "Turn on all three: auto-launch, secondary launch, run in background."
+    ],
+    "oppo": [
+      "Open Settings → Battery → this app (or Apps → this app → Battery usage).",
+      "Allow background activity and auto-launch.",
+      "In Recent apps, lock this app."
+    ],
+    "other": [
+      "Open Settings → Apps → this app → Battery.",
+      "Choose \"Unrestricted\" or \"Don't optimise\".",
+      "If your phone has a cleaner or power saver app, add this app to its allowed list."
+    ]
   }
 }

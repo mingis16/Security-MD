@@ -1,5 +1,9 @@
 import { useSyncExternalStore } from "react";
-import type { GuardToday } from "@guardops/shared";
+import type { GuardToday, PingBatchResponse } from "@guardops/shared";
+
+/** Live tracking on this phone: on, or why not (shown on the Home screen). */
+export type TrackingStatus =
+  "on" | "off" | "disabled" | "needsConsent" | "needsPermission" | "notOnShift";
 
 /** App-wide state in one tiny store (no extra library — every KB counts on low-end phones). */
 export interface AppState {
@@ -14,6 +18,9 @@ export interface AppState {
   online: boolean;
   updateRequired: boolean;
   signedOut: boolean;
+  tracking: TrackingStatus;
+  /** A presence check the server is waiting for (Phase 6). */
+  presenceCheck: PingBatchResponse["presenceCheck"];
 }
 
 let state: AppState = {
@@ -26,6 +33,8 @@ let state: AppState = {
   online: true,
   updateRequired: false,
   signedOut: false,
+  tracking: "notOnShift",
+  presenceCheck: null,
 };
 const listeners = new Set<() => void>();
 

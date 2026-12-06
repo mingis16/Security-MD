@@ -72,9 +72,25 @@ const MIGRATIONS = [
    ALTER TABLE outbox ADD COLUMN voice_uri TEXT;
    ALTER TABLE outbox ADD COLUMN voice_sha256 TEXT;
    ALTER TABLE outbox ADD COLUMN voice_uploaded INTEGER NOT NULL DEFAULT 0;`,
+  // 2 — Phase 6: location points recorded during a shift, waiting to be sent (ping-queue.ts).
+  `CREATE TABLE IF NOT EXISTS pings (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     assignment_id TEXT NOT NULL,
+     boot_id TEXT NOT NULL,
+     elapsed_ms INTEGER NOT NULL,
+     lat REAL NOT NULL,
+     lon REAL NOT NULL,
+     accuracy_m REAL NOT NULL,
+     speed REAL,
+     battery INTEGER,
+     mocked INTEGER NOT NULL DEFAULT 0,
+     batch_id TEXT,
+     created_at INTEGER NOT NULL
+   );
+   CREATE INDEX IF NOT EXISTS pings_batch ON pings (batch_id);`,
 ];
 
-async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
+export async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
   await db.execAsync(SCHEMA);
   const v =
     (await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version ?? 0;

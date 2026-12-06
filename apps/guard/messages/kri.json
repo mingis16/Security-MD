@@ -204,5 +204,80 @@
     "notSent": "Di foto nɔ go. Chek yu nɛtwɔk ɛn tray bak.",
     "needed": "Duya tek yu fes foto fɔ yu manaja.",
     "retake": "Yu manaja aks fɔ nyu fes foto."
+  },
+  "tracking": {
+    "channel": "Usay yu de naw",
+    "serviceTitle": "Yu de sho usay yu de",
+    "serviceBody": "Yu de wok na {site}. I go tap we yu se A DE GO.",
+    "chipOn": "Dɛn de si usay yu de",
+    "chipOff": "Dɛn nɔ de si usay yu de",
+    "outsideTitle": "Yu dɔn kɔmɔt na yu say",
+    "outsideBody": "Go bak na {site} bifo {min} minit, ɔ tɛl yu supavaiza.",
+    "presenceTitle": "Chɛk se yu de",
+    "presenceBody": "Chɛk se yu de: snap yu fes na yu say bifo {time}.",
+    "presenceStart": "Snap di pikchɔ",
+    "presenceDone": "Di chɛk dɔn go ✓",
+    "consentTitle": "Sho usay yu de we yu de wok",
+    "consentOnlyShift": "Na only we yu dɔn se A DON KAM. I go tap we yu se A DE GO.",
+    "consentWhoSees": "Yu bɔs dɛn go si usay yu de na map, fɔ protɛkt yu ɛn fɔ sho se pɔsin de gyad di say.",
+    "consentNotice": "Yu fon go sho notis ɔltɛm we i de sho usay yu de.",
+    "consentBattery": "I de yuz smɔl batri. Chaj yu fon bifo yu bigin wok.",
+    "consentKept": "Dɛn go kip usay yu bin de fɔ 90 dez, dɔn dɛn go dilit am.",
+    "consentAgree": "A gri",
+    "consentLater": "Nɔ naw",
+    "consentOffline": "Dis nid nɛtwɔk. Tray bak we nɛtwɔk kam.",
+    "consentNeeded": "Yu kɔmpin de sho usay gyad dɛn de na map we dɛn de wok. Rid am ɛn gri.",
+    "consentStart": "Rid ɛn gri",
+    "lostRecently": "Yu fon bin tap fɔ sɛn usay yu de pan wan wok we pas. Wan batri setin kin de tap di ap."
+  },
+  "battery": {
+    "title": "Batri setin",
+    "why": "Sɔm fon kin tap ap dɛn fɔ sev batri. Dɔn yu kɔmpin nɔ go si yu na di map. Du dɛn tin ya wan tɛm.",
+    "openBattery": "Opin batri setin",
+    "openApp": "Opin ap setin",
+    "tecno": [
+      "Opin Settings → Battery → App launch (ɔ Phone Master → Power saving).",
+      "Fen dis ap ɛn tɔn ɔf \"Auto-manage\".",
+      "Tɔn on \"Auto-launch\", \"Secondary launch\" ɛn \"Run in background\".",
+      "Na Recent apps, pul dis ap dɔng fɔ lɔk am."
+    ],
+    "infinix": [
+      "Opin Settings → Battery → App launch (ɔ Phone Master → Power saving).",
+      "Fen dis ap ɛn tɔn ɔf \"Auto-manage\".",
+      "Tɔn on \"Auto-launch\", \"Secondary launch\" ɛn \"Run in background\".",
+      "Na Recent apps, pul dis ap dɔng fɔ lɔk am."
+    ],
+    "itel": [
+      "Opin Settings → Battery → App launch (ɔ Phone Master).",
+      "Fen dis ap ɛn tɔn ɔf \"Auto-manage\".",
+      "Gri mek i rɔn na bakgraund.",
+      "Na Recent apps, lɔk dis ap."
+    ],
+    "samsung": [
+      "Opin Settings → Apps → dis ap → Battery.",
+      "Pik \"Unrestricted\".",
+      "Na Settings → Battery → Background usage limits, mek shɔ se dis ap nɔ de na \"Sleeping apps\"."
+    ],
+    "xiaomi": [
+      "Opin Settings → Apps → Manage apps → dis ap.",
+      "Tɔn on \"Autostart\".",
+      "Battery saver → pik \"No restrictions\".",
+      "Na Recent apps, hol dis ap ɛn tap di lɔk."
+    ],
+    "huawei": [
+      "Opin Settings → Battery → App launch.",
+      "Fen dis ap ɛn tɔn ɔf \"Manage automatically\".",
+      "Tɔn on ɔl tri: auto-launch, secondary launch, run in background."
+    ],
+    "oppo": [
+      "Opin Settings → Battery → dis ap (ɔ Apps → dis ap → Battery usage).",
+      "Gri fɔ bakgraund wok ɛn auto-launch.",
+      "Na Recent apps, lɔk dis ap."
+    ],
+    "other": [
+      "Opin Settings → Apps → dis ap → Battery.",
+      "Pik \"Unrestricted\" ɔ \"Don't optimise\".",
+      "If yu fon gɛt klina ɔ pawa seva ap, ad dis ap na di lis we dɛn gri."
+    ]
   }
 }

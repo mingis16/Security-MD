@@ -14,6 +14,7 @@ import { api } from "./api";
 import { GOOGLE_CLOUD_PROJECT_NUMBER } from "./config";
 import { checkIntegrity, type IntegrityRun } from "./integrity";
 import { sqliteStores } from "./outbox";
+import { sqlitePingQueue } from "./ping-queue";
 import { safeDelete } from "./selfie";
 import { appStore } from "./store";
 import { SyncEngine } from "./sync";
@@ -21,6 +22,8 @@ import { SyncEngine } from "./sync";
 /** One SQLite file for the queue + small settings. Opened once. */
 const db = SQLite.openDatabaseSync("guardops.db");
 export const { outbox, kv, ready } = sqliteStores(db);
+/** Location points recorded during a shift (Phase 6). */
+export const pings = sqlitePingQueue(db, ready);
 
 /** Uploads a prepared photo to private storage through a short-lived link from the API. */
 async function uploadSelfie(uri: string, photoId: string, sha256: string): Promise<"ok" | "gone"> {

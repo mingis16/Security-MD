@@ -21,7 +21,8 @@ const config: ExpoConfig = {
     package: "app.guardops.guard",
     versionCode: 1,
     // Microphone is allowed from Phase 5 (patrol voice notes, only if the company turns them on).
-    // No background location until shift tracking (Phase 6).
+    // Shift tracking (Phase 6) runs as a location foreground service started while the app is open,
+    // which needs only "while using the app" location — never "Allow all the time" (D-061).
     blockedPermissions: ["android.permission.ACCESS_BACKGROUND_LOCATION"],
   },
   ios: {
@@ -34,10 +35,11 @@ const config: ExpoConfig = {
     [
       "expo-location",
       {
-        locationWhenInUsePermission: "Your location is checked when you clock in at your site.",
-        // Shift tracking (foreground service) arrives in Phase 6.
+        locationWhenInUsePermission:
+          "Your location is checked when you clock in, and shared with your company while you are on shift.",
+        // Shift tracking: a foreground service with a visible notice, only while clocked in (D-061).
         isAndroidBackgroundLocationEnabled: false,
-        isAndroidForegroundServiceEnabled: false,
+        isAndroidForegroundServiceEnabled: true,
       },
     ],
     [
