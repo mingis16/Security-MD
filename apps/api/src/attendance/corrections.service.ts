@@ -15,6 +15,7 @@ import { fieldError } from "../common/validation.js";
 import { SiteScope } from "../tenancy/site-scope.service.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
 import { PatrolsService } from "../patrols/patrols.service.js";
+import { TrackingService } from "../tracking/tracking.service.js";
 
 const ev = schema.attendanceEvents;
 const asg = schema.shiftAssignments;
@@ -38,6 +39,7 @@ export class CorrectionsService {
     private readonly scope: SiteScope,
     private readonly audit: AuditService,
     private readonly patrols: PatrolsService,
+    private readonly tracking: TrackingService,
   ) {}
 
   /** Loads everything for one assignment and works out the final times. */
@@ -133,6 +135,8 @@ export class CorrectionsService {
       .where(eq(asg.id, assignmentId));
     // Patrols follow the final clock times: the row is made at clock-in, its range moves with fixes.
     await this.patrols.sync(tx, assignment, effective, settings);
+    // Live tracking too (Phase 6): the shift's tracking row opens at clock-in and closes at clock-out.
+    await this.tracking.sync(tx, assignment, effective, settings);
     return effective;
   }
 

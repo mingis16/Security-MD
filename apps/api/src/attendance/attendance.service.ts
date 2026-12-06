@@ -36,6 +36,7 @@ import { Storage, tenantKey } from "../storage/storage.js";
 import { SiteScope } from "../tenancy/site-scope.service.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
 import { PatrolsService } from "../patrols/patrols.service.js";
+import { TrackingService } from "../tracking/tracking.service.js";
 import { CorrectionsService } from "./corrections.service.js";
 import { decide, parseDeviceKey, qrRequired, selfieRequired, signatureValid } from "./verify.js";
 
@@ -70,6 +71,7 @@ export class AttendanceService {
     private readonly corrections: CorrectionsService,
     private readonly patrols: PatrolsService,
     private readonly audit: AuditService,
+    private readonly tracking: TrackingService,
   ) {}
 
   private async company(tx: Tx) {
@@ -253,6 +255,9 @@ export class AttendanceService {
     // A fake GPS app is always a hard reject (spec §9.2), for every event type.
     if (loc?.mocked) reasons.add("MOCK_LOCATION");
     const isClock = body.type === "CLOCK_IN" || body.type === "CLOCK_OUT";
+    // A presence check answer (Phase 6, spec §9.7) is checked like a clock-in: place + photo.
+    const isPresence = body.type === "PRESENCE_CHECK";
+    const needsProof = isClock || isPresence;
 
     // Patrol ticks (Phase 5) share the checks above, then go to the patrol tables.
     if (body.type === "PATROL") {
@@ -303,6 +308,7 @@ export class AttendanceService {
           );
         shift = row ?? null;
       }
+      if (isPresence && !shift) reasons.add("NO_SHIFT");
       if (isClock) {
         if (!shift) reasons.add("NO_SHIFT");
         else {
@@ -330,7 +336,7 @@ export class AttendanceService {
       const qr = body.qr ? await this.lookupQr(tx, body.qr.code, shift?.siteId ?? null) : null;
       const accuracyThresholdM =
         shift?.accuracyThresholdM ?? company.settings.verification.accuracyThresholdM;
-      if (isClock) {
+      if (needsProof) {
         for (const r of locationReasons({
           location: loc,
           distanceM,
@@ -380,11 +386,13 @@ export class AttendanceService {
       }
 
       // ── selfie + liveness (spec §9.4) ──
-      // A QR-based clock-in always needs the selfie (spec §9.6), whatever the strictness.
-      const required = isClock && (selfieRequired(company.settings.strictness) || !!body.qr);
+      // A QR-based clock-in always needs the selfie (spec §9.6), whatever the strictness; a presence
+      // check is "tap and take a photo", so it always needs one too.
+      const required =
+        isPresence || (isClock && (selfieRequired(company.settings.strictness) || !!body.qr));
       let selfieKey: string | null = null;
       let livenessResult: "passed" | "failed" | "not_required" | "missing" | null = null;
-      if (isClock) {
+      if (needsProof) {
         if (body.selfie) {
           const keys = selfieKeys(p.tenantId, p.userId, body.selfie.photoId);
           const bytes = await this.storage.get(keys.raw);
@@ -476,6 +484,33 @@ export class AttendanceService {
       if (body.type === "SOS") {
         // Safety first: an SOS always reaches people, even if its checks failed (they're recorded).
         await this.notifySos(tx, p, shift?.siteId ?? null);
+        // The map shows the guard red at once (spec §12.2).
+        if (shift)
+          this.tracking.emit(p.tenantId, [
+            {
+              guardId: p.userId,
+              assignmentId: shift.assignmentId,
+              siteId: shift.siteId,
+              sosAt: trusted.time.toISOString(),
+            },
+          ]);
+      }
+      if (isPresence && shift && body.presence && verdict.decision !== "rejected") {
+        await this.tracking.answerPresence(
+          tx,
+          {
+            tenantId: p.tenantId,
+            assignmentId: shift.assignmentId,
+            guardId: p.userId,
+            siteId: shift.siteId,
+          },
+          {
+            checkId: body.presence.checkId,
+            eventId: body.id,
+            at: trusted.time,
+            decision: verdict.decision,
+          },
+        );
       }
 
       return {
@@ -720,7 +755,19 @@ export class AttendanceService {
           }),
         );
       }
-      return { company, guard, rows, clocks, patrols };
+      const consentVersion = await this.tracking.consentVersion(tx, p.userId);
+      const [lost] = await tx
+        .select({ id: schema.presenceEvents.id })
+        .from(schema.presenceEvents)
+        .where(
+          and(
+            eq(schema.presenceEvents.guardId, p.userId),
+            eq(schema.presenceEvents.type, "TRACKING_LOST"),
+            gte(schema.presenceEvents.at, new Date(now.getTime() - 3 * 86_400_000)),
+          ),
+        )
+        .limit(1);
+      return { company, guard, rows, clocks, patrols, consentVersion, lostRecently: !!lost };
     });
 
     const { company, rows, clocks, patrols } = data;
@@ -779,6 +826,14 @@ export class AttendanceService {
       current,
       next: cards.filter((c) => c !== current && new Date(c.endAt) > now),
       minAppVersion: this.env.MIN_GUARD_APP_VERSION,
+      tracking: {
+        enabled: company.settings.tracking.enabled,
+        uploadEverySeconds: company.settings.tracking.uploadEverySeconds,
+        warnOutside: company.settings.tracking.warnGuardOutside,
+        graceMinutes: company.settings.shiftRules.leaveSiteGraceMinutes,
+        consentVersion: data.consentVersion,
+        lostRecently: data.lostRecently,
+      },
     };
   }
 

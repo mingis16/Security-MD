@@ -75,6 +75,11 @@ import { StaffController, UserScopesController } from "./staff/staff.controller.
 import { StaffService } from "./staff/staff.service.js";
 import { MemoryStorage, NoStorage, S3Storage, Storage } from "./storage/storage.js";
 import { SiteScope } from "./tenancy/site-scope.service.js";
+import { LiveHub } from "./tracking/live-hub.js";
+import { liveRedisProvider } from "./tracking/live-redis.js";
+import { LiveService } from "./tracking/live.service.js";
+import { LiveController, MeTrackingController } from "./tracking/tracking.controller.js";
+import { TrackingService } from "./tracking/tracking.service.js";
 
 /**
  * Root module — a modular monolith (spec §4). Phase 1 adds: auth (staff, guards, platform), tenancy,
@@ -82,6 +87,7 @@ import { SiteScope } from "./tenancy/site-scope.service.js";
  * Phase 2 adds clients, sites, posts, checkpoints (sites/), staff, pay and imports (staff/) and the
  * roster (schedule/), plus file storage, the job queue, address search and push (STUB until Phase 7).
  * Phase 3 adds attendance/: clock in/out + SOS from the guard app, time anchors, selfies, force update.
+ * Phase 5 adds patrols/. Phase 6 adds tracking/: location batches, the live map WebSocket, Today.
  * Feature folders: auth/ tenancy/ company/ users/ audit/ platform/ mail/ sites/ staff/ schedule/.
  */
 @Module({
@@ -147,6 +153,8 @@ import { SiteScope } from "./tenancy/site-scope.service.js";
     MeAttendanceController,
     AttendanceAdminController,
     PatrolsController,
+    MeTrackingController,
+    LiveController,
     AppConfigController,
   ],
   providers: [
@@ -209,6 +217,10 @@ import { SiteScope } from "./tenancy/site-scope.service.js";
     StaffService,
     ImportsService,
     ScheduleService,
+    liveRedisProvider,
+    LiveHub,
+    TrackingService,
+    LiveService,
     AttendanceService,
     CorrectionsService,
     PatrolsService,
