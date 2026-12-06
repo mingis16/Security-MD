@@ -80,7 +80,10 @@
       "late": "Late",
       "absent": "Absent",
       "patrolsDoneToday": "Patrols done today",
-      "openAlerts": "Open alerts"
+      "openAlerts": "Open alerts",
+      "leftSite": "Left the site",
+      "trackingLost": "Phone not heard",
+      "ofExpected": "of {count} today"
     },
     "empty": {
       "staffTitle": "No staff yet",

@@ -114,7 +114,7 @@ function Select({
   );
 }
 
-function NumberInput({
+export function NumberInput({
   id,
   value,
   onChange,

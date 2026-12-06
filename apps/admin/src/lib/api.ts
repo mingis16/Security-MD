@@ -2,7 +2,10 @@
 
 import { COOKIE_CSRF, HEADER_CSRF, type ProblemDetails } from "@guardops/shared";
 
-const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000").replace(/\/$/, "");
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000").replace(
+  /\/$/,
+  "",
+);
 
 /** An API error with the server's plain-words problem (RFC 9457). Never shows codes to people. */
 export class ApiError extends Error {
@@ -49,6 +52,11 @@ function refresh(realm: Realm): Promise<boolean> {
       delete refreshing[realm];
     });
   return refreshing[realm]!;
+}
+
+/** Renews the sign-in cookie (e.g. before reconnecting the live map). False = signed out. */
+export function refreshSession(): Promise<boolean> {
+  return refresh("tenant");
 }
 
 export async function api<T = unknown>(

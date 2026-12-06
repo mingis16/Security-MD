@@ -15,7 +15,7 @@
   },
   "shells": {
     "agencyTitle": "Home",
-    "agencyBody": "Live numbers for your company will show here.",
+    "agencyBody": "What is happening across your company right now.",
     "clientTitle": "Your sites",
     "clientBody": "You will see who is on duty and patrols done at your sites.",
     "platformTitle": "Companies",
@@ -87,7 +87,8 @@
     "readOnly": "Your company account is paused. You can look, but not change anything.",
     "unitMin": "min",
     "unitHours": "hours",
-    "reason": "Reason"
+    "reason": "Reason",
+    "close": "Close"
   },
   "auth": {
     "title": "Sign in",
@@ -212,7 +213,7 @@
     "company": "Company & branding",
     "companyBody": "Name, country, money and colour.",
     "shifts": "Shift rules",
-    "shiftsBody": "Late, absent and double shifts.",
+    "shiftsBody": "Late, absent, double shifts and live tracking.",
     "patrols": "Patrols",
     "patrolsBody": "How often guards patrol.",
     "pay": "Pay rules",
@@ -875,9 +876,129 @@
     "mediaKept": "Photos and voice notes are kept for 90 days.",
     "alert": {
       "patrol_missed": "Missed patrols",
-      "patrol_issue": "Problem reported"
+      "patrol_issue": "Problem reported",
+      "left_site": "Left the site",
+      "tracking_lost": "Phone not heard",
+      "presence_missed": "Missed presence check"
     },
     "alertMissed": "{count} missed in a row",
     "resolve": "Mark as handled"
+  },
+  "live": {
+    "title": "Live Map",
+    "body": "Where your guards are now. Red needs action, amber needs a look.",
+    "connection": {
+      "connecting": "Connecting…",
+      "live": "Live",
+      "reconnecting": "Reconnecting…",
+      "signedOut": "Not connected — sign in again"
+    },
+    "legend": "Show only",
+    "legendItem": {
+      "danger": "Problem",
+      "warn": "Needs a look",
+      "ok": "On site",
+      "idle": "Not started"
+    },
+    "allSites": "All sites",
+    "search": "Find a guard",
+    "mapLabel": "Map of guards on duty",
+    "mapFailed": "The map could not load. The list still shows everyone.",
+    "listLabel": "Guards on duty",
+    "nobody": "No one is on duty or starting soon.",
+    "noMatch": "No guard matches these filters.",
+    "someone": "A guard",
+    "seen": "Seen {when}",
+    "noPosition": "No location yet",
+    "battery": "Battery {pct}%",
+    "noEvents": "Nothing has happened on this shift yet.",
+    "timeline": "What happened on this shift",
+    "routePoints": "{count, plural, =0 {No route yet} one {Route from # point} other {Route from # points}}",
+    "pin": {
+      "sos": "SOS",
+      "left_site": "Left the site",
+      "late": "Late",
+      "tracking_lost": "Phone not heard",
+      "outside": "Just outside",
+      "low_accuracy": "Weak GPS",
+      "starting": "Starting soon",
+      "on_site": "On site",
+      "off_duty": "Off duty"
+    },
+    "alert": {
+      "left_site": "{name} left {site}",
+      "tracking_lost": "{name}'s phone is not being heard",
+      "presence_missed": "{name} missed a presence check"
+    },
+    "event": {
+      "CLOCK_IN": "Clocked in",
+      "CLOCK_OUT": "Clocked out",
+      "SOS": "SOS",
+      "PRESENCE_CHECK": "Answered a presence check",
+      "ZONE_EXIT": "Left the site",
+      "ZONE_RETURN": "Came back to the site",
+      "TRACKING_LOST": "Phone stopped being heard",
+      "TRACKING_RESUMED": "Phone heard again",
+      "PRESENCE_REQUESTED": "Presence check asked",
+      "PRESENCE_ANSWERED": "Presence check answered",
+      "PRESENCE_MISSED": "Presence check missed",
+      "PATROL": "Patrol"
+    }
+  },
+  "today": {
+    "title": "Today",
+    "body": "Every shift of the day and how it is going.",
+    "day": "Day",
+    "allSites": "All sites",
+    "allStatuses": "Every status",
+    "search": "Find a guard",
+    "nobody": "No shifts on this day.",
+    "noMatch": "No shift matches these filters.",
+    "status": {
+      "danger": "Problem",
+      "warn": "Needs a look",
+      "ok": "Fine",
+      "idle": "Not started / done"
+    },
+    "col": {
+      "guard": "Guard",
+      "site": "Site",
+      "shift": "Shift",
+      "status": "Status",
+      "clock": "Clock in / out",
+      "seen": "Last seen",
+      "patrols": "Patrols"
+    },
+    "pin": {
+      "sos": "SOS",
+      "left_site": "Left the site",
+      "late": "Late",
+      "tracking_lost": "Phone not heard",
+      "outside": "Just outside",
+      "low_accuracy": "Weak GPS",
+      "starting": "Starting soon",
+      "on_site": "On site",
+      "off_duty": "Off duty"
+    },
+    "onLeave": "On leave",
+    "lateBy": "{min} min late",
+    "page": "Page {page} of {pages}",
+    "prev": "Previous",
+    "next": "Next",
+    "total": "{count, plural, one {# shift} other {# shifts}}"
+  },
+  "tracking": {
+    "title": "Live tracking",
+    "body": "Guards' phones share their location only while they are clocked in.",
+    "enabled": "Track guards on the live map during shifts",
+    "upload": "Phone sends its location every",
+    "uploadHelp": "More often uses more battery and data. The phone always sends at once when the guard leaves the site.",
+    "lost": "Warn me when a phone is not heard for",
+    "warnGuard": "Warn the guard on their phone when they are outside the site",
+    "checks": "Random presence checks",
+    "checksHelp": "At random times the guard is asked to take a selfie on site. Off unless you turn it on.",
+    "checksOn": "Ask for random presence checks",
+    "perShift": "Checks per shift",
+    "answer": "Time to answer"
   }
 }
