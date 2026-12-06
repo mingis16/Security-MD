@@ -132,7 +132,9 @@ export class LiveHub implements OnApplicationBootstrap, OnApplicationShutdown {
 
   onApplicationShutdown(): void {
     // Not io.close(): that would also close the HTTP server, which Nest closes itself.
-    this.io?.disconnectSockets(true);
+    // `local`: only this process's sockets. The plain call broadcasts through Redis, which would
+    // start a publish on a connection we are about to close (an unhandled rejection).
+    this.io?.local.disconnectSockets(true);
     this.io?.engine?.close();
     this.sub?.disconnect();
     this.redis.disconnect();
