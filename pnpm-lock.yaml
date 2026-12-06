@@ -803,9 +803,15 @@ importers:
 
   tools/simulator:
     dependencies:
+      '@guardops/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       '@guardops/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
     devDependencies:
       '@guardops/config':
         specifier: workspace:*
@@ -813,6 +819,9 @@ importers:
       '@types/node':
         specifier: ^24.5.2
         version: 24.19.4
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
       eslint:
         specifier: ^10.16.0
         version: 10.16.0(jiti@2.7.0)(supports-color@8.1.1)

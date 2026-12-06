@@ -14,11 +14,19 @@
  *     every phone on duty clocks out first). The 1,000-guard latency check is
  *     apps/api/test/live-pipeline.int.test.ts.
  *
+ *   pnpm simulate ladders [--keys .sim/demo-keys.json]
+ *     Phase 7 proof: late, absent, missed-patrol and SOS alerts in the demo company, ~2 hours played
+ *     in seconds through the real scheduler, with a worker crash and restart in the middle. Prints
+ *     every message and checks each ladder step reached each person exactly once. Needs
+ *     DATABASE_URL and DATABASE_PLATFORM_URL (from .env). Adds 4 scenario shifts and 2 staff to the
+ *     demo company — re-seed afterwards for a clean demo. Same run: apps/api/test/simulator-ladders.int.test.ts.
+ *
  * STUB: k6 load tests (spec §13).
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { checkLadders, runLadders } from "./ladders.js";
 import { LIVE_DEFAULTS, LiveSim, type SimKeyFile } from "./live.js";
 import { planPatrols, summarise } from "./patrols.js";
 
@@ -118,6 +126,48 @@ if (mode === "patrols") {
   if (minutes > 0) setTimeout(() => void stop(), minutes * 60_000);
   await sim.start();
   print();
+} else if (mode === "ladders") {
+  const { values: a } = parseArgs({
+    args: rest,
+    options: { keys: { type: "string", default: ".sim/demo-keys.json" } },
+  });
+  const repoRoot = resolve(import.meta.dirname, "../../..");
+  let keys: SimKeyFile;
+  try {
+    keys = JSON.parse(readFileSync(resolve(repoRoot, a.keys), "utf8")) as SimKeyFile;
+  } catch {
+    console.error(`No demo company at ${a.keys}. Run \`pnpm db:seed\` first.`);
+    process.exit(1);
+  }
+  const appUrl = process.env.DATABASE_URL;
+  const platformUrl = process.env.DATABASE_PLATFORM_URL;
+  if (!appUrl || !platformUrl) {
+    console.error("Set DATABASE_URL and DATABASE_PLATFORM_URL (see .env.example).");
+    process.exit(1);
+  }
+  const report = await runLadders({
+    appUrl,
+    platformUrl,
+    tenantId: keys.tenantId,
+    log: (l) => console.log(l),
+  });
+  const mine = report.sent.filter((m) => m.alertId);
+  console.table(
+    mine.map((m) => ({
+      minute: m.minute,
+      worker: m.worker,
+      alert: m.kind,
+      step: m.step,
+      channel: m.channel,
+      to: m.userId.slice(-6),
+    })),
+  );
+  const problems = checkLadders(report);
+  if (problems.length) {
+    console.error(`✗ ${problems.length} problem(s):\n  ${problems.join("\n  ")}`);
+    process.exit(1);
+  }
+  console.log(`✓ Every ladder step reached each person exactly once (${report.ticks} ticks).`);
 } else {
-  console.log("Usage: pnpm simulate patrols | live   (see tools/simulator/src/index.ts)");
+  console.log("Usage: pnpm simulate patrols | live | ladders   (see tools/simulator/src/index.ts)");
 }
