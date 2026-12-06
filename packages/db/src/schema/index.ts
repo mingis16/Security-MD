@@ -106,6 +106,8 @@ export const users = pgTable("users", {
   homeSiteId: uuid("home_site_id"),
   photoConsentAt: tz("photo_consent_at"),
   photoConsentVersion: smallint("photo_consent_version"),
+  trackingConsentAt: tz("tracking_consent_at"),
+  trackingConsentVersion: smallint("tracking_consent_version"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
   deletedAt: tz("deleted_at"),
@@ -657,11 +659,16 @@ export const patrolLogs = pgTable(
   (t) => [primaryKey({ columns: [t.tenantId, t.id, t.time] })],
 );
 
-/** Things a supervisor must see. Phase 5: missed patrols and reported issues (Phase 7: the ladder). */
+/**
+ * Things a supervisor must see. Phase 5: missed patrols and reported issues; Phase 6: left site,
+ * tracking lost, presence check missed (Phase 7: the ladder).
+ */
 export const alerts = pgTable("alerts", {
   id: uuid("id").primaryKey(),
   tenantId: uuid("tenant_id").notNull(),
-  kind: text("kind", { enum: ["patrol_missed", "patrol_issue"] }).notNull(),
+  kind: text("kind", {
+    enum: ["patrol_missed", "patrol_issue", "left_site", "tracking_lost", "presence_missed"],
+  }).notNull(),
   priority: text("priority", { enum: ["high", "low"] }).notNull(),
   siteId: uuid("site_id"),
   guardId: uuid("guard_id"),
@@ -670,4 +677,90 @@ export const alerts = pgTable("alerts", {
   createdAt: createdAt(),
   resolvedAt: tz("resolved_at"),
   resolvedBy: uuid("resolved_by"),
+});
+
+// ── Phase 6: live tracking (spec §9.7, §15) ─────────────────────────────────────────────────────
+
+/** One row per kept fix, only during shifts (Timescale hypertable, append-only, kept 90 days). */
+export const locationPings = pgTable("location_pings", {
+  time: tz("time").notNull(),
+  tenantId: uuid("tenant_id").notNull(),
+  guardId: uuid("guard_id").notNull(),
+  assignmentId: uuid("assignment_id").notNull(),
+  batchId: uuid("batch_id").notNull(),
+  seq: smallint("seq").notNull(),
+  point: geometry("point", "Point").notNull(),
+  accuracyM: real("accuracy_m").notNull(),
+  speed: real("speed"),
+  batteryPct: smallint("battery_pct"),
+  isMock: boolean("is_mock").notNull().default(false),
+  receivedAt: tz("received_at").notNull(),
+});
+
+/** One row per shift from clock-in: the live picture (zone, tracking, last point, presence checks). */
+export const shiftPresence = pgTable("shift_presence", {
+  assignmentId: uuid("assignment_id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  guardId: uuid("guard_id").notNull(),
+  siteId: uuid("site_id").notNull(),
+  startAt: tz("start_at").notNull(),
+  endAt: tz("end_at").notNull(),
+  clockedInAt: tz("clocked_in_at").notNull(),
+  clockedOutAt: tz("clocked_out_at"),
+  graceMin: smallint("grace_min").notNull(),
+  lostMin: smallint("lost_min").notNull(),
+  bufferM: smallint("buffer_m").notNull(),
+  uploadS: smallint("upload_s").notNull(),
+  zone: text("zone", { enum: ["unknown", "inside", "outside", "left"] })
+    .notNull()
+    .default("unknown"),
+  outsideSince: tz("outside_since"),
+  tracking: text("tracking", { enum: ["ok", "lost"] })
+    .notNull()
+    .default("ok"),
+  lastPingAt: tz("last_ping_at"),
+  lastPoint: geometry("last_point", "Point"),
+  lastAccuracyM: real("last_accuracy_m"),
+  lastBattery: smallint("last_battery"),
+  lastSpeed: real("last_speed"),
+  mockPoints: integer("mock_points").notNull().default(0),
+  leftAlertId: uuid("left_alert_id"),
+  lostAlertId: uuid("lost_alert_id"),
+  presencePlan: tz("presence_plan")
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  answerMin: smallint("answer_min").notNull().default(3),
+  presenceCheckId: uuid("presence_check_id"),
+  presenceRequestedAt: tz("presence_requested_at"),
+  presenceDueBy: tz("presence_due_by"),
+  presenceAnswered: smallint("presence_answered").notNull().default(0),
+  presenceMissed: smallint("presence_missed").notNull().default(0),
+  nextCheckAt: tz("next_check_at"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const PRESENCE_EVENT_KINDS = [
+  "ZONE_EXIT",
+  "ZONE_RETURN",
+  "TRACKING_LOST",
+  "TRACKING_RESUMED",
+  "PRESENCE_REQUESTED",
+  "PRESENCE_ANSWERED",
+  "PRESENCE_MISSED",
+] as const;
+
+/** What the server worked out from the points (append-only; phone-signed events stay in attendance). */
+export const presenceEvents = pgTable("presence_events", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  assignmentId: uuid("assignment_id").notNull(),
+  guardId: uuid("guard_id").notNull(),
+  siteId: uuid("site_id").notNull(),
+  type: text("type", { enum: PRESENCE_EVENT_KINDS }).notNull(),
+  at: tz("at").notNull(),
+  point: geometry("point", "Point"),
+  data: jsonb("data").$type<Record<string, unknown>>().notNull().default({}),
+  createdAt: createdAt(),
 });

@@ -263,10 +263,55 @@ const FIXTURES: Record<string, Fixture> = {
       params: [id, d.tenantId, `fixture.${id.slice(-12)}`],
     };
   },
+  // ── Phase 6 ──
+  shift_presence: (d) => {
+    const id = newId(); // = assignment_id (the key of this table)
+    return {
+      id,
+      sql: `with s as (insert into sites ${SITE_COLUMNS} values (${SITE_VALUES("$3", "$2")}) returning id),
+                 sh as (insert into shifts (id, tenant_id, site_id, start_at, end_at)
+                        select $4, $2, s.id, now(), now() + interval '12 hours' from s returning id, site_id, start_at, end_at),
+                 g as (insert into users (id, tenant_id, role, full_name) values ($5, $2, 'GUARD', 'Fixture Guard') returning id),
+                 a as (insert into shift_assignments (id, tenant_id, shift_id, guard_id, start_at, end_at)
+                       select $1, $2, sh.id, g.id, sh.start_at, sh.end_at from sh, g returning id, guard_id)
+            insert into shift_presence (assignment_id, tenant_id, guard_id, site_id, start_at, end_at, clocked_in_at,
+                                        grace_min, lost_min, buffer_m, upload_s)
+            select a.id, $2, a.guard_id, sh.site_id, sh.start_at, sh.end_at, now(), 5, 10, 100, 120 from a, sh`,
+      params: [id, d.tenantId, newId(), newId(), newId()],
+    };
+  },
+  location_pings: (d) => {
+    const id = newId(); // = batch_id
+    return {
+      id,
+      sql: `insert into location_pings (time, tenant_id, guard_id, assignment_id, batch_id, seq, point, accuracy_m, received_at)
+            values (now(), $2, $3, $4, $1, 0, ST_SetSRID(ST_MakePoint(-13.2305, 8.4655), 4326), 10, now())`,
+      params: [id, d.tenantId, d.userId, newId()],
+    };
+  },
+  presence_events: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: `with s as (insert into sites ${SITE_COLUMNS} values (${SITE_VALUES("$3", "$2")}) returning id),
+                 sh as (insert into shifts (id, tenant_id, site_id, start_at, end_at)
+                        select $4, $2, s.id, now(), now() + interval '12 hours' from s returning id, site_id, start_at, end_at),
+                 g as (insert into users (id, tenant_id, role, full_name) values ($5, $2, 'GUARD', 'Fixture Guard') returning id),
+                 a as (insert into shift_assignments (id, tenant_id, shift_id, guard_id, start_at, end_at)
+                       select $6, $2, sh.id, g.id, sh.start_at, sh.end_at from sh, g returning id, guard_id)
+            insert into presence_events (id, tenant_id, assignment_id, guard_id, site_id, type, at)
+            select $1, $2, a.id, a.guard_id, sh.site_id, 'ZONE_EXIT', now() from a, sh`,
+      params: [id, d.tenantId, newId(), newId(), newId(), newId()],
+    };
+  },
 };
 
 /** Tables whose key column isn't called `id`. */
-const KEY_COLUMN: Record<string, string> = { patrol_status: "assignment_id" };
+const KEY_COLUMN: Record<string, string> = {
+  patrol_status: "assignment_id",
+  shift_presence: "assignment_id",
+  location_pings: "batch_id",
+};
 const keyOf = (table: string) => KEY_COLUMN[table] ?? "id";
 
 const SITE_COLUMNS = "(id, tenant_id, name, timezone, geofence, center)";

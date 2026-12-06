@@ -40,6 +40,16 @@ export {
   type PatrolSweepResult,
 } from "./jobs/patrols";
 export {
+  checkPresence,
+  ingestPingBatches,
+  presenceMember,
+  processDuePresence,
+  rebuildPresenceIndex,
+  type PresenceSweepResult,
+  type TrackingAlert,
+  type TrackingChanges,
+} from "./jobs/tracking";
+export {
   faceKey,
   patrolMediaKeys,
   rawSelfieKey,
