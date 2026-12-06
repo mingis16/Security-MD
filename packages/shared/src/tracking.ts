@@ -437,6 +437,8 @@ export interface LiveSummary {
   serverTime: string;
   onDuty: number;
   late: number;
+  /** Phase 7: marked absent today (no clock-in by the absent time). */
+  absent: number;
   leftSite: number;
   trackingLost: number;
   expectedToday: number;

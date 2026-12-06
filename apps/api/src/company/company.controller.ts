@@ -31,6 +31,13 @@ export class CompanyController {
     return this.company.get(p);
   }
 
+  @Get("setup")
+  @Requires("company.read")
+  setup(@CurrentPrincipal() p: Principal) {
+    assertTenant(p);
+    return this.company.setup(p);
+  }
+
   @Put("profile")
   @Requires("company.write")
   profile(@CurrentPrincipal() p: Principal, @Body() body: unknown, @ReqCtx() ctx: RequestCtx) {

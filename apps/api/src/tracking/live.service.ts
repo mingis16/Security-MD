@@ -296,6 +296,7 @@ export class LiveService {
       const [counts] = await tx
         .select({
           expected: sql<number>`count(*)::int`,
+          absent: sql<number>`count(*) FILTER (WHERE ${asg.status} = 'no_show')::int`,
           done: sql<number>`coalesce(sum(${ps.completedCount}), 0)::int`,
           missed: sql<number>`coalesce(sum(${ps.missedCount}), 0)::int`,
         })
@@ -325,6 +326,7 @@ export class LiveService {
         serverTime: snap.serverTime,
         onDuty: pins.filter(({ g }) => g.clockedInAt && !g.clockedOutAt).length,
         late: pins.filter(({ pin }) => pin.reason === "late").length,
+        absent: counts?.absent ?? 0,
         leftSite: pins.filter(({ pin }) => pin.reason === "left_site").length,
         trackingLost: pins.filter(({ pin }) => pin.reason === "tracking_lost").length,
         expectedToday: counts?.expected ?? 0,

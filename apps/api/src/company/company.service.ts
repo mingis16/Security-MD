@@ -7,7 +7,7 @@ import {
   TenantSettings,
   WIZARD_STEP_SCHEMAS,
 } from "@guardops/shared";
-import { eq } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { AuditService, diff } from "../audit/audit.service.js";
 import type { RequestCtx, TenantPrincipal } from "../auth/principal.js";
@@ -261,4 +261,63 @@ export class CompanyService {
       );
     });
   }
+
+  /**
+   * The Home set-up checklist (spec §5.3), from the company's real data: sites, guards, a schedule for
+   * the next two weeks, a supervisor (or an invitation), and at least one guard phone activated.
+   */
+  setup(p: TenantPrincipal): Promise<CompanySetup> {
+    return this.tenantDb.run(p.tenantId, async (tx) => {
+      const now = new Date();
+      const one = async (q: Promise<{ n: number }[]>) => ((await q)[0]?.n ?? 0) > 0;
+      const n = sql<number>`count(*)::int`;
+      const [sites, staff, schedule, supervisors, invited, app] = await Promise.all([
+        one(tx.select({ n }).from(schema.sites).where(isNull(schema.sites.deletedAt))),
+        one(
+          tx
+            .select({ n })
+            .from(schema.users)
+            .where(and(eq(schema.users.role, "GUARD"), isNull(schema.users.deletedAt))),
+        ),
+        one(
+          tx
+            .select({ n })
+            .from(schema.shifts)
+            .where(
+              and(
+                gt(schema.shifts.endAt, now),
+                lt(schema.shifts.startAt, new Date(now.getTime() + 14 * 86_400_000)),
+              ),
+            ),
+        ),
+        one(
+          tx
+            .select({ n })
+            .from(schema.users)
+            .where(and(eq(schema.users.role, "SUPERVISOR"), isNull(schema.users.deletedAt))),
+        ),
+        one(
+          tx
+            .select({ n })
+            .from(schema.invitations)
+            .where(eq(schema.invitations.role, "SUPERVISOR")),
+        ),
+        one(
+          tx
+            .select({ n })
+            .from(schema.devices)
+            .where(sql`${schema.devices.publicKey} IS NOT NULL`),
+        ),
+      ]);
+      return { sites, staff, schedule, supervisors: supervisors || invited, app };
+    });
+  }
+}
+
+export interface CompanySetup {
+  sites: boolean;
+  staff: boolean;
+  schedule: boolean;
+  supervisors: boolean;
+  app: boolean;
 }

@@ -487,4 +487,32 @@ describe.skipIf(!dockerAvailable)("Phase 7 alerts API", () => {
     expect(r.body).toMatchObject({ cap: 1000, used: 1 });
     expect(r.body.month).toMatch(/^\d{4}-\d{2}$/);
   });
+
+  it("Home: the set-up checklist reads real data, and the live numbers count absent guards", async () => {
+    const r = await api.get(owner, "/v1/company/setup").expect(200);
+    // The demo company has sites, guards, a schedule, supervisors and activated phones.
+    expect(r.body).toEqual({
+      sites: true,
+      staff: true,
+      schedule: true,
+      supervisors: true,
+      app: true,
+    });
+
+    const before = (await api.get(owner, "/v1/live/summary").expect(200)).body.absent as number;
+    expect(typeof before).toBe("number");
+    // A shift starting today (the demo company runs on Freetown time = UTC) becomes a no-show.
+    const asg = await q(
+      `SELECT id FROM shift_assignments WHERE tenant_id = $1
+         AND status NOT IN ('cancelled','replaced','on_leave','no_show')
+         AND start_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
+         AND start_at < (date_trunc('day', now() AT TIME ZONE 'UTC') + interval '1 day') AT TIME ZONE 'UTC'
+       LIMIT 1`,
+      [tenantId],
+    );
+    expect(asg.rows).toHaveLength(1);
+    await q(`UPDATE shift_assignments SET status = 'no_show' WHERE id = $1`, [asg.rows[0].id]);
+    const after = (await api.get(owner, "/v1/live/summary").expect(200)).body.absent as number;
+    expect(after).toBe(before + 1);
+  });
 });
