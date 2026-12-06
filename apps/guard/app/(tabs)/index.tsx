@@ -1,4 +1,4 @@
-import { distanceToPolygonM, type GuardShiftCard } from "@guardops/shared";
+import { distanceToPolygonM, type GuardShiftCard, PHOTO_CONSENT_VERSION } from "@guardops/shared";
 import * as Battery from "expo-battery";
 import * as Linking from "expo-linking";
 import * as Location from "expo-location";
@@ -305,6 +305,23 @@ export default function HomeScreen() {
             icon={Radio}
             label={t("tracking.consentStart")}
             onPress={() => router.push("/tracking-consent")}
+          />
+        </View>
+      ) : null}
+
+      {today && (today.photoConsentVersion ?? 0) < PHOTO_CONSENT_VERSION ? (
+        <View
+          testID="photo-consent-card"
+          className="gap-3 rounded-xl border-2 border-status-warn-border bg-status-warn-bg p-4 dark:border-status-dark-warn-border dark:bg-status-dark-warn-bg"
+        >
+          <Text className="text-xl font-semibold leading-8 text-status-warn-fg dark:text-status-dark-warn-fg">
+            {t("photoConsent.needed")}
+          </Text>
+          <BigButton
+            status="warn"
+            icon={ScanFace}
+            label={t("tracking.consentStart")}
+            onPress={() => router.push("/photo-consent")}
           />
         </View>
       ) : null}
