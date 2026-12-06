@@ -21,7 +21,6 @@ import sharp from "sharp";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ENV, type Env } from "../src/config/env.js";
-import { type ConsolePushNotifier, PushNotifier } from "../src/notify/push.js";
 import { JobQueue, type MemoryJobQueue } from "../src/queue/job-queue.js";
 import { type MemoryStorage, Storage } from "../src/storage/storage.js";
 import { type Actor, client, dockerAvailable, type Stack, startStack } from "./support/harness.js";
@@ -88,7 +87,6 @@ describe.skipIf(!hasDocker)("Phase 3 end to end (real DB + Redis)", () => {
   const phone = new Phone();
   let storage: MemoryStorage;
   let queue: MemoryJobQueue;
-  let push: ConsolePushNotifier;
   let store: ObjectStore;
 
   const http = () => stack.http;
@@ -148,7 +146,6 @@ describe.skipIf(!hasDocker)("Phase 3 end to end (real DB + Redis)", () => {
     api = client(stack);
     storage = stack.app.get(Storage) as MemoryStorage;
     queue = stack.app.get(JobQueue) as MemoryJobQueue;
-    push = stack.app.get(PushNotifier) as ConsolePushNotifier;
     store = {
       get: (k) => storage.get(k),
       put: (k, b, t) => storage.put(k, b, t),
@@ -384,15 +381,30 @@ describe.skipIf(!hasDocker)("Phase 3 end to end (real DB + Redis)", () => {
     expect(r3.body.results[1]).toMatchObject({ status: "flagged", reasons: ["TIME_UNVERIFIED"] });
   });
 
-  it("SOS reaches managers (STUB push) and shows on the admin home list", async () => {
-    push.sent.length = 0;
+  it("SOS raises an alert, its first ladder step is queued at once, and it shows on the admin home list", async () => {
+    // Earlier tests pressed SOS too (time checks): close those first, as a supervisor would.
+    for (const old of (await api.get(owner, "/v1/alerts?kind=sos").expect(200)).body)
+      await api.send(owner, "post", `/v1/alerts/${old.id}/resolve`, { note: "test" }).expect(200);
+    queue.notify.length = 0;
     const e = phone.event({ type: "SOS" });
     await clock(phone, [phone.signed(e)]);
-    const msg = push.sent.find((m) => m.kind === "sos");
-    expect(msg?.userIds.length).toBeGreaterThan(0);
+    const alerts = await api.get(owner, "/v1/alerts?kind=sos").expect(200);
+    expect(alerts.body).toHaveLength(1);
+    expect(alerts.body[0]).toMatchObject({ kind: "sos", priority: "high", status: "open" });
+    // Phase 7: not a log line any more — the worker's notify queue runs the SOS ladder now.
+    expect(queue.notify).toEqual([
+      {
+        job: { type: "alert_now", tenantId: expect.any(String), alertId: alerts.body[0].id },
+        jobId: `sos-${alerts.body[0].id}`,
+      },
+    ]);
     const list = await api.get(owner, "/v1/attendance/sos").expect(200);
     expect(list.body[0]).toMatchObject({ id: e.id, guardName: "Mohamed Kamara" });
     expect(list.body[0].location[0]).toBeCloseTo(SITE[0], 4);
+    // A second press while the first is open joins it (no second ladder).
+    await clock(phone, [phone.signed(phone.event({ type: "SOS" }))]);
+    expect((await api.get(owner, "/v1/alerts?kind=sos").expect(200)).body).toHaveLength(1);
+    expect(queue.notify).toHaveLength(1);
   });
 
   it("strict mode: a live selfie is uploaded, checked by hash, stamped, and clock-out completes", async () => {

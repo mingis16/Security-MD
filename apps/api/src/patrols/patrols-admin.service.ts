@@ -1,7 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { schema, type Tx } from "@guardops/db";
 import {
-  type AlertView,
   maskToIssues,
   PATROL_MEDIA_KEEP_DAYS,
   type PatrolIssue,
@@ -15,8 +14,8 @@ import {
   patrolTimeline,
   soFarPercent,
 } from "@guardops/shared";
-import { and, asc, desc, eq, gt, isNull, lt, sql, type SQL } from "drizzle-orm";
-import type { RequestCtx, TenantPrincipal } from "../auth/principal.js";
+import { and, asc, desc, eq, gt, lt, sql, type SQL } from "drizzle-orm";
+import type { TenantPrincipal } from "../auth/principal.js";
 import { AuditService } from "../audit/audit.service.js";
 import { AppProblem } from "../common/problem.filter.js";
 import { Storage, tenantKey } from "../storage/storage.js";
@@ -25,7 +24,6 @@ import { TenantDb } from "../tenancy/tenant-db.service.js";
 
 const ps = schema.patrolStatus;
 const pl = schema.patrolLogs;
-const al = schema.alerts;
 const ISSUES_PAGE = 50;
 const LINK_SECONDS = 900;
 const EXPORT_MAX_ROWS = 20_000;
@@ -349,63 +347,5 @@ export class PatrolsAdminService {
         .join(",");
     });
     return [head.map(csvCell).join(","), ...lines].join("\n");
-  }
-
-  /** Patrol alerts (Phase 7 adds the escalation ladder). Open ones by default. */
-  async alerts(p: TenantPrincipal, open: boolean): Promise<AlertView[]> {
-    return this.tenantDb.run(p.tenantId, async (tx) => {
-      const ids = await this.scope.siteIds(tx, p);
-      const rows = await tx
-        .select({
-          id: al.id,
-          kind: al.kind,
-          priority: al.priority,
-          siteId: al.siteId,
-          siteName: schema.sites.name,
-          guardId: al.guardId,
-          guardName: schema.users.fullName,
-          assignmentId: al.assignmentId,
-          data: al.data,
-          createdAt: al.createdAt,
-          resolvedAt: al.resolvedAt,
-        })
-        .from(al)
-        .leftJoin(schema.sites, eq(schema.sites.id, al.siteId))
-        .leftJoin(schema.users, eq(schema.users.id, al.guardId))
-        .where(
-          and(open ? isNull(al.resolvedAt) : undefined, this.scope.siteCondition(al.siteId, ids)),
-        )
-        .orderBy(desc(al.createdAt))
-        .limit(200);
-      return rows.map((r) => ({
-        ...r,
-        createdAt: r.createdAt.toISOString(),
-        resolvedAt: r.resolvedAt?.toISOString() ?? null,
-      }));
-    });
-  }
-
-  async resolveAlert(p: TenantPrincipal, id: string, ctx: RequestCtx): Promise<{ ok: true }> {
-    await this.tenantDb.run(p.tenantId, async (tx) => {
-      const [a] = await tx.select().from(al).where(eq(al.id, id));
-      if (!a) throw new AppProblem("NOT_FOUND");
-      if (a.siteId) await this.scope.assertSite(tx, p, a.siteId);
-      else if ((await this.scope.siteIds(tx, p)) !== null) throw new AppProblem("NOT_FOUND");
-      if (a.resolvedAt) return;
-      await tx
-        .update(al)
-        .set({ resolvedAt: new Date(), resolvedBy: p.userId })
-        .where(and(eq(al.id, id), isNull(al.resolvedAt)));
-      await this.audit.record(tx, {
-        tenantId: p.tenantId,
-        actor: { type: "user", id: p.userId },
-        action: "alert.resolved",
-        targetType: "alert",
-        targetId: id,
-        data: { kind: a.kind },
-        ctx,
-      });
-    });
-    return { ok: true };
   }
 }

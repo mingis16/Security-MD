@@ -11,6 +11,7 @@ import {
   can,
   COOKIE_ACCESS,
   LIVE_EVENTS,
+  type LiveAlertsChanged,
   LIVE_SOCKET_KEY,
   type LiveDelta,
   liveRooms,
@@ -141,6 +142,19 @@ export class LiveHub implements OnApplicationBootstrap, OnApplicationShutdown {
         .to(liveRooms.site(tenantId, siteId))
         .emit(LIVE_EVENTS.guards, list);
     }
+  }
+
+  /** Phase 7: an alert changed (acknowledged, resolved, replaced) — open Alerts pages refresh. */
+  emitAlerts(tenantId: string, alertId: string, siteId: string | null, emergency = false): void {
+    if (!this.io) return;
+    const data: LiveAlertsChanged = {
+      alertIds: [alertId],
+      emergency,
+      at: new Date().toISOString(),
+    };
+    let to = this.io.to(liveRooms.tenant(tenantId));
+    if (siteId) to = to.to(liveRooms.site(tenantId, siteId));
+    to.emit(LIVE_EVENTS.alerts, data);
   }
 
   onApplicationShutdown(): void {

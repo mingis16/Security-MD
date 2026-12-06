@@ -43,7 +43,7 @@ import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { type ConsolePushNotifier, PushNotifier } from "../src/notify/push.js";
+import { PushNotifier, type QueuedPushNotifier } from "../src/notify/push.js";
 import { JobQueue, type MemoryJobQueue } from "../src/queue/job-queue.js";
 import { type MemoryStorage, Storage } from "../src/storage/storage.js";
 import { Actor, client, dockerAvailable, type Stack, startStack } from "./support/harness.js";
@@ -129,7 +129,7 @@ describe.skipIf(!hasDocker)("Phase 4 verification engine (real DB + Redis)", () 
   const g2 = { id: "", phone: new Phone(), assignmentId: "" };
   let storage: MemoryStorage;
   let queue: MemoryJobQueue;
-  let push: ConsolePushNotifier;
+  let push: QueuedPushNotifier;
   let store: ObjectStore;
   let tamperedId = "";
   let mockEventId = "";
@@ -245,7 +245,7 @@ describe.skipIf(!hasDocker)("Phase 4 verification engine (real DB + Redis)", () 
     api = client(stack);
     storage = stack.app.get(Storage) as MemoryStorage;
     queue = stack.app.get(JobQueue) as MemoryJobQueue;
-    push = stack.app.get(PushNotifier) as ConsolePushNotifier;
+    push = stack.app.get(PushNotifier) as QueuedPushNotifier;
     store = {
       get: (k) => storage.get(k),
       put: (k, b, t) => storage.put(k, b, t),
@@ -309,16 +309,22 @@ describe.skipIf(!hasDocker)("Phase 4 verification engine (real DB + Redis)", () 
     });
 
     it("fake GPS app → rejected, and the managers are alerted", async () => {
-      push.sent.length = 0;
       const e = evt({ location: { ...phone.at(SITE), mocked: true } });
       mockEventId = e.id;
       expect(await clock(phone, phone.signed(e))).toMatchObject({
         status: "rejected",
         reasons: ["MOCK_LOCATION"],
       });
-      const alert = push.sent.find((m) => m.kind === "fraud");
-      expect(alert?.data).toMatchObject({ guardId: g1.id, reason: "MOCK_LOCATION", siteId: siteA });
-      expect(alert?.userIds.length).toBeGreaterThan(0);
+      // Phase 7: a "fake GPS" alert with its own ladder (supervisors of the site, then managers).
+      const list = await api.get(owner, "/v1/alerts?kind=fake_gps").expect(200);
+      expect(list.body).toHaveLength(1);
+      expect(list.body[0]).toMatchObject({
+        kind: "fake_gps",
+        priority: "high",
+        guardId: g1.id,
+        siteId: siteA,
+        data: { source: "clock", count: 1 },
+      });
     });
 
     it("event signed by another phone → rejected", async () => {

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { Injectable, Logger } from "@nestjs/common";
-import { newId, patrolMediaKeys, schema, selfieKeys, type Tx } from "@guardops/db";
+import { newId, patrolMediaKeys, raiseFakeGps, schema, selfieKeys, type Tx } from "@guardops/db";
 import {
   bitsToSlots,
   CHECKPOINT_QR_PREFIX,
@@ -26,8 +26,7 @@ import {
   type VerificationReason,
 } from "@guardops/shared";
 import { and, asc, eq, gte, isNull, lte, sql } from "drizzle-orm";
-import { managersFor } from "../notify/managers.js";
-import { PushNotifier } from "../notify/push.js";
+import { siteOrHome } from "../notify/managers.js";
 import { JobQueue } from "../queue/job-queue.js";
 import { Storage } from "../storage/storage.js";
 
@@ -86,7 +85,6 @@ export class PatrolsService {
   constructor(
     private readonly storage: Storage,
     private readonly queue: JobQueue,
-    private readonly push: PushNotifier,
   ) {}
 
   /** Company → site → post settings in force for a shift (invalid combinations fall back to company). */
@@ -527,7 +525,8 @@ export class PatrolsService {
         sha256: patrol.photo.sha256,
       });
 
-    // ── a reported problem alerts the supervisors (spec §10.4) ──
+    // ── a reported problem alerts the supervisors (spec §10.4): the alert row starts the company's
+    // "patrol issue" ladder (high priority at once; low priority only if the company asked for it) ──
     if (counted && patrol.issues.length && row) {
       const high = patrol.issues.some((i) => HIGH_PRIORITY_ISSUES.has(i));
       await tx.insert(schema.alerts).values({
@@ -540,26 +539,20 @@ export class PatrolsService {
         assignmentId: row.assignmentId,
         data: { issues: patrol.issues, note: patrol.note ?? null, eventId: body.id },
       });
-      await this.push.send({
-        tenantId,
-        userIds: await managersFor(tx, guardId, row.siteId),
-        kind: "patrol_issue",
-        data: {
-          guardId,
-          siteId: row.siteId,
-          issues: patrol.issues.join(","),
-          priority: high ? "high" : "low",
-        },
-      });
     }
     if (reasons.has("MOCK_LOCATION")) {
       this.logger.warn({ tenantId, guardId, siteId }, "fake GPS detected on a patrol tick");
-      await this.push.send({
+      await raiseFakeGps(
+        tx,
         tenantId,
-        userIds: await managersFor(tx, guardId, siteId),
-        kind: "fraud",
-        data: { guardId, reason: "MOCK_LOCATION", siteId: siteId ?? "" },
-      });
+        {
+          guardId,
+          siteId: await siteOrHome(tx, guardId, siteId),
+          assignmentId: row?.assignmentId ?? null,
+          source: "patrol",
+        },
+        x.now,
+      );
     }
 
     return {

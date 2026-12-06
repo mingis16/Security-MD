@@ -5,12 +5,16 @@ import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fa
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { Logger } from "nestjs-pino";
 import { randomUUID } from "node:crypto";
+import { Readable } from "node:stream";
 import { AppModule } from "./app.module.js";
 import { loadEnv } from "./config/env.js";
 
 const REQUEST_ID_RE = /^[A-Za-z0-9._-]{8,128}$/;
 
+const WEBHOOK_BODY_LIMIT = 1_048_576;
+
 /** Builds the Nest app (shared by main.ts and the e2e tests). */
+
 export async function createApp(
   opts: { bufferLogs?: boolean } = {},
 ): Promise<NestFastifyApplication> {
@@ -65,6 +69,25 @@ export async function createApp(
     { parseAs: "buffer", bodyLimit: 5 * 1024 * 1024 },
     (_req, body, done) => done(null, body),
   );
+  // Webhooks (WhatsApp delivery reports) are signed over the exact bytes sent: keep a copy of the raw
+  // body for those routes only. Everything else uses the normal JSON parser untouched.
+  fastify.addHook("preParsing", async (req, _reply, payload) => {
+    if (!req.url.startsWith("/v1/webhooks/")) return payload;
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const c of payload as AsyncIterable<Buffer | string>) {
+      const b = typeof c === "string" ? Buffer.from(c) : c;
+      size += b.length;
+      if (size > WEBHOOK_BODY_LIMIT)
+        throw Object.assign(new Error("Body too large"), { statusCode: 413 });
+      chunks.push(b);
+    }
+    const raw = Buffer.concat(chunks);
+    (req as { rawBody?: Buffer }).rawBody = raw;
+    const copy = Readable.from([raw]) as Readable & { receivedEncodedLength?: number };
+    copy.receivedEncodedLength = raw.length;
+    return copy;
+  });
   fastify.addHook("onSend", async (req, reply) => {
     void reply.header("x-request-id", req.id);
   });

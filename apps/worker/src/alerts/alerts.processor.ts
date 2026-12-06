@@ -8,15 +8,14 @@ import {
   type Provider,
 } from "@nestjs/common";
 import {
-  auditSchedulerDay,
   type DueNotice,
   fallbackFor,
   type Outgoing,
   queueGuardPush,
   queueTestMessage,
   runAlertTick,
+  runSchedulerTick,
   tenantSettings,
-  tenantsWithAlertWork,
   withTenant,
 } from "@guardops/db";
 import { JOB_QUEUES, LIVE_SOCKET_KEY, NotifyJob } from "@guardops/shared";
@@ -112,38 +111,25 @@ export class AlertsProcessor extends WorkerHost {
   }
 
   async tick(now: Date) {
-    const tenants = await tenantsWithAlertWork(this.dbs.platform, now);
-    const day = now.toISOString().slice(0, 10);
-    if ((await this.rt.redis.set(auditKey(day), "1", "EX", 2 * 86400, "NX")) === "OK")
-      await auditSchedulerDay(this.dbs.platform, day, tenants.length);
-
-    const totals = { tenants: tenants.length, steps: 0, sent: 0, failed: 0, errors: 0 };
-    let i = 0;
-    const run = async () => {
-      while (i < tenants.length) {
-        const tenantId = tenants[i++]!;
-        try {
-          const r = await withTenant(this.dbs.app, tenantId, async (tx) =>
-            runAlertTick(
-              tx,
-              tenantId,
-              await tenantSettings(tx, tenantId),
-              this.rt.notifier.available,
-              now,
-            ),
-          );
-          totals.steps += r.steps;
-          this.rt.notifier.alertsChanged(tenantId, changed(r.notices));
-          const d = await this.rt.notifier.deliver(tenantId, r.outgoing);
-          totals.sent += d.sent;
-          totals.failed += d.failed;
-        } catch (err) {
-          totals.errors++;
-          this.logger.error({ tenantId, err: (err as Error).message }, "alert tick failed");
-        }
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(this.concurrency, tenants.length) }, run));
+    const n = this.rt.notifier;
+    const totals = await runSchedulerTick(
+      this.dbs.app,
+      this.dbs.platform,
+      n.available,
+      now,
+      async (tenantId, outgoing, notices) => {
+        n.alertsChanged(tenantId, changed(notices));
+        return n.deliver(tenantId, outgoing);
+      },
+      {
+        concurrency: this.concurrency,
+        // The cross-company read is audited once a day (spec §7), remembered in Redis.
+        audit: async (day) =>
+          (await this.rt.redis.set(auditKey(day), "1", "EX", 2 * 86400, "NX")) === "OK",
+        onError: (tenantId, err) =>
+          this.logger.error({ tenantId, err: err.message }, "alert tick failed"),
+      },
+    );
     if (totals.steps || totals.sent || totals.failed || totals.errors)
       this.logger.log(totals, "alert tick");
     return totals;

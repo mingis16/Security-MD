@@ -6,6 +6,8 @@ import {
   checkConflicts,
   type Conflict,
   localDateOf,
+  rankReplacements,
+  type ReplacementCandidate,
   ROSTER_HORIZON_DAYS,
   type RosterTemplateInput,
   type ShiftInput,
@@ -486,7 +488,7 @@ export class ScheduleService {
         endAt: endAt.toISOString(),
         isOpen: input.isOpen,
       });
-      if (input.isOpen) await this.announceOpen(p.tenantId, id);
+      if (input.isOpen) await this.announceOpen(tx, p.tenantId, id);
       return { id, startAt, endAt };
     });
   }
@@ -516,7 +518,7 @@ export class ScheduleService {
         })
         .where(eq(sh.id, id));
       await this.record(tx, p, ctx, "shift.updated", "shift", id, input);
-      if (input.isOpen && !s.isOpen) await this.announceOpen(p.tenantId, id);
+      if (input.isOpen && !s.isOpen) await this.announceOpen(tx, p.tenantId, id);
       return { id };
     });
   }
@@ -861,9 +863,140 @@ export class ScheduleService {
 
   // ── open shifts + the guard's own shifts (used by the guard app from Phase 3) ────────────────
 
-  private async announceOpen(tenantId: string, shiftId: string) {
-    // STUB until Phase 7: push to eligible guards. The guard app lists open shifts from the API.
-    await this.push.send({ tenantId, userIds: [], kind: "open_shift", data: { shiftId } });
+  /** Phase 7: the guards who could take it (no clash, enough rest, not too many hours) hear first. */
+  private async announceOpen(tx: Tx, tenantId: string, shiftId: string) {
+    const [s] = await tx.select().from(sh).where(eq(sh.id, shiftId));
+    if (!s) return;
+    const best = await this.candidatesInTx(tx, s, [], 50);
+    await this.push.send({
+      tenantId,
+      userIds: best.map((c) => c.guardId),
+      kind: "open_shift",
+      data: { shiftId },
+    });
+  }
+
+  /**
+   * Guards who could cover `s` (spec §12.2 "Send a replacement"; also open-shift pushes): active,
+   * not already on it, no clash, and no rest or hours problem. Nearest home site first; among close
+   * ones, the guard who worked less this week.
+   */
+  async candidatesInTx(
+    tx: Tx,
+    s: { id: string; siteId: string; startAt: Date; endAt: Date },
+    exclude: string[],
+    limit = 20,
+  ): Promise<ReplacementCandidate[]> {
+    const rules = await this.rules(tx);
+    const guards = await tx
+      .select({
+        id: schema.users.id,
+        name: schema.users.fullName,
+        badge: schema.users.badgeNumber,
+        distanceM: sql<number | null>`(SELECT ST_Distance(h.center::geography, t.center::geography)
+            FROM sites h, sites t WHERE h.id = ${schema.users.homeSiteId} AND t.id = ${s.siteId})`,
+      })
+      .from(schema.users)
+      .where(
+        and(
+          eq(schema.users.role, "GUARD"),
+          eq(schema.users.status, "active"),
+          isNull(schema.users.deletedAt),
+          exclude.length ? notInArray(schema.users.id, exclude) : undefined,
+          sql`NOT EXISTS (SELECT 1 FROM shift_assignments a WHERE a.shift_id = ${s.id}
+                AND a.guard_id = ${schema.users.id} AND a.status NOT IN ('cancelled', 'replaced'))`,
+        ),
+      );
+    if (!guards.length) return [];
+    const weekFrom = new Date(s.startAt.getTime() - 3.5 * DAY);
+    const weekTo = new Date(s.startAt.getTime() + 3.5 * DAY);
+    const booked = await tx
+      .select({ guardId: asg.guardId, startAt: asg.startAt, endAt: asg.endAt })
+      .from(asg)
+      .where(
+        and(
+          inArray(
+            asg.guardId,
+            guards.map((g) => g.id),
+          ),
+          notInArray(asg.status, [...INACTIVE]),
+          gt(asg.endAt, new Date(Math.min(weekFrom.getTime(), s.startAt.getTime() - 2 * DAY))),
+          lt(asg.startAt, new Date(Math.max(weekTo.getTime(), s.endAt.getTime() + 2 * DAY))),
+        ),
+      );
+    const byGuard = new Map<string, { startAt: Date; endAt: Date }[]>();
+    for (const b of booked) byGuard.set(b.guardId, [...(byGuard.get(b.guardId) ?? []), b]);
+    const out: ReplacementCandidate[] = [];
+    for (const g of guards) {
+      const mine = byGuard.get(g.id) ?? [];
+      const c = checkConflicts(s, mine, rules);
+      if (c.blocks.length) continue;
+      if (c.warnings.some((w) => w.code === "SHORT_REST" || w.code === "TOO_MANY_HOURS")) continue;
+      const hours = mine.reduce((sum, b) => {
+        const ms =
+          Math.min(b.endAt.getTime(), weekTo.getTime()) -
+          Math.max(b.startAt.getTime(), weekFrom.getTime());
+        return sum + Math.max(0, ms);
+      }, 0);
+      out.push({
+        guardId: g.id,
+        name: g.name,
+        badge: g.badge,
+        distanceM: g.distanceM === null ? null : Math.round(Number(g.distanceM)),
+        hoursThisWeek: Math.round((hours / 3_600_000) * 10) / 10,
+        warnings: c.warnings.map((w) => w.code),
+      });
+    }
+    return rankReplacements(out).slice(0, limit);
+  }
+
+  /**
+   * Puts `guardId` on the shift instead of the booking `oldAssignmentId` (late / absent guard). The new
+   * booking starts now if the shift already started, so they are not "late" for time already gone.
+   * Rest and hours limits are enforced (no override from here).
+   */
+  async replaceInTx(
+    tx: Tx,
+    p: TenantPrincipal,
+    oldAssignmentId: string,
+    guardId: string,
+    ctx: RequestCtx,
+  ): Promise<{ assignmentId: string; shiftId: string; siteName: string }> {
+    const [old] = await tx.select().from(asg).where(eq(asg.id, oldAssignmentId)).for("update");
+    if (!old) throw new AppProblem("NOT_FOUND");
+    if (["cancelled", "replaced", "completed", "on_duty"].includes(old.status))
+      throw new AppProblem("CONFLICT", "This guard is no longer missing from the shift");
+    if (old.guardId === guardId) throw fieldError(["guardId"], "Pick another guard");
+    const s = await this.loadShift(tx, p, old.shiftId, true);
+    const now = new Date();
+    if (s.endAt <= now) throw new AppProblem("CONFLICT", "This shift has ended");
+    const from = new Date(Math.max(s.startAt.getTime(), now.getTime()));
+    await tx.update(asg).set({ status: "replaced" }).where(eq(asg.id, oldAssignmentId));
+    const out = await this.assignInTx(tx, p, { ...s, startAt: from }, guardId, {
+      confirm: true,
+      source: "manual",
+      excludeAssignment: oldAssignmentId,
+      allowWarnings: false,
+    });
+    if (out.status !== "assigned") throw new AppProblem("CONFLICT");
+    const [site] = await tx
+      .select({ name: schema.sites.name })
+      .from(schema.sites)
+      .where(eq(schema.sites.id, s.siteId));
+    await this.record(tx, p, ctx, "shift.guard_replaced", "shift", s.id, {
+      oldAssignmentId,
+      oldGuardId: old.guardId,
+      guardId,
+      assignmentId: out.assignmentId,
+      from: from.toISOString(),
+    });
+    await this.push.send({
+      tenantId: p.tenantId,
+      userIds: [guardId],
+      kind: "replacement",
+      data: { shiftId: s.id, site: site?.name ?? "" },
+    });
+    return { assignmentId: out.assignmentId, shiftId: s.id, siteName: site?.name ?? "" };
   }
 
   openShiftsForGuard(p: TenantPrincipal) {

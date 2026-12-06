@@ -41,7 +41,6 @@ import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { type ConsolePushNotifier, PushNotifier } from "../src/notify/push.js";
 import { csvCell } from "../src/patrols/patrols-admin.service.js";
 import { JobQueue, type MemoryJobQueue } from "../src/queue/job-queue.js";
 import { type MemoryStorage, Storage } from "../src/storage/storage.js";
@@ -147,7 +146,6 @@ describe.skipIf(!hasDocker)("Phase 5 patrols (real DB + Redis)", () => {
   let cp2 = "";
   let storage: MemoryStorage;
   let queue: MemoryJobQueue;
-  let push: ConsolePushNotifier;
   const index = new MemoryDueIndex();
   /** Shift start (whole minute, ~97 minutes ago). Slot k is due at S + 15k; now is inside slot 6. */
   let S = 0;
@@ -262,7 +260,6 @@ describe.skipIf(!hasDocker)("Phase 5 patrols (real DB + Redis)", () => {
     api = client(stack);
     storage = stack.app.get(Storage) as MemoryStorage;
     queue = stack.app.get(JobQueue) as MemoryJobQueue;
-    push = stack.app.get(PushNotifier) as ConsolePushNotifier;
     ({ tenantId, owner } = await api.newCompany("Lion Patrols", "owner@lion.test"));
     // 15-minute rounds, no early window, 5 minutes' grace, alert after 2 missed in a row; notes on.
     await settings((s) => {
@@ -383,7 +380,6 @@ describe.skipIf(!hasDocker)("Phase 5 patrols (real DB + Redis)", () => {
 
   describe("missed patrols", () => {
     it("the worker marks every closed, unticked slot missed and alerts once", async () => {
-      push.sent.length = 0;
       const r = await processDuePatrols(stack.appDb, index, new Date());
       expect(r).toMatchObject({ checked: 1, missedSlots: 4, failed: 0 });
       expect(r.alerts).toHaveLength(1);
@@ -447,7 +443,6 @@ describe.skipIf(!hasDocker)("Phase 5 patrols (real DB + Redis)", () => {
       expect(link.body).toMatchObject({ method: "PUT", headers: { "content-type": "audio/mp4" } });
       await storage.put(patrolMediaKeys(tenantId, g1.id, voiceId).voice, voice, "audio/mp4");
 
-      push.sent.length = 0;
       const now = Date.now();
       const r = await send(
         g1.phone,
@@ -465,9 +460,15 @@ describe.skipIf(!hasDocker)("Phase 5 patrols (real DB + Redis)", () => {
       );
       expect(r.status).toBe("accepted");
 
-      const sent = push.sent.find((m) => m.kind === "patrol_issue");
-      expect(sent?.data).toMatchObject({ guardId: g1.id, siteId: siteA, priority: "high" });
-      expect(sent?.userIds.length).toBeGreaterThan(0);
+      // Phase 7: the alert row starts the "patrol issue" ladder (the worker tells the supervisors).
+      const issues = await api.get(owner, "/v1/alerts?kind=patrol_issue").expect(200);
+      expect(issues.body[0]).toMatchObject({
+        guardId: g1.id,
+        siteId: siteA,
+        priority: "high",
+        status: "open",
+        stepsTotal: 1,
+      });
       expect(queue.patrolPhotos.at(-1)).toMatchObject({ photoId, guardId: g1.id });
 
       const [log] = await withTenant(stack.appDb, tenantId, (tx) =>

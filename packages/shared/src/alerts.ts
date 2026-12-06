@@ -420,7 +420,10 @@ export interface AlertDetail extends AlertListItem {
 }
 
 export const AlertListQuery = z.object({
-  status: z.enum(["open", "acknowledged", "resolved", "active"]).optional(),
+  /** active = open + acknowledged (default); all = everything. */
+  status: z.enum(["open", "acknowledged", "resolved", "active", "all"]).optional(),
+  /** Older admin pages: open=1 → active, open=0 → all. */
+  open: z.enum(["1", "0"]).optional(),
   kind: AlertKind.optional(),
   siteId: z.uuid().optional(),
   before: z.iso.datetime({ offset: true }).optional(),
@@ -577,3 +580,25 @@ export function renderGuardPush(
  */
 export const whatsappMessageKey = (providerId: string) => `guardops:wa:${providerId}`;
 export const WHATSAPP_KEY_TTL_S = 7 * 24 * 3600;
+
+/**
+ * Which channels can be used, from the provider settings. A console provider (prints to the log)
+ * counts in development and test, never in production. Browser alerts need the VAPID keys.
+ */
+export function channelAvailability(c: {
+  production: boolean;
+  push: "console" | "expo";
+  whatsapp: "console" | "cloud";
+  sms: "console";
+  email: "console" | "smtp";
+  vapid: boolean;
+}): ChannelAvailability {
+  const ok = (real: boolean) => real || !c.production;
+  return {
+    push: ok(c.push !== "console"),
+    webpush: c.vapid,
+    whatsapp: ok(c.whatsapp !== "console"),
+    sms: ok(false), // STUB until an SMS company is chosen
+    email: ok(c.email !== "console"),
+  };
+}

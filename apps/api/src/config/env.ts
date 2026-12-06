@@ -49,6 +49,18 @@ export const EnvSchema = z
     SMTP_PORT: z.coerce.number().int().positive().default(1025),
     SMTP_FROM: z.string().default("GuardOps <no-reply@guardops.local>"),
 
+    // ── Alert messages (Phase 7; the worker sends — the API only needs to know what is set up) ─────
+    PUSH_PROVIDER: z.enum(["console", "expo"]).default("console"),
+    WHATSAPP_PROVIDER: z.enum(["console", "cloud"]).default("console"),
+    /** STUB: no SMS company chosen yet (founder to-do). */
+    SMS_PROVIDER: z.enum(["console"]).default("console"),
+    /** Browser alerts: the public half of the VAPID pair (the worker holds the private half). */
+    VAPID_PUBLIC_KEY: z.string().optional(),
+    /** Meta app secret: checks the X-Hub-Signature-256 of WhatsApp delivery reports. SECRET. */
+    WHATSAPP_APP_SECRET: z.string().optional(),
+    /** Any random string; typed into Meta's webhook settings once. */
+    WHATSAPP_VERIFY_TOKEN: z.string().optional(),
+
     // ── Object storage (S3-compatible: MinIO locally) ─────────────────────
     /**
      * s3 = MinIO/S3/R2; memory = in-process (tests and a bare local checkout); none = uploads switched off.
@@ -150,6 +162,13 @@ export const EnvSchema = z
         code: "custom",
         path: ["STORAGE_PROVIDER"],
         message: "memory is for tests only",
+      });
+    }
+    if (env.WHATSAPP_PROVIDER === "cloud" && !env.WHATSAPP_APP_SECRET) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["WHATSAPP_APP_SECRET"],
+        message: "is required when WHATSAPP_PROVIDER=cloud (delivery reports are signed)",
       });
     }
     if (env.MAIL_PROVIDER === "smtp" && !env.SMTP_HOST) {

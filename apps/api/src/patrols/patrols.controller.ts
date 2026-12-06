@@ -1,20 +1,15 @@
-import { Controller, Get, Header, HttpCode, Param, Post, Query } from "@nestjs/common";
+import { Controller, Get, Header, Param, Query } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { PatrolIssuesQuery, PatrolRangeQuery, PatrolSummaryQuery } from "@guardops/shared";
-import { z } from "zod";
 import {
   assertTenant,
   CurrentPrincipal,
   ForKind,
   type Principal,
-  ReqCtx,
-  type RequestCtx,
   Requires,
 } from "../auth/principal.js";
 import { Id } from "../common/validation.js";
 import { PatrolsAdminService } from "./patrols-admin.service.js";
-
-const AlertsQuery = z.object({ open: z.enum(["1", "0"]).default("1") });
 
 /** Patrol pages in the admin app (spec §10.6). Owners, admins, ops managers and supervisors. */
 @ApiTags("patrols")
@@ -60,20 +55,5 @@ export class PatrolsController {
   exportCsv(@CurrentPrincipal() p: Principal, @Query() q: unknown) {
     assertTenant(p);
     return this.patrols.exportCsv(p, PatrolRangeQuery.parse(q));
-  }
-
-  @Get("alerts")
-  @Requires("live.view")
-  alerts(@CurrentPrincipal() p: Principal, @Query() q: unknown) {
-    assertTenant(p);
-    return this.patrols.alerts(p, AlertsQuery.parse(q).open === "1");
-  }
-
-  @Post("alerts/:id/resolve")
-  @HttpCode(200)
-  @Requires("alerts.manage")
-  resolve(@CurrentPrincipal() p: Principal, @Param("id") id: string, @ReqCtx() ctx: RequestCtx) {
-    assertTenant(p);
-    return this.patrols.resolveAlert(p, Id.parse(id), ctx);
   }
 }

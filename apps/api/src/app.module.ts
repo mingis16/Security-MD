@@ -1,6 +1,14 @@
 import { Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { LoggerModule } from "nestjs-pino";
+import {
+  AlertsController,
+  MyNotificationsController,
+  WhatsAppWebhookController,
+} from "./alerts/alerts.controller.js";
+import { AlertsService } from "./alerts/alerts.service.js";
+import { NotificationsService } from "./alerts/notifications.service.js";
+import { WhatsAppWebhookService } from "./alerts/whatsapp-webhook.service.js";
 import { AppVersionGuard } from "./attendance/app-version.guard.js";
 import {
   AppConfigController,
@@ -52,7 +60,7 @@ import {
 } from "./users/users.controller.js";
 import { UsersService } from "./users/users.service.js";
 import { Geocoder, NoGeocoder, NominatimGeocoder } from "./geo/geocoder.js";
-import { ConsolePushNotifier, PushNotifier } from "./notify/push.js";
+import { PushNotifier, QueuedPushNotifier } from "./notify/push.js";
 import { BullJobQueue, JobQueue, MemoryJobQueue } from "./queue/job-queue.js";
 import {
   AssignmentsController,
@@ -88,6 +96,8 @@ import { TrackingService } from "./tracking/tracking.service.js";
  * roster (schedule/), plus file storage, the job queue, address search and push (STUB until Phase 7).
  * Phase 3 adds attendance/: clock in/out + SOS from the guard app, time anchors, selfies, force update.
  * Phase 5 adds patrols/. Phase 6 adds tracking/: location batches, the live map WebSocket, Today.
+ * Phase 7 adds alerts/: the Alerts page, people's alert settings, browser alerts, the WhatsApp webhook;
+ * pushes go to the worker's notify queue.
  * Feature folders: auth/ tenancy/ company/ users/ audit/ platform/ mail/ sites/ staff/ schedule/.
  */
 @Module({
@@ -156,6 +166,9 @@ import { TrackingService } from "./tracking/tracking.service.js";
     MeTrackingController,
     LiveController,
     AppConfigController,
+    AlertsController,
+    MyNotificationsController,
+    WhatsAppWebhookController,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ProblemFilter },
@@ -184,7 +197,11 @@ import { TrackingService } from "./tracking/tracking.service.js";
       useFactory: (env: Env) =>
         env.GEOCODER === "nominatim" ? new NominatimGeocoder(env) : new NoGeocoder(),
     },
-    { provide: PushNotifier, useClass: ConsolePushNotifier },
+    {
+      provide: PushNotifier,
+      inject: [JobQueue],
+      useFactory: (queue: JobQueue) => new QueuedPushNotifier(queue),
+    },
     {
       provide: IntegrityVerifier,
       inject: [ENV],
@@ -227,6 +244,9 @@ import { TrackingService } from "./tracking/tracking.service.js";
     PatrolsAdminService,
     ReviewService,
     IntegrityService,
+    AlertsService,
+    NotificationsService,
+    WhatsAppWebhookService,
   ],
 })
 export class AppModule {}

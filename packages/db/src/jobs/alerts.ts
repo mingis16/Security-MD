@@ -42,7 +42,7 @@ import {
 } from "@guardops/shared";
 import { and, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import type { z } from "zod";
-import { type Db, newId, type Tx } from "../client";
+import { type Db, newId, type Tx, withTenant } from "../client";
 import {
   alerts,
   devices,
@@ -1166,4 +1166,203 @@ export async function recordDelivery(
     if (status === "failed") failed.push(r.id);
   }
   return failed;
+}
+
+// ── raised by the API (guard app events) ────────────────────────────────────────────────────────
+
+const SOS_MERGE_MS = 15 * MIN;
+
+/**
+ * The guard pressed SOS. A second press within 15 minutes while the first is still open joins it
+ * (timeline "pressed_again") instead of starting a second ladder. The caller then queues an
+ * immediate run of the ladder (notify job "alert_now") so the first step does not wait a minute.
+ */
+export async function raiseSos(
+  tx: Tx,
+  tenantId: string,
+  s: { guardId: string; siteId: string | null; assignmentId: string | null; eventId: string },
+  now: Date,
+): Promise<{ alertId: string; created: boolean }> {
+  const [open] = await tx
+    .select({ id: alerts.id })
+    .from(alerts)
+    .where(
+      and(
+        eq(alerts.guardId, s.guardId),
+        eq(alerts.kind, "sos"),
+        sql`${alerts.status} <> 'resolved'`,
+        gte(alerts.createdAt, new Date(now.getTime() - SOS_MERGE_MS)),
+      ),
+    )
+    .limit(1);
+  if (open) {
+    await tx
+      .update(alerts)
+      .set({ timeline: appendTimeline(entry("pressed_again", now, { note: s.eventId })) })
+      .where(eq(alerts.id, open.id));
+    return { alertId: open.id, created: false };
+  }
+  const id = newId();
+  await tx.insert(alerts).values({
+    id,
+    tenantId,
+    createdAt: now,
+    nextStepAt: now,
+    kind: "sos",
+    priority: "high",
+    siteId: s.siteId,
+    guardId: s.guardId,
+    assignmentId: s.assignmentId,
+    data: { eventId: s.eventId },
+    timeline: [entry("raised", now)],
+  });
+  return { alertId: id, created: true };
+}
+
+/** A fake GPS app was seen: one open alert per guard and shift; more sightings join it. */
+export async function raiseFakeGps(
+  tx: Tx,
+  tenantId: string,
+  s: { guardId: string; siteId: string | null; assignmentId: string | null; source: string },
+  now: Date,
+): Promise<{ alertId: string; created: boolean }> {
+  const [open] = await tx
+    .select({ id: alerts.id })
+    .from(alerts)
+    .where(
+      and(
+        eq(alerts.guardId, s.guardId),
+        eq(alerts.kind, "fake_gps"),
+        sql`${alerts.status} <> 'resolved'`,
+        s.assignmentId
+          ? eq(alerts.assignmentId, s.assignmentId)
+          : gte(alerts.createdAt, new Date(now.getTime() - 12 * 3600_000)),
+      ),
+    )
+    .limit(1);
+  if (open) {
+    await tx
+      .update(alerts)
+      .set({
+        timeline: appendTimeline(entry("seen_again", now, { note: s.source })),
+        data: sql`jsonb_set(${alerts.data}, '{count}', to_jsonb(coalesce((${alerts.data}->>'count')::int, 1) + 1))`,
+      })
+      .where(eq(alerts.id, open.id));
+    return { alertId: open.id, created: false };
+  }
+  const id = newId();
+  await tx.insert(alerts).values({
+    id,
+    tenantId,
+    createdAt: now,
+    nextStepAt: now,
+    kind: "fake_gps",
+    priority: "high",
+    siteId: s.siteId,
+    guardId: s.guardId,
+    assignmentId: s.assignmentId,
+    data: { source: s.source, count: 1 },
+    timeline: [entry("raised", now)],
+  });
+  return { alertId: id, created: true };
+}
+
+/** For the guard app: the guard's latest SOS in the last 12 h and whether someone has seen it. */
+export async function guardSosState(
+  tx: Tx,
+  guardId: string,
+  now: Date,
+): Promise<{
+  alertId: string;
+  at: string;
+  acknowledgedAt: string | null;
+  acknowledgedByName: string | null;
+} | null> {
+  const [a] = await tx
+    .select({
+      id: alerts.id,
+      at: alerts.createdAt,
+      ackAt: alerts.acknowledgedAt,
+      ackBy: users.fullName,
+      status: alerts.status,
+      resolvedAt: alerts.resolvedAt,
+    })
+    .from(alerts)
+    .leftJoin(users, eq(users.id, alerts.acknowledgedBy))
+    .where(
+      and(
+        eq(alerts.guardId, guardId),
+        eq(alerts.kind, "sos"),
+        gte(alerts.createdAt, new Date(now.getTime() - 12 * 3600_000)),
+      ),
+    )
+    .orderBy(sql`${alerts.createdAt} DESC`)
+    .limit(1);
+  // Once resolved, the card goes away after an hour.
+  if (!a || (a.resolvedAt && now.getTime() - a.resolvedAt.getTime() > 3600_000)) return null;
+  return {
+    alertId: a.id,
+    at: a.at.toISOString(),
+    acknowledgedAt: (a.ackAt ?? a.resolvedAt)?.toISOString() ?? null,
+    acknowledgedByName: a.ackAt ? a.ackBy : null,
+  };
+}
+
+// ── the whole minute tick (used by the worker and by the simulator) ─────────────────────────────
+
+export interface TickTotals {
+  tenants: number;
+  steps: number;
+  sent: number;
+  failed: number;
+  errors: number;
+}
+
+/**
+ * One scheduler tick over every company with work: detect → step → queue (one transaction per
+ * company), then `deliver` sends what was queued after commit. `audit` decides whether today's
+ * cross-company read still needs its audit row (the worker remembers that in Redis).
+ */
+export async function runSchedulerTick(
+  appDb: Db,
+  platformDb: Db,
+  available: ChannelAvailability,
+  now: Date,
+  deliver: (
+    tenantId: string,
+    outgoing: Outgoing[],
+    notices: DueNotice[],
+  ) => Promise<{ sent: number; failed: number }>,
+  opts: {
+    concurrency?: number;
+    audit?: (day: string) => Promise<boolean>;
+    onError?: (tenantId: string, err: Error) => void;
+  } = {},
+): Promise<TickTotals> {
+  const ids = await tenantsWithAlertWork(platformDb, now);
+  const day = now.toISOString().slice(0, 10);
+  if (opts.audit && (await opts.audit(day))) await auditSchedulerDay(platformDb, day, ids.length);
+  const totals: TickTotals = { tenants: ids.length, steps: 0, sent: 0, failed: 0, errors: 0 };
+  let i = 0;
+  const run = async () => {
+    while (i < ids.length) {
+      const tenantId = ids[i++]!;
+      try {
+        const r = await withTenant(appDb, tenantId, async (tx) =>
+          runAlertTick(tx, tenantId, await tenantSettings(tx, tenantId), available, now),
+        );
+        totals.steps += r.steps;
+        const d = await deliver(tenantId, r.outgoing, r.notices);
+        totals.sent += d.sent;
+        totals.failed += d.failed;
+      } catch (err) {
+        totals.errors++;
+        opts.onError?.(tenantId, err as Error);
+      }
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(Math.max(1, opts.concurrency ?? 4), ids.length) }, run),
+  );
+  return totals;
 }

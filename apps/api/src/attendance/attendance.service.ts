@@ -1,6 +1,18 @@
 import { createHash, randomInt } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import { faceKey, newId, patrolMediaKeys, schema, selfieKeys, type Tx } from "@guardops/db";
+import {
+  closeAlerts,
+  faceKey,
+  guardSosState,
+  newId,
+  patrolMediaKeys,
+  raiseFakeGps,
+  raiseSos,
+  schema,
+  selfieKeys,
+  type Tx,
+  wellnessAnswered,
+} from "@guardops/db";
 import {
   CHECKPOINT_QR_PREFIX,
   type ClockBatchRequest,
@@ -29,8 +41,7 @@ import type { RequestCtx, TenantPrincipal } from "../auth/principal.js";
 import { AuditService } from "../audit/audit.service.js";
 import { AppProblem } from "../common/problem.filter.js";
 import { ENV, type Env } from "../config/env.js";
-import { managersFor, siteOrHome } from "../notify/managers.js";
-import { PushNotifier } from "../notify/push.js";
+import { siteOrHome } from "../notify/managers.js";
 import { JobQueue } from "../queue/job-queue.js";
 import { Storage, tenantKey } from "../storage/storage.js";
 import { SiteScope } from "../tenancy/site-scope.service.js";
@@ -66,7 +77,6 @@ export class AttendanceService {
     private readonly tenantDb: TenantDb,
     private readonly storage: Storage,
     private readonly queue: JobQueue,
-    private readonly push: PushNotifier,
     private readonly scope: SiteScope,
     private readonly corrections: CorrectionsService,
     private readonly patrols: PatrolsService,
@@ -165,10 +175,16 @@ export class AttendanceService {
 
     const results: EventResult[] = [];
     for (const signed of batch.events) {
+      // Jobs the event asks for, queued only after its transaction committed (the worker must see it).
+      const after: (() => Promise<void>)[] = [];
       try {
         results.push(
-          await this.ingestOne(p, signed, { now, batch, company, sessionDeviceId, anchors }),
+          await this.ingestOne(p, signed, { now, batch, company, sessionDeviceId, anchors, after }),
         );
+        for (const job of after)
+          await job().catch((err: unknown) =>
+            this.logger.error({ err, tenantId: p.tenantId }, "follow-up job not queued"),
+          );
       } catch (err) {
         // One bad event must not block the rest of the queue; the phone retries it later.
         this.logger.error({ err, tenantId: p.tenantId }, "attendance event failed");
@@ -187,6 +203,7 @@ export class AttendanceService {
       company: Company;
       sessionDeviceId: string;
       anchors: Map<string, TimeAnchor>;
+      after: (() => Promise<void>)[];
     },
   ): Promise<EventResult> {
     let body: GuardEventPayloadT;
@@ -479,11 +496,46 @@ export class AttendanceService {
       // reviews + corrections), never from one event on its own.
       if (shift && isClock)
         await this.corrections.recompute(tx, shift.assignmentId, company.settings);
-      if (reasons.has("MOCK_LOCATION")) await this.notifyMockLocation(tx, p, shift?.siteId ?? null);
+      // Phase 7: a clock-in ends "late" / "absent" (and their ladders) at once.
+      if (shift && body.type === "CLOCK_IN" && verdict.decision !== "rejected")
+        await closeAlerts(
+          tx,
+          { assignmentId: shift.assignmentId, kinds: ["late", "absent"] },
+          now,
+          "clocked_in",
+        );
+      if (shift && body.type === "CLOCK_OUT" && verdict.decision !== "rejected")
+        await closeAlerts(
+          tx,
+          { assignmentId: shift.assignmentId, kinds: ["wellness_missed"] },
+          now,
+          "clocked_out",
+        );
+      if (body.type === "WELLNESS_ACK" && shift && verdict.decision !== "rejected")
+        await wellnessAnswered(tx, shift.assignmentId, trusted.time, now);
+      if (reasons.has("MOCK_LOCATION")) await this.raiseMockLocation(tx, p, shift);
       if (selfieKey) await this.queue.enqueueSelfieStamp(p.tenantId, body.id);
       if (body.type === "SOS") {
         // Safety first: an SOS always reaches people, even if its checks failed (they're recorded).
-        await this.notifySos(tx, p, shift?.siteId ?? null);
+        const sos = await raiseSos(
+          tx,
+          p.tenantId,
+          {
+            guardId: p.userId,
+            siteId: await this.siteOrHome(tx, p, shift?.siteId ?? null),
+            assignmentId: shift?.assignmentId ?? null,
+            eventId: body.id,
+          },
+          now,
+        );
+        // The ladder's first step runs at once (not at the next minute tick).
+        if (sos.created)
+          c.after.push(() =>
+            this.queue.enqueueNotify(
+              { type: "alert_now", tenantId: p.tenantId, alertId: sos.alertId },
+              `sos-${sos.alertId}`,
+            ),
+          );
         // The map shows the guard red at once (spec §12.2).
         if (shift)
           this.tracking.emit(p.tenantId, [
@@ -550,41 +602,31 @@ export class AttendanceService {
     return { result: "valid", checkpointId: cp.id };
   }
 
-  /** A fake GPS app was used (spec §9.2): block (done by the verdict), log, and tell the supervisors. */
-  private async notifyMockLocation(tx: Tx, p: TenantPrincipal, siteId: string | null) {
-    this.logger.warn({ tenantId: p.tenantId, guardId: p.userId, siteId }, "fake GPS detected");
-    const ids = await this.managersFor(tx, p, siteId);
-    await this.push.send({
-      tenantId: p.tenantId,
-      userIds: ids,
-      kind: "fraud",
-      data: { guardId: p.userId, reason: "MOCK_LOCATION", siteId: siteId ?? "" },
-    });
-  }
-
-  /** STUB delivery (console push) until Phase 7 alerts/SMS; the event itself is stored for the admin home. */
-  private async notifySos(tx: Tx, p: TenantPrincipal, siteId: string | null) {
-    const [guard] = await tx
-      .select({ fullName: schema.users.fullName })
-      .from(schema.users)
-      .where(eq(schema.users.id, p.userId));
-    const ids = await this.managersFor(tx, p, siteId);
-    const site = await this.siteOrHome(tx, p, siteId);
-    await this.push.send({
-      tenantId: p.tenantId,
-      userIds: ids,
-      kind: "sos",
-      data: { guardId: p.userId, guardName: guard?.fullName ?? "", siteId: site ?? "" },
-    });
+  /** A fake GPS app was used (spec §9.2): block (done by the verdict), log, and raise an alert. */
+  private async raiseMockLocation(
+    tx: Tx,
+    p: TenantPrincipal,
+    shift: { assignmentId: string; siteId: string } | null,
+  ) {
+    this.logger.warn(
+      { tenantId: p.tenantId, guardId: p.userId, siteId: shift?.siteId ?? null },
+      "fake GPS detected",
+    );
+    await raiseFakeGps(
+      tx,
+      p.tenantId,
+      {
+        guardId: p.userId,
+        siteId: await this.siteOrHome(tx, p, shift?.siteId ?? null),
+        assignmentId: shift?.assignmentId ?? null,
+        source: "clock",
+      },
+      new Date(),
+    );
   }
 
   private siteOrHome(tx: Tx, p: TenantPrincipal, siteId: string | null) {
     return siteOrHome(tx, p.userId, siteId);
-  }
-
-  /** Owners, admins, ops managers, plus the supervisors of the site (or the guard's home site). */
-  private managersFor(tx: Tx, p: TenantPrincipal, siteId: string | null) {
-    return managersFor(tx, p.userId, siteId);
   }
 
   // ── selfie upload ───────────────────────────────────────────────────────────────────────────────
@@ -767,7 +809,31 @@ export class AttendanceService {
           ),
         )
         .limit(1);
-      return { company, guard, rows, clocks, patrols, consentVersion, lostRecently: !!lost };
+      const [presence] = await tx
+        .select({
+          assignmentId: schema.shiftPresence.assignmentId,
+          lastAt: sql<Date>`coalesce(${schema.shiftPresence.wellnessLastAt}, ${schema.shiftPresence.clockedInAt})`,
+        })
+        .from(schema.shiftPresence)
+        .where(
+          and(
+            eq(schema.shiftPresence.guardId, p.userId),
+            isNull(schema.shiftPresence.clockedOutAt),
+          ),
+        )
+        .limit(1);
+      const sos = await guardSosState(tx, p.userId, now);
+      return {
+        company,
+        guard,
+        rows,
+        clocks,
+        patrols,
+        consentVersion,
+        lostRecently: !!lost,
+        presence: presence ?? null,
+        sos,
+      };
     });
 
     const { company, rows, clocks, patrols } = data;
@@ -834,6 +900,16 @@ export class AttendanceService {
         consentVersion: data.consentVersion,
         lostRecently: data.lostRecently,
       },
+      // Phase 7: "Are you safe?" checks while on duty (only when the company turned them on).
+      wellness:
+        company.settings.alerts.wellness.enabled && data.presence
+          ? {
+              everyMinutes: company.settings.alerts.wellness.everyMinutes,
+              answerMinutes: company.settings.alerts.wellness.answerMinutes,
+              lastAt: data.presence.lastAt ? new Date(data.presence.lastAt).toISOString() : null,
+            }
+          : null,
+      sos: data.sos,
     };
   }
 
