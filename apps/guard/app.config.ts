@@ -9,6 +9,13 @@ const VERSION = "1.0.0";
  */
 const EAS_PROJECT_ID: string | undefined = process.env.EAS_PROJECT_ID || undefined;
 
+/**
+ * Firebase file for phone pushes (Phase 7, RUNBOOK "Alerts and messages"). Not committed: set
+ * GOOGLE_SERVICES_JSON to its path (e.g. ./google-services.json locally, or an EAS "file" secret).
+ * Without it the build works, but guards get no pushes.
+ */
+const GOOGLE_SERVICES_FILE: string | undefined = process.env.GOOGLE_SERVICES_JSON || undefined;
+
 const config: ExpoConfig = {
   name: APP_NAME,
   slug: "guardops-guard",
@@ -24,6 +31,7 @@ const config: ExpoConfig = {
     // Shift tracking (Phase 6) runs as a location foreground service started while the app is open,
     // which needs only "while using the app" location — never "Allow all the time" (D-061).
     blockedPermissions: ["android.permission.ACCESS_BACKGROUND_LOCATION"],
+    ...(GOOGLE_SERVICES_FILE && { googleServicesFile: GOOGLE_SERVICES_FILE }),
   },
   ios: {
     bundleIdentifier: "app.guardops.guard",

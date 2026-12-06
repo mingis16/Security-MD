@@ -2,12 +2,60 @@
 
 **Where the code lives:** `C:\Users\USER\Projects\Security-MD` (moved 2026-12-02 after Windows wiped the old folder under `INetCache` — see DECISIONS D-020). GitHub: `mingis16/Security-MD`.
 
-**Current phase:** 6 · Live tracking — **built on branch `phase-6` (from `phase-5`), awaiting founder review.** The founder approved the Phase 6 plan and its defaults on 2026-12-06 (DECISIONS D-061 … D-073): uploads every 2 minutes and at once on leaving the site, presence checks built but off, the on-phone "outside your site" warning, and a Today page.
-**Next phase:** 7 · Alerts, escalations, notifications. **Do not start without explicit OK.**
+**Current phase:** 7 · Alerts, escalations, notifications — **built on branch `phase-7` (from `phase-6`), awaiting founder review.** The founder approved the Phase 7 plan on 2026-12-06 with these choices (DECISIONS D-074 … D-085): SMS company decided later (console STUB), a 1,000-message monthly allowance where SOS always sends, and free browser alerts.
+**Next phase:** 8 · Payroll, client portal, My Pay. **Do not start without explicit OK.**
 
-**Branches:** `phase-1` is merged into `main`. `phase-2` … `phase-5` wait for review; `phase-6` builds on them.
+**Branches:** `phase-1` is merged into `main`. `phase-2` … `phase-6` wait for review; `phase-7` builds on them.
 
-**Founder to-do:** (1) Phase 0 UI-kit approval and the ⚠️ items D-012 … D-016 are still outstanding. (2) Phase 2 checklist further down. (3) **Phase 3:** make the free Expo account, do the first EAS build (RUNBOOK §2), run the 5-guard session (docs/UX_TEST.md), and get a Krio speaker to review `apps/guard/messages/kri.json` (now with the tracking and battery-guide words too). (4) **Phase 4:** the checklist below; when ready, set up Google Play Integrity (RUNBOOK "Phone safety check", ~20 minutes, free). (5) **Phase 5:** the checklist below. (6) **Phase 6:** the checklist below. The app gained shift tracking (new native parts), so it needs a **new build** before the real-phone steps; measure the battery on a real 12-hour shift. (7) **Phase 9 reminder:** NFC checkpoints were postponed at your request (D-050). Bring them back up when Phase 9 starts.
+**Founder to-do:** (1) Phase 0 UI-kit approval and the ⚠️ items D-012 … D-016 are still outstanding. (2) Phase 2 checklist further down. (3) **Phase 3:** make the free Expo account, do the first EAS build (RUNBOOK §2), run the 5-guard session (docs/UX_TEST.md), and get a Krio speaker to review `apps/guard/messages/kri.json` (now also with the SOS and "Are you safe?" words). (4) **Phase 4:** the checklist below; when ready, set up Google Play Integrity (RUNBOOK "Phone safety check", ~20 minutes, free). (5) **Phases 5 and 6:** the checklists below; measure the battery on a real 12-hour shift. (6) **Phase 7:** the checklist below; **choose an SMS company** (D-079); when ready set up WhatsApp, Firebase push and browser-alert keys (RUNBOOK "Alerts and messages"). The app needs a **new build** for pushes. (7) **Phase 9 reminder:** NFC checkpoints were postponed at your request (D-050). Bring them back up when Phase 9 starts.
+
+---
+
+## Phase 7 — built
+
+**"Done when" (SPEC §18):** "Simulator triggers late/absent/missed-patrol/SOS; escalations fire exactly once per step." ✅
+
+- **Ladders test** (`apps/api/test/simulator-ladders.int.test.ts`, also `pnpm simulate ladders`): on the demo company, four simulated guards — one late, one absent, one missing patrols, one pressing SOS — run through a fast-forwarded 2 hours with a supervisor and an ops manager. Each ladder step reaches each person exactly once; the SOS repeats every 5 minutes until "I'm on it", then stops; a worker crash and restart in the middle sends nothing twice and loses nothing; the late guard clocking in closes their alert.
+- **DB tests** (`packages/db/test/phase7.int.test.ts`): ladder steps, digests, the allowance (80 % / 100 % emails; SOS ignores it), channel fallback, resend of stuck messages, safety checks.
+- **API tests** (`apps/api/test/phase7.int.test.ts`): the Alerts page API (supervisors see only their sites), acknowledge / resolve / replace, My alerts, browser alerts, push token, "I'm safe", the signed WhatsApp webhook, Home set-up checklist, absent count, schedule patrol %.
+
+**How it works (D-074 … D-085):** every problem becomes one alert with a ladder — who is told, and after how many minutes. Every minute the worker takes the next step and sends the messages after saving them, so nobody is told twice. "I'm on it" stops the ladder; "Resolve" closes it with a note; a guard who clocks in, comes back or says "I'm safe" closes their own alert. Each person picks how they are told (WhatsApp → SMS → email by default, plus free browser alerts); guards get phone pushes. WhatsApp and SMS count against the company's 1,000 a month; SOS and missed safety checks always send.
+
+**Database** (`0007_alerts.sql`): alert status, ladder progress and the new kinds on `alerts`; `notifications_log` (one row per message, unique de-duplication key, delivery state); people's phone, WhatsApp "yes" and channel order; `web_push_subscriptions`; guards' push tokens; `tenants.message_quota_monthly`; safety-check time on `shift_presence`. All with RLS.
+
+**Worker:** the alert tick (lock, late / absent / safety-check detection, ladder steps, digests, allowance), the `notify` queue, senders for Expo push, WhatsApp Cloud API, email (SMTP) and Web Push, plus console senders for development; SMS is console only (STUB, D-079).
+
+**API:** `GET /v1/alerts` (+ `/counts`, `/usage`, `/:id`), `POST /v1/alerts/:id/acknowledge | resolve | replace`, `GET /v1/alerts/:id/replacements`; `GET/PUT /v1/me/notifications`, `POST /v1/me/notifications/test`, browser-alert subscribe / unsubscribe, `POST /v1/me/push-token`; `GET/POST /v1/webhooks/whatsapp` (signed); `GET /v1/company/setup`; platform `POST /v1/platform/tenants/:id/message-quota`. Pushes to guards (new / removed / moved shift, open shift, replacement, "help is coming") are real now (queued to the worker).
+
+**Admin**
+
+- **Alerts** page (menu badge): emergencies first and flashing; "I'm on it", details (timeline, every message and whether it arrived), resolve with a note, **Send a replacement** (nearest first, fewest hours; nobody who would break rest or hours rules). Live updates.
+- **Settings → Alerts:** who is told and when for each kind (up to 5 steps, repeats for SOS), "Are you safe?" checks (off by default), small patrol problems on/off, this month's messages against the allowance.
+- **My alerts** (Settings → Notifications): my phone, "yes" to WhatsApp, the order to try, a test message, browser alerts on this computer.
+- **Home:** an **Absent** card and the real set-up checklist (hidden once everything is done). **Schedule** cells show patrol % so far and "Absent". Patrols keeps a patrol-only Alerts tab with a link to the Alerts page. **Platform** console shows and changes each company's message allowance.
+
+**Guard app**
+
+- Sends its push token (STUB log until the EAS project id is set); loud Android channels for SOS and safety checks; a push while the app is open refreshes Home.
+- After an SOS, Home says **"Waiting for an answer…"**, then **"Help is coming — Aminata saw your SOS"**.
+- With no signal, an SOS also offers **"Also send a text message"**: the messages app opens with the supervisor's and company's numbers, the words and a map link.
+- **"Are you safe?"** (if the company turns it on): a loud alarm and a giant **I'M SAFE** button.
+- New words in English, French and Krio (DRAFT).
+
+### Phase 7 manual checklist
+
+_On the dev PC (`pnpm dev:services`, then `pnpm db:migrate` — adds 0007 — and `pnpm dev`; all channels print in the worker log):_
+
+1. Sign in as the demo owner. **Settings → My alerts:** type your phone, tick WhatsApp, press **Send me a test** → the worker log shows `[console whatsapp]` (and email). Change the order (email first) → Save → test again.
+2. **Settings → Alerts:** see the default ladders and "0 of 1000" messages. Change "Late" step 2 to 15 minutes → Save.
+3. In another terminal: `pnpm simulate ladders` → it ends with "no problems". Open **Alerts**: late, absent, missed patrols and SOS appear (SOS on top, red). Re-seed the demo company afterwards (`pnpm db:seed` into a fresh database) for a clean demo.
+4. On an open "Late" alert: **Details** → the timeline and each message. **Send a replacement** → pick a guard → the alert closes as "Replacement sent" and the schedule shows the new guard.
+5. Press **I'm on it** on an alert, then **Resolve** with a note. Try the Active / Resolved views and the kind and site filters. The menu badge follows.
+6. **Home:** the Absent card and the set-up checklist (for a brand-new company it shows what is missing). **Schedule:** a cell with a patrol % and an "Absent" chip.
+7. Sign in as a supervisor: Alerts shows only their sites; they can press "I'm on it" but not "Send a replacement" (D-084).
+8. Browser alerts (needs VAPID keys, RUNBOOK): **My alerts → Turn on for this browser** → raise an alert → a pop-up appears even with the tab closed.
+9. **Platform console → Companies:** click the "Messages / month" number → change it with a reason → Settings → Alerts shows the new allowance.
+10. _On a real Android phone (after a new build with the EAS project id and Firebase file):_ open Home once (sends the push token). Press and hold SOS → "Waiting for an answer"; on the website press "I'm on it" → the phone gets a push and shows "Help is coming". In airplane mode press SOS → "Also send a text message" opens Messages with the numbers and a map link. Turn on "Are you safe?" checks (30 minutes) → after 30 minutes the phone rings → press I'M SAFE; ignore the next one → the supervisor gets an emergency alert.
 
 ---
 
@@ -422,28 +470,25 @@ _On the real phone (RUNBOOK §2):_
 
 ## Stubs (STUB-labelled, visible in UI/logs)
 
-| Stub                                                          | Where                                              | Real work in                  |
-| ------------------------------------------------------------- | -------------------------------------------------- | ----------------------------- |
-| Demo seed: no clock-in/location history, no closed pay period | `packages/db/src/seed/demo.ts`                     | Phase 8 (pay period)          |
-| k6 load tests (simulator live mode is real)                   | `infra/k6`, `tools/simulator`                      | Phase 10                      |
-| Telemetry exporters (OTel/Sentry)                             | `apps/api/src/telemetry.ts` logs STUB if env set   | Phase 10                      |
-| Client portal page                                            | placeholder with STUB banner                       | Phase 8                       |
-| Platform plans, billing, usage, impersonation                 | not built                                          | Phase 9                       |
-| Settings → Notifications / Alerts / Holidays                  | cards marked "Coming in a later phase (STUB)"      | Phases 7–8                    |
-| Push to guards (new shift, open shift, moved)                 | `ConsolePushNotifier` logs `STUB push`             | Phase 7                       |
-| Play Integrity decoding (no Google project yet)               | `INTEGRITY_PROVIDER=none` → `NoIntegrityVerifier`  | founder: RUNBOOK setup        |
-| iPhone safety check (App Attest)                              | `GuardDeviceModule.swift` throws "not available"   | when iPhones are used         |
-| Automatic face matching                                       | not built; `SELFIE_MISMATCH` reserved              | later (people compare now)    |
-| NFC checkpoints (incl. NTAG 424 DNA)                          | not built; QR only (D-044, D-050)                  | **Phase 9 — remind founder**  |
-| Krio read-aloud → English voice; Krio text DRAFT              | `apps/guard/src/components/read-aloud-button.tsx`  | review before pilot           |
-| SOS push to supervisors                                       | `ConsolePushNotifier`                              | Phase 7                       |
-| Guard app download link in "Send the app"                     | `NEXT_PUBLIC_GUARD_APP_URL`                        | when the APK/Play link exists |
-| Guard app My Pay tab                                          | `apps/guard/app/(tabs)/pay.tsx`                    | Phase 8                       |
-| Home "absent" card and setup checklist                        | `(agency)/home` (StubBanner)                       | Phase 7                       |
-| Left-site / tracking-lost / presence-check push               | worker logs `STUB push`; alert stored and shown    | Phase 7                       |
-| Missed-patrol push to supervisors                             | worker logs `STUB push`; alert is stored and shown | Phase 7                       |
-| Patrols on iPhone                                             | Android only for now (D-051)                       | when iPhones are used         |
-| Schedule cell patrol % (spec §10.3)                           | not built; Patrols page shows it                   | Phase 7                       |
+| Stub                                                          | Where                                             | Real work in                  |
+| ------------------------------------------------------------- | ------------------------------------------------- | ----------------------------- |
+| Demo seed: no clock-in/location history, no closed pay period | `packages/db/src/seed/demo.ts`                    | Phase 8 (pay period)          |
+| k6 load tests (simulator live mode is real)                   | `infra/k6`, `tools/simulator`                     | Phase 10                      |
+| Telemetry exporters (OTel/Sentry)                             | `apps/api/src/telemetry.ts` logs STUB if env set  | Phase 10                      |
+| Client portal page                                            | placeholder with STUB banner                      | Phase 8                       |
+| Platform plans, billing, usage, impersonation                 | not built                                         | Phase 9                       |
+| Play Integrity decoding (no Google project yet)               | `INTEGRITY_PROVIDER=none` → `NoIntegrityVerifier` | founder: RUNBOOK setup        |
+| iPhone safety check (App Attest)                              | `GuardDeviceModule.swift` throws "not available"  | when iPhones are used         |
+| Automatic face matching                                       | not built; `SELFIE_MISMATCH` reserved             | later (people compare now)    |
+| NFC checkpoints (incl. NTAG 424 DNA)                          | not built; QR only (D-044, D-050)                 | **Phase 9 — remind founder**  |
+| Krio read-aloud → English voice; Krio text DRAFT              | `apps/guard/src/components/read-aloud-button.tsx` | review before pilot           |
+| Guard app download link in "Send the app"                     | `NEXT_PUBLIC_GUARD_APP_URL`                       | when the APK/Play link exists |
+| Guard app My Pay tab                                          | `apps/guard/app/(tabs)/pay.tsx`                   | Phase 8                       |
+| Settings → Public holidays                                    | card marked "Coming in a later phase (STUB)"      | Phase 8                       |
+| SMS sending (no SMS company chosen)                           | `SMS_PROVIDER=console`; skipped in production     | **founder: choose (D-079)**   |
+| Guard push token without EAS project id                       | app logs `STUB: push not registered`              | founder: RUNBOOK §2.1         |
+| WhatsApp / Firebase push / browser-alert keys                 | console senders until set up                      | founder: RUNBOOK "Alerts"     |
+| Patrols on iPhone                                             | Android only for now (D-051)                      | when iPhones are used         |
 
 ## Known gaps / decisions to revisit
 
@@ -468,6 +513,11 @@ _On the real phone (RUNBOOK §2):_
 - Battery use of tracking (target ≤ 15 % per 12-hour shift) has not been measured on a real phone yet.
 - Some phone makers (Tecno, Infinix, Xiaomi…) close background apps anyway; the battery guide helps, and "tracking lost" shows when it happens. Nothing more can be done from the app.
 - The demo seed has no clock-in or location history (those need signed phone events); run the simulator for live data.
+- Expo push **receipts** are not checked (only the first answer); a phone that silently drops a push still shows "Sent". Revisit with real phones.
+- "Send a replacement" needs `schedule.write`, which supervisors don't have by default (D-084).
+- `pnpm simulate ladders` adds alerts and shifts to the demo company; re-seed for a clean demo.
+- Krio users get WhatsApp messages in English (Meta has no Krio template language).
+- The platform message-allowance change uses simple browser prompts (enough for the founder's console).
 
 ## Manual test checklist (once Docker runs on the dev PC)
 
@@ -519,4 +569,4 @@ _On the real phone (RUNBOOK §2):_
 
 ## Next
 
-Phase 7: alerts, escalations, notifications (SPEC §18). **Waiting for the founder's OK.**
+Phase 8: payroll, client portal, My Pay (SPEC §18). **Waiting for the founder's OK.**

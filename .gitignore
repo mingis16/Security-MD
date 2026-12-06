@@ -24,3 +24,6 @@ apps/guard/ios/
 .claude/settings.local.json
 # Demo phone keys written by pnpm db:seed (private keys — never commit)
 .sim/
+
+# Firebase file for guard phone pushes (Phase 7) — kept out of git
+apps/guard/google-services.json

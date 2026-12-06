@@ -158,7 +158,7 @@ Extensions are created by a superuser before the first migration: `postgis`, `ti
 - Phones upload face photos straight to the bucket through 10-minute signed upload links (max 300 KB, SHA-256 checked). The bucket therefore needs **CORS-free PUT** (S3/R2/MinIO accept signed PUTs from apps without CORS; browsers are not involved).
 - The **worker** needs the same `S3_*` settings as the API. It stamps every photo (name, badge, time, site; the phone's metadata is removed) and deletes the raw upload. It also deletes photos older than the company's "Keep face photos" setting (default 90 days) every night at 02:45 UTC.
 - The worker server must have a **font** installed for the stamp text, e.g. `apt-get install fonts-dejavu-core` (Debian/Ubuntu) or `apk add font-dejavu` (Alpine). Without one, the stamp band shows empty boxes.
-- An SOS sends a push (console STUB until Phase 7) to owners, admins, ops managers and the site's supervisors, and shows a red card on the admin Home for 24 hours.
+- An SOS raises an emergency alert at once (Phase 7 ladders: the site's supervisors and ops managers by default, repeated every 5 minutes until someone presses "I'm on it") and shows a red card on the admin Home for 24 hours.
 - Server checks: see "Clock-in checks (Phase 4)" below (DECISIONS D-040–D-047).
 
 ### Clock-in checks (Phase 4)
@@ -189,7 +189,7 @@ If Google is down or the key is wrong, nothing breaks: phones are recorded as "c
 ### Patrols (Phase 5)
 
 - **Settings → Patrols:** how often, early / grace minutes, tick or checkpoint (QR tags), alert after N missed in a row, note rule, "hardly moved" check, photo and voice notes (off by default). A change applies from the next clock-in; running shifts keep their settings. Sites and posts can override.
-- **Missed patrols** are found by the worker every minute from a Redis sorted set (`guardops:patrol:due`). If Redis is wiped, restart the worker: it rebuilds the set from the database. One alert per missed streak shows under **Patrols → Alerts**; the push to the supervisor's phone is a STUB until Phase 7 (the worker logs `STUB push: missed patrols`).
+- **Missed patrols** are found by the worker every minute from a Redis sorted set (`guardops:patrol:due`). If Redis is wiped, restart the worker: it rebuilds the set from the database. One alert per missed streak shows on the **Alerts** page (and the Patrols → Alerts tab) and follows the "Missed patrols" ladder (Phase 7).
 - **Patrol ticks** (`patrol_logs`) are kept 12 months (Timescale retention job) and are not compressed (D-056). Photos and voice notes are deleted after 90 days (worker, 03:15 UTC).
 - **Checkpoint mode:** print the post's tags (Sites → a site → posts → checkpoints → Print QR posters) and stick them along the route. Guards must scan every tag of the post each round, in any order. NFC is not built (Phase 9).
 - **Simulator:** `pnpm --filter @guardops/simulator start patrols --guards 1000` prints a planned shift; `apps/api/test/phase5-simulator.int.test.ts` plays it into the real engine.
@@ -199,8 +199,46 @@ If Google is down or the key is wrong, nothing breaks: phones are recorded as "c
 - **Settings → Shift rules → Tracking:** on/off, upload interval (60–300 s, default 120), "tracking lost" after (5–60 min, default 10), warn the guard on the phone, random presence checks (off by default). "Left site" uses the existing grace time under Shift rules.
 - **Path of a location point:** phone → `POST /v1/me/pings` → Redis Stream `guardops:pings` → worker (consumer group `ingest`) → `location_pings` + `shift_presence` → Redis hash `guardops:live:{company}` + Socket.IO pushes → Live Map. The worker must be running for the map to move.
 - **Stuck points:** entries a worker took but never finished are retried after 60 s; after 5 failed tries they move to `guardops:pings:dead`. Check with `redis-cli XLEN guardops:pings` (should stay near 0) and `XLEN guardops:pings:dead` (should be 0; if not, read the worker log, fix, then `XRANGE` the entries). The worker logs a stats line every minute.
-- **Left site / tracking lost** are found by a sweep every 30 s from `guardops:presence:due` (rebuilt from the database when the worker starts). Alerts show on the Live Map and in Patrols → Alerts; the push to the supervisor's phone is a STUB until Phase 7 (`STUB push` in the worker log).
+- **Left site / tracking lost** are found by a sweep every 30 s from `guardops:presence:due` (rebuilt from the database when the worker starts). Alerts show on the Live Map and the Alerts page, and are sent by the alert ladders (Phase 7, see "Alerts and messages").
 - **Retention:** location points 90 days (Timescale retention job on `location_pings`), not compressed (D-063).
 - **Live Map connection:** the browser connects to the API with its sign-in cookie; the page's origin must be in `CORS_ORIGINS`. Behind a proxy, allow WebSocket upgrades on the API host.
 - **Guards whose pins stop ("tracking lost") often:** usually the phone maker's battery saver. Ask the guard to follow the app's battery guide (Help → "Stop the phone from closing the app").
 - **`RATE_LIMITS=off`** is for the simulator on a dev PC only; the API refuses to start with it in production.
+
+### Alerts and messages (Phase 7)
+
+**How it flows.** Something goes wrong (late, absent, SOS, left site…) → one row in `alerts` → every 60 s the worker's alert tick (one worker at a time: Redis lock `guardops:alerts:tick-lock`) takes the next ladder step and writes the messages to `notifications_log` → after the commit the worker sends them (BullMQ queue `notify`). An SOS skips the wait and is sent at once. Settings → Alerts decides who is told and when; each person's **My alerts** page decides how (WhatsApp → SMS → email, plus free browser alerts). The worker must be running for any message to leave.
+
+**Checking.** In development every channel is `console`: the message is printed in the worker log (`[console whatsapp] …`). The alert's **Details** on the Alerts page lists every message with its state (Waiting / Sent / Delivered / Read / Failed / Not sent) and the reason when it failed. Rows still "Waiting" after 2 minutes are resent by the next tick.
+
+**Guard phone push (Expo → Firebase, free).**
+
+1. Do RUNBOOK §2.1 first (the EAS project id must be in `app.config.ts`). Without it the app logs `STUB: push not registered` and guards get no pushes (everything else works).
+2. Firebase: in the Firebase console make a project, add an Android app with package `app.guardops.guard`, download `google-services.json` to `apps/guard/` (git-ignored) and set `GOOGLE_SERVICES_JSON=./google-services.json` for the build (for EAS cloud builds: expo.dev → project → Environment variables → a **file** variable named `GOOGLE_SERVICES_JSON`); then in expo.dev → project → Credentials → Android → upload the **FCM V1 service account key** (Firebase → Project settings → Service accounts → Generate new private key). Never commit these files.
+3. Make a new build (the push permission and channels come with it).
+4. API and worker: `PUSH_PROVIDER=expo`. Optional `EXPO_ACCESS_TOKEN` if "enhanced push security" is on in expo.dev.
+5. Test: sign in on the phone, open Home once (that sends the push token), then add the guard to a shift → the phone gets "You have a new shift".
+
+**WhatsApp (Meta WhatsApp Cloud API).**
+
+1. developers.facebook.com → create an app (type Business) → add **WhatsApp**. Add and verify the company's phone number (it must not already be used in the WhatsApp app).
+2. Business settings → System users → make one (Admin) → generate a **permanent token** with `whatsapp_business_messaging` → `WHATSAPP_TOKEN` (SECRET). The phone number id from the WhatsApp → API setup page → `WHATSAPP_PHONE_NUMBER_ID`.
+3. WhatsApp Manager → Message templates → create **`guardops_alert`**, category Utility, languages **English** and **French**, body with exactly two variables, e.g. `{{1}}: {{2}}`. Wait for approval (minutes to a day).
+4. Webhook: App → WhatsApp → Configuration → Callback URL `https://<your API>/v1/webhooks/whatsapp`, verify token = any long random string → put the same string in `WHATSAPP_VERIFY_TOKEN`. Subscribe to the **messages** field. App settings → Basic → **App secret** → `WHATSAPP_APP_SECRET` (SECRET; the API refuses to start with `WHATSAPP_PROVIDER=cloud` without it).
+5. API and worker: `WHATSAPP_PROVIDER=cloud`. Restart both.
+6. Test: on **My alerts** type your phone, tick "Yes, send me alerts on WhatsApp", Save, press **Send me a test**.
+7. Delivery reports that fail send the message again on the person's next channel. Reports are refused unless Meta's signature matches.
+
+**SMS.** STUB — no SMS company chosen yet (founder to-do, DECISIONS D-079). `SMS_PROVIDER=console` means SMS is skipped in production and the next channel (email) is used.
+
+**Email.** Uses the same `MAIL_PROVIDER` / `SMTP_*` settings as invitations, read by the worker as well.
+
+**Free browser alerts (Web Push).**
+
+1. Once: `npx web-push generate-vapid-keys`. Put the public key in `VAPID_PUBLIC_KEY` (API **and** worker) and the private key in `VAPID_PRIVATE_KEY` (worker only, SECRET). `VAPID_SUBJECT` = a `mailto:` address of the company running GuardOps.
+2. Restart. On **My alerts** press "Turn on for this browser" and allow notifications. The site must be served over https (localhost is fine for testing).
+3. Changing the keys later switches everyone's browser alerts off; they must turn them on again.
+
+**Message allowance.** WhatsApp + SMS per company per month, default 1,000 (owners are emailed at 80 % and 100 %; SOS always sends). Change it in the platform console → Companies → the number in "Messages / month" (a reason is required and it is audited).
+
+**Proof that ladders fire exactly once.** `pnpm simulate ladders` (needs the demo seed and `pnpm dev`): four simulated guards — late, absent, missed patrols, SOS — over a fast-forwarded 2 hours, including a worker crash and restart; it prints any problem and exits non-zero. It adds rows to the demo company; re-seed afterwards for a clean demo. The same run is `apps/api/test/simulator-ladders.int.test.ts`.

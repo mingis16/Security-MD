@@ -375,3 +375,53 @@ Windows wiped the original folder under `INetCache` on 2026-12-02. The repo now 
 ### D-073 · Simulator live mode
 
 **Decision.** `pnpm simulate live` runs simulated phones against a running API in real time: PIN sign-in, today's shift, signed clock-in inside the site, a random walk, signed batches with the app's own keep-point rule. Scripted: ~5 % walk out of the site (and come back after 15 minutes), ~2 % go silent, one presses SOS; `--clock-out` clocks everyone out on stop. Covered end to end by `apps/api/test/simulator-live.int.test.ts`; the 1,000-guard latency check is `live-pipeline.int.test.ts`. k6 load tests stay a STUB (Phase 10). **Why.** Spec §13 and §18 "done when".
+
+## Phase 7 · Alerts, escalations, notifications (approved 2026-12-06)
+
+### D-074 · One alert engine, ladders per kind
+
+**Decision.** Every problem is one row in `alerts` (`open` → `acknowledged` → `resolved`) with a ladder: steps of "after N minutes, tell these groups" (the guard, the site's supervisors, operations managers, owners), up to 5 steps, optionally repeating (SOS and missed safety checks: every 5 min, 3 times, until someone acknowledges). A raised alert gets `next_step_at = now`; a worker tick every 60 s (one worker at a time, Redis lock `guardops:alerts:tick-lock`) does at most one step per alert per tick. "I'm on it" (acknowledge) stops the ladder; resolve closes it with an optional note; a guard who clocks in, comes back or answers closes their own alert automatically. The same tick also finds late / absent guards (nobody clocked in `lateAfterMinutes` / `absentAfterMinutes` after the start), missed safety checks and open-shift checks. The loop lives in `@guardops/db` (`runSchedulerTick`) so the worker and the simulator run the same code. Kinds: late, absent, sos, wellness_missed, left_site, tracking_lost, presence_missed, patrol_missed, patrol_issue, fake_gps. **Why.** Spec §14; one place that decides who is told, testable without a worker.
+
+### D-075 · Default ladders (editable in Settings → Alerts)
+
+**Decision.** Late: guard at once, supervisor +10 min, ops manager and owner +30. Absent: supervisor + ops at once. SOS and safety check missed: supervisor + ops at once, repeat every 5 min ×3. Left site: supervisor, ops +15. Tracking lost: supervisor, ops +30. Missed patrols: supervisor, ops +30. Patrol problem / presence missed: supervisor. Fake location: supervisor + ops. Low-priority patrol problems only show on the website unless the company turns them on. **Why.** The approved plan.
+
+### D-076 · Exactly once, and after the commit
+
+**Decision.** Moving an alert to its next step and writing its messages (`notifications_log`, one row per alert × step × person × channel, unique key `a:{alert}:{step}:{user}:{channel}`) happen in **one database transaction**; sending happens only after it commits. A crash before the commit repeats the step safely; a crash after it leaves rows `queued`, which the next tick resends after 2 minutes. Several alerts for the same person and channel in one tick become **one digest message**. Delivery states only move forward (queued → sent → delivered → read, or failed / skipped). Proven by the simulator test: late, absent, missed patrol and SOS ladders each fire exactly once, also across a worker crash and restart. **Why.** Never spam a supervisor, never lose an SOS.
+
+### D-077 · Channels and the order to try
+
+**Decision.** Guards get phone push (Expo → Firebase). Staff choose their own order of WhatsApp → SMS → email (default in that order) on "My alerts"; email is always the last resort; free browser alerts (Web Push) are added on top when the person turned them on. If a send fails, the next channel in the person's order is tried (up to 4 hops). A `console` provider (prints in the worker log) counts as "set up" in development and tests only — in production it counts as not set up, so real messages never vanish into a log. WhatsApp needs the person's phone **and** their explicit "yes" (date kept; reset when the phone number changes). **Why.** Founder choice; WhatsApp is what supervisors read in Sierra Leone; consent rules for WhatsApp.
+
+### D-078 · Message allowance: 1,000 a month, SOS always sends
+
+**Decision.** WhatsApp and SMS (they cost money) count against the company's monthly allowance, default **1,000** (`tenants.message_quota_monthly`). At 80 % the owners get one email (and another at 100 %); from 100 % alerts go by email, push and the website only — except SOS and missed safety checks, which always send. The platform console changes a company's allowance (reason required, written to both audit logs); Settings → Alerts shows the month's use. **Why.** Founder choice (approved plan).
+
+### D-079 · SMS company: decided later (STUB)
+
+**Decision.** `SMS_PROVIDER=console` is the only option for now. In production SMS therefore counts as "not set up" and is skipped (the next channel is used). Picking an SMS company (e.g. a local aggregator or Africa's Talking) is a **founder to-do**; the sender interface is ready for it. **Why.** Founder chose "decide later".
+
+### D-080 · WhatsApp Cloud API
+
+**Decision.** Messages use one approved template, `guardops_alert`, with two body variables ({{1}} title, {{2}} message), language `fr` for French users and `en` otherwise (Krio users get English). Meta's delivery reports come to `POST /v1/webhooks/whatsapp`, checked with `X-Hub-Signature-256` over the raw body (the API keeps the raw bytes for `/v1/webhooks/` only, 1 MB cap); unsigned or wrongly signed reports are refused. Which company a report belongs to is found through Redis (`guardops:wa:{message id}`, 7 days). A "failed" report sends the message again on the person's next channel. **Why.** Official API (no unofficial WhatsApp tools); tenant isolation for a public webhook.
+
+### D-081 · Free browser alerts
+
+**Decision.** Web Push with VAPID keys (`npx web-push generate-vapid-keys`); the admin website registers `/sw.js`, which shows the notification and opens the right page on click (emergencies stay on screen). Subscriptions the browser company says are gone (404 / 410) are deleted. Without VAPID keys browser alerts are simply off. **Why.** Founder choice: free, no phone number needed.
+
+### D-082 · SOS
+
+**Decision.** An SOS raises the alert **immediately** (the API queues it straight away, not on the next tick). A second press within 15 minutes joins the open SOS (the timeline says "pressed again"). When someone presses "I'm on it", the guard's phone gets a push and Home shows **"Help is coming — {name} saw your SOS"**; until then "Waiting for an answer". With no signal the SOS waits in the phone's queue, and the guard can tap "Also send a text message": the phone's messages app opens with the supervisor's and company's numbers (kept on the phone from Help), the words and a map link — the guard only presses Send. No new app permission or library is needed (`sms:` link). **Why.** Spec §12.1; the approved plan.
+
+### D-083 · "Are you safe?" checks (built, off by default)
+
+**Decision.** Settings → Alerts: off by default; when on, every 60 min (30–240) counted from the last answer or the clock-in, answered within 5 min (2–15). The phone sets a loud local alarm (works with no signal) and shows a giant "I'M SAFE" button on Home, which sends a `WELLNESS_ACK` event through the queue. No answer in time → a `wellness_missed` emergency alert (repeats like an SOS). **Why.** Spec §12.1 lists them as optional; founder default "off".
+
+### D-084 · "Send a replacement"
+
+**Decision.** For a late or absent guard, the Alerts page lists guards who can take the rest of the shift: never anyone blocked by a conflict, too little rest (`SHORT_REST`) or too many hours (`TOO_MANY_HOURS`); a second shift that needs approval is shown with a warning. Ranked nearest first (home site to this site), then fewest hours this week. Sending books the new guard from now (or the start, if later), marks the old booking "replaced", closes the alert ("replaced") and pushes the new guard. Needs `alerts.manage` **and** `schedule.write` — so by default supervisors can see and acknowledge alerts but not replace (an owner can give them `schedule.write`). **Why.** Spec §12.2; the schedule's own rules still apply.
+
+### D-085 · Where alerts show
+
+**Decision.** A new **Alerts** page (menu badge with the number of active alerts; emergencies first and flashing) is the home of every alert: acknowledge, timeline, messages sent and their delivery, resolve with a note, send a replacement; live updates through the existing socket (`live:alerts`). The Patrols page keeps a small "Alerts" tab with patrol alerts only, linking to the Alerts page. Home gains an **Absent** card and a real set-up checklist (`GET /v1/company/setup`); schedule cells show each booking's patrol % so far and "Absent". **Why.** The approved plan; supervisors who already use the Patrols tab keep it.
