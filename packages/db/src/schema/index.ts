@@ -66,6 +66,8 @@ export const tenants = pgTable("tenants", {
   settings: jsonb("settings").$type<Record<string, unknown>>().notNull(),
   onboardingStep: smallint("onboarding_step").notNull().default(0),
   onboardingCompletedAt: tz("onboarding_completed_at"),
+  /** WhatsApp + SMS messages a month (Phase 7, D-079). */
+  messageQuotaMonthly: integer("message_quota_monthly").notNull().default(1000),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
   deletedAt: tz("deleted_at"),
@@ -108,6 +110,13 @@ export const users = pgTable("users", {
   photoConsentVersion: smallint("photo_consent_version"),
   trackingConsentAt: tz("tracking_consent_at"),
   trackingConsentVersion: smallint("tracking_consent_version"),
+  /** Phase 7: the order to try for alerts, and the recorded "yes" to WhatsApp messages. */
+  notifyChannels: text("notify_channels")
+    .array()
+    .$type<("whatsapp" | "sms" | "email")[]>()
+    .notNull()
+    .default(sql`'{whatsapp,sms,email}'`),
+  whatsappOptInAt: tz("whatsapp_opt_in_at"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
   deletedAt: tz("deleted_at"),
@@ -147,6 +156,9 @@ export const devices = pgTable("devices", {
     .default(sql`now()`),
   revokedAt: tz("revoked_at"),
   lastSeenAt: tz("last_seen_at"),
+  /** Expo push token of the guard app (Phase 7). */
+  pushToken: text("push_token"),
+  pushTokenAt: tz("push_token_at"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -667,7 +679,18 @@ export const alerts = pgTable("alerts", {
   id: uuid("id").primaryKey(),
   tenantId: uuid("tenant_id").notNull(),
   kind: text("kind", {
-    enum: ["patrol_missed", "patrol_issue", "left_site", "tracking_lost", "presence_missed"],
+    enum: [
+      "late",
+      "absent",
+      "sos",
+      "wellness_missed",
+      "left_site",
+      "tracking_lost",
+      "presence_missed",
+      "patrol_missed",
+      "patrol_issue",
+      "fake_gps",
+    ],
   }).notNull(),
   priority: text("priority", { enum: ["high", "low"] }).notNull(),
   siteId: uuid("site_id"),
@@ -677,6 +700,57 @@ export const alerts = pgTable("alerts", {
   createdAt: createdAt(),
   resolvedAt: tz("resolved_at"),
   resolvedBy: uuid("resolved_by"),
+  /** Phase 7: the ladder (spec §14). */
+  status: text("status", { enum: ["open", "acknowledged", "resolved"] })
+    .notNull()
+    .default("open"),
+  acknowledgedAt: tz("acknowledged_at"),
+  acknowledgedBy: uuid("acknowledged_by"),
+  step: smallint("step").notNull().default(0),
+  repeats: smallint("repeats").notNull().default(0),
+  nextStepAt: tz("next_step_at").default(sql`now()`),
+  timeline: jsonb("timeline").$type<Record<string, unknown>[]>().notNull().default([]),
+  resolveNote: text("resolve_note"),
+  updatedAt: updatedAt(),
+});
+
+/** Every message sent (or skipped) — metering, de-duplication, the alert timeline (Phase 7). */
+export const notificationsLog = pgTable("notifications_log", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  userId: uuid("user_id"),
+  alertId: uuid("alert_id"),
+  step: smallint("step"),
+  channel: text("channel", { enum: ["push", "webpush", "whatsapp", "sms", "email"] }).notNull(),
+  template: text("template").notNull(),
+  dedupKey: text("dedup_key").notNull(),
+  digestId: uuid("digest_id"),
+  status: text("status", {
+    enum: ["queued", "sent", "delivered", "read", "failed", "skipped"],
+  })
+    .notNull()
+    .default("queued"),
+  skipReason: text("skip_reason"),
+  providerId: text("provider_id"),
+  toMasked: text("to_masked"),
+  error: text("error"),
+  billable: boolean("billable").notNull().default(false),
+  createdAt: createdAt(),
+  sentAt: tz("sent_at"),
+  updatedAt: updatedAt(),
+});
+
+/** Browser alerts (Web Push) for the admin website (Phase 7). */
+export const webPushSubscriptions = pgTable("web_push_subscriptions", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  userId: uuid("user_id").notNull(),
+  endpoint: text("endpoint").notNull(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  userAgent: text("user_agent"),
+  createdAt: createdAt(),
+  lastUsedAt: tz("last_used_at"),
 });
 
 // ── Phase 6: live tracking (spec §9.7, §15) ─────────────────────────────────────────────────────
@@ -737,6 +811,8 @@ export const shiftPresence = pgTable("shift_presence", {
   presenceAnswered: smallint("presence_answered").notNull().default(0),
   presenceMissed: smallint("presence_missed").notNull().default(0),
   nextCheckAt: tz("next_check_at"),
+  /** Phase 7: last "I'm safe" (or the clock-in) for wellness checks. */
+  wellnessLastAt: tz("wellness_last_at"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

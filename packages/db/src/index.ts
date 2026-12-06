@@ -70,3 +70,25 @@ export {
 } from "./storage";
 
 export { seedDemo, type SeedOptions, type SeedResult, type SimGuardKey } from "./seed/demo";
+export {
+  advanceDueAlerts,
+  auditSchedulerDay,
+  closeAlerts,
+  detectAttendanceAlerts,
+  detectWellness,
+  type DueNotice,
+  fallbackFor,
+  loadRecipients,
+  markSent,
+  maskAddress,
+  messagesUsed,
+  monthStart,
+  type Outgoing,
+  pendingOutgoing,
+  queueNotifications,
+  type RecipientWithAddress,
+  runAlertTick,
+  STALE_QUEUED_MS,
+  tenantsWithAlertWork,
+  wellnessAnswered,
+} from "./jobs/alerts";

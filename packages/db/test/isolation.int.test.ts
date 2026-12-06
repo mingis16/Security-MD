@@ -304,6 +304,24 @@ const FIXTURES: Record<string, Fixture> = {
       params: [id, d.tenantId, newId(), newId(), newId(), newId()],
     };
   },
+  notifications_log: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: `insert into notifications_log (id, tenant_id, user_id, channel, template, dedup_key)
+            values ($1, $2, $3, 'email', 'test', $4)`,
+      params: [id, d.tenantId, d.userId, `fixture:${id}`],
+    };
+  },
+  web_push_subscriptions: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: `insert into web_push_subscriptions (id, tenant_id, user_id, endpoint, p256dh, auth)
+            values ($1, $2, $3, $4, 'p256dh-fixture-key', 'auth-key')`,
+      params: [id, d.tenantId, d.userId, `https://push.example.test/${id}`],
+    };
+  },
 };
 
 /** Tables whose key column isn't called `id`. */
