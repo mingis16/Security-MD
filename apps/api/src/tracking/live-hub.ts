@@ -85,7 +85,20 @@ export class LiveHub implements OnApplicationBootstrap, OnApplicationShutdown {
         done(null, ok);
       },
     });
-    io.adapter(createAdapter(this.redis, this.sub, { key: LIVE_SOCKET_KEY }));
+    // The Redis adapter (pushes from the worker and other API processes) is plugged in once the
+    // subscriber connection is ready, so it never queues commands on a connection that isn't up
+    // (they would fail unhandled at shutdown). Until then sockets use the in-process adapter.
+    const sub = this.sub;
+    let warned = false;
+    sub.once("ready", () => {
+      io.adapter(createAdapter(this.redis, sub, { key: LIVE_SOCKET_KEY }));
+    });
+    sub.on("ready", () => (warned = false));
+    sub.on("error", (err: Error) => {
+      if (!warned) this.logger.warn(`live map Redis connection: ${err.message} (retrying)`);
+      warned = true;
+    });
+    sub.connect().catch(() => undefined); // keeps retrying; "ready" fires when it gets through
     io.use((socket, next) => {
       this.admit(socket)
         .then(() => next())
