@@ -70,6 +70,12 @@ import {
   ShiftsController,
 } from "./schedule/schedule.controller.js";
 import { ScheduleService } from "./schedule/schedule.service.js";
+import { MyPayController, PayController } from "./pay/pay.controller.js";
+import { PayService } from "./pay/pay.service.js";
+import { PortalController } from "./portal/portal.controller.js";
+import { PortalService } from "./portal/portal.service.js";
+import { ReportsController } from "./reports/reports.controller.js";
+import { ReportsService } from "./reports/reports.service.js";
 import {
   CheckpointsController,
   ClientsController,
@@ -169,6 +175,10 @@ import { TrackingService } from "./tracking/tracking.service.js";
     AlertsController,
     MyNotificationsController,
     WhatsAppWebhookController,
+    PayController,
+    MyPayController,
+    ReportsController,
+    PortalController,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ProblemFilter },
@@ -224,6 +234,9 @@ import { TrackingService } from "./tracking/tracking.service.js";
     AuthService,
     GuardAuthService,
     CompanyService,
+    PayService,
+    ReportsService,
+    PortalService,
     InvitationsService,
     UsersService,
     PlatformDb,
