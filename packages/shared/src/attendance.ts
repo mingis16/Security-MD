@@ -522,6 +522,21 @@ export interface GuardToday {
   current: GuardShiftCard | null;
   next: GuardShiftCard[];
   minAppVersion: string;
+  /** Live tracking during shifts (Phase 6, spec §9.7, §12.1). */
+  tracking: GuardTrackingInfo;
+}
+
+export interface GuardTrackingInfo {
+  /** The company tracks guards during shifts (Settings → Shift rules). */
+  enabled: boolean;
+  uploadEverySeconds: number;
+  /** Warn the guard on the phone when outside the site, during the grace time. */
+  warnOutside: boolean;
+  graceMinutes: number;
+  /** Consent version this guard agreed to (null = never); the app asks again when it is older. */
+  consentVersion: number | null;
+  /** Tracking was lost on a recent shift: the app shows the battery-saver guide again. */
+  lostRecently: boolean;
 }
 
 export interface GuardHelp {

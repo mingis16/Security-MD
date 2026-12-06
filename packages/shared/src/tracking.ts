@@ -418,3 +418,91 @@ export interface LiveSummary {
   patrolPercent: number | null;
   openAlerts: number;
 }
+
+// ── API → worker (Redis Stream, spec §15) ───────────────────────────────────────────────────────────
+
+/** Redis Stream the API appends accepted batches to (namespaced like every key, spec §7). */
+export const PING_STREAM_KEY = "guardops:pings";
+export const PING_STREAM_GROUP = "ingest";
+
+/** One accepted batch, already dated and checked by the API. */
+export const PingStreamEntry = z.object({
+  tenantId: z.uuid(),
+  guardId: z.uuid(),
+  assignmentId: z.uuid(),
+  siteId: z.uuid(),
+  batchId: z.uuid(),
+  acceptedAt: z.iso.datetime(),
+  points: z
+    .array(
+      z.object({
+        seq: z.number().int().min(0).max(99),
+        t: z.iso.datetime(),
+        lat: Lat,
+        lon: Lon,
+        acc: z.number().min(0),
+        speed: z.number().min(0).nullable(),
+        battery: z.number().int().min(0).max(100).nullable(),
+        mock: z.boolean(),
+      }),
+    )
+    .min(1)
+    .max(MAX_PINGS_PER_BATCH),
+});
+export type PingStreamEntry = z.infer<typeof PingStreamEntry>;
+
+/** Redis hash per company with each on-duty guard's latest position (map first load, spec §15). */
+export const liveHashKey = (tenantId: string) => `guardops:live:${tenantId}`;
+
+/** Socket.IO rooms (spec §4: tenant-scoped rooms): everyone allowed all sites, or one site. */
+export const liveRooms = {
+  tenant: (tenantId: string) => `live:t:${tenantId}`,
+  site: (tenantId: string, siteId: string) => `live:s:${tenantId}:${siteId}`,
+} as const;
+/** Redis key prefix shared by the API's Socket.IO adapter and the worker's emitter. */
+export const LIVE_SOCKET_KEY = "guardops:socket.io";
+/** Sorted set of shifts the presence sweep must look at (score = when). */
+export const PRESENCE_DUE_KEY = "guardops:presence:due";
+/** Version of the "location during shifts" consent text in the guard app (spec §16). */
+export const TRACKING_CONSENT_VERSION = 1;
+
+/** Today page (spec §12.2): every shift of the day with its live status and patrol %. */
+export const TodayQuery = z.object({
+  /** The company's calendar day, YYYY-MM-DD (default: today in the company's time zone). */
+  day: z.iso.date().optional(),
+  siteId: z.uuid().optional(),
+  status: z.enum(["ok", "warn", "danger", "idle"]).optional(),
+  q: z.string().trim().max(80).optional(),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+});
+export type TodayQuery = z.infer<typeof TodayQuery>;
+
+export interface TodayRow {
+  assignmentId: string;
+  guardId: string;
+  guardName: string;
+  siteId: string;
+  siteName: string;
+  postName: string | null;
+  startAt: string;
+  endAt: string;
+  assignmentStatus: string;
+  clockedInAt: string | null;
+  clockedOutAt: string | null;
+  lateMinutes: number | null;
+  zone: ZoneState | null;
+  tracking: TrackingState | null;
+  lastSeenAt: string | null;
+  battery: number | null;
+  status: UiStatus;
+  reason: PinReason;
+  patrol: { done: number; expected: number; percent: number | null } | null;
+}
+
+export interface TodayPage {
+  day: string;
+  items: TodayRow[];
+  total: number;
+  pageSize: number;
+  counts: Record<UiStatus, number>;
+}
