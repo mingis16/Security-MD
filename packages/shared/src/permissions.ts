@@ -33,6 +33,8 @@ export const TENANT_PERMISSIONS = [
   "attendance.correct",
   "alerts.manage",
   "reports.read",
+  /** Phase 9: the company's own plan, usage and invoices (Settings → Plan & billing). */
+  "billing.read",
   "self.shifts",
   "self.pay",
   "self.attendance",
@@ -45,6 +47,12 @@ export const PLATFORM_PERMISSIONS = [
   "platform.tenants.read",
   "platform.tenants.write",
   "platform.audit.read",
+  /** Phase 9: plans, invoices, payments (D-098 …). */
+  "platform.billing.read",
+  "platform.billing.write",
+  /** "View as company" for support: time-limited, read-only, reason required, audited. */
+  "platform.impersonate",
+  "platform.health.read",
 ] as const;
 export type PlatformPermission = (typeof PLATFORM_PERMISSIONS)[number];
 
@@ -75,7 +83,13 @@ const OPERATIONS: TenantPermission[] = [
 
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   SUPER_ADMIN: PLATFORM_PERMISSIONS,
-  PLATFORM_SUPPORT: ["platform.tenants.read", "platform.audit.read"],
+  PLATFORM_SUPPORT: [
+    "platform.tenants.read",
+    "platform.audit.read",
+    "platform.billing.read",
+    "platform.impersonate",
+    "platform.health.read",
+  ],
   OWNER: ALL_TENANT,
   ADMIN: ALL_TENANT,
   OPS_MANAGER: OPERATIONS,
