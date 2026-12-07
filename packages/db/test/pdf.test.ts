@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { dailyReportPdf, moneyText, monthName, payLineLabel, payslipPdf } from "../src/pdf";
+import {
+  dailyReportPdf,
+  invoicePdf,
+  moneyText,
+  monthName,
+  payLineLabel,
+  payslipPdf,
+} from "../src/pdf";
 
 describe("PDFs (payslip, daily client report)", () => {
   it("formats money from minor units without floats", () => {
@@ -126,5 +133,45 @@ describe("PDFs (payslip, daily client report)", () => {
       sites: [],
     });
     expect(empty.subarray(0, 5).toString()).toBe("%PDF-");
+  });
+
+  it("builds an invoice PDF (issued, part paid; and a draft without payment details)", async () => {
+    const base = {
+      from: { name: "GuardOps", address: "Freetown, Sierra Leone" },
+      company: { name: "Lion Guard Ltd" },
+      period: "2026-11",
+      currency: "SLE",
+      lines: [
+        {
+          description: "Standard plan: average 41.27 active guards a day × SLE 50.00 per guard",
+          amountMinor: "206350",
+        },
+        { description: "Pilot discount", amountMinor: "-6350" },
+      ],
+      totalMinor: "200000",
+    };
+    const issued = await invoicePdf({
+      ...base,
+      number: "INV-2026-000001",
+      status: "issued",
+      issuedAt: new Date("2026-12-02T09:00:00Z"),
+      dueAt: new Date("2026-12-16T09:00:00Z"),
+      paidMinor: "50000",
+      paymentInstructions: ["Bank: Example Bank", "Account: 0000000000"].join("\n"),
+      footer: "Thank you for your business.",
+    });
+    expect(issued.subarray(0, 5).toString()).toBe("%PDF-");
+    expect(issued.length).toBeGreaterThan(1500);
+    const draft = await invoicePdf({
+      ...base,
+      number: null,
+      status: "draft",
+      issuedAt: null,
+      dueAt: null,
+      paidMinor: "0",
+      paymentInstructions: "",
+      footer: "",
+    });
+    expect(draft.subarray(0, 5).toString()).toBe("%PDF-");
   });
 });

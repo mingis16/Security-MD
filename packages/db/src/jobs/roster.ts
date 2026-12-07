@@ -340,7 +340,11 @@ export async function topUpRosters(
       .where(
         and(
           isNull(rosterTemplates.deletedAt),
-          inArray(tenants.status, ["trial", "active", "past_due"]),
+          // Paused for non-payment: the office is read-only but guards keep working (D-101).
+          or(
+            inArray(tenants.status, ["trial", "active", "past_due"]),
+            and(eq(tenants.status, "suspended"), eq(tenants.suspendedFor, "nonpayment")),
+          ),
           or(isNull(rosterTemplates.generatedUntil), lt(rosterTemplates.generatedUntil, horizon)),
           or(isNull(rosterTemplates.activeUntil), gte(rosterTemplates.activeUntil, toIsoDate(now))),
         ),

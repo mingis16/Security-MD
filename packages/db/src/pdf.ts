@@ -355,3 +355,118 @@ export function dailyReportPdf(r: DailyReportPdfInput): Promise<Buffer> {
       .text("Times are local to the sites. To stop these emails, ask your security company.");
   });
 }
+
+// ── invoice (Phase 9) ─────────────────────────────────────────────────────────────────────────────
+
+export interface InvoicePdfInput {
+  /** Who sends the invoice (Platform settings → billing details). */
+  from: { name: string; address: string };
+  company: { name: string };
+  number: string | null;
+  status: "draft" | "issued" | "paid" | "void";
+  /** "2026-11" — the month the invoice is for. */
+  period: string;
+  currency: string;
+  issuedAt: Date | null;
+  dueAt: Date | null;
+  lines: { description: string; amountMinor: string }[];
+  totalMinor: string;
+  paidMinor: string;
+  paymentInstructions: string;
+  footer: string;
+}
+
+const dayText = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "—");
+
+export function invoicePdf(p: InvoicePdfInput): Promise<Buffer> {
+  return render((doc) => {
+    const m = (v: bigint | string) => moneyText(v, p.currency);
+    doc
+      .font("Helvetica-Bold")
+      .fontSize(18)
+      .fillColor(INK)
+      .text(p.from.name || "GuardOps");
+    if (p.from.address) doc.font("Helvetica").fontSize(10).fillColor(MUTED).text(p.from.address);
+    doc.moveDown(0.8);
+    const title =
+      p.status === "draft" ? "DRAFT invoice" : p.status === "void" ? "VOID invoice" : "Invoice";
+    doc
+      .font("Helvetica-Bold")
+      .fontSize(14)
+      .fillColor(p.status === "void" ? RED : INK)
+      .text(`${title}${p.number ? ` ${p.number}` : ""}`);
+    doc.moveDown(0.3);
+    row(doc, [
+      { text: `To: ${p.company.name}`, at: 0, width: 0.6 },
+      { text: `For: ${monthName(p.period)}`, at: 0.6, width: 0.4, align: "right" },
+    ]);
+    row(doc, [
+      { text: `Issued: ${dayText(p.issuedAt)}`, at: 0, width: 0.5, color: MUTED },
+      {
+        text: `Due: ${dayText(p.dueAt)}`,
+        at: 0.5,
+        width: 0.5,
+        align: "right",
+        color: p.status === "issued" ? RED : MUTED,
+      },
+    ]);
+    rule(doc);
+    row(
+      doc,
+      [
+        { text: "Item", at: 0, width: 0.72 },
+        { text: "Amount", at: 0.72, width: 0.28, align: "right" },
+      ],
+      { bold: true },
+    );
+    for (const l of p.lines)
+      row(doc, [
+        { text: l.description, at: 0, width: 0.72 },
+        { text: m(l.amountMinor), at: 0.72, width: 0.28, align: "right" },
+      ]);
+    rule(doc);
+    row(
+      doc,
+      [
+        { text: "Total", at: 0, width: 0.72 },
+        { text: m(p.totalMinor), at: 0.72, width: 0.28, align: "right" },
+      ],
+      { bold: true, size: 12 },
+    );
+    if (BigInt(p.paidMinor) > 0n) {
+      row(doc, [
+        { text: "Paid", at: 0, width: 0.72, color: MUTED },
+        { text: m(p.paidMinor), at: 0.72, width: 0.28, align: "right", color: MUTED },
+      ]);
+      row(
+        doc,
+        [
+          { text: "Still to pay", at: 0, width: 0.72 },
+          {
+            text: m(BigInt(p.totalMinor) - BigInt(p.paidMinor)),
+            at: 0.72,
+            width: 0.28,
+            align: "right",
+          },
+        ],
+        { bold: true },
+      );
+    }
+    if (p.paymentInstructions) {
+      doc.moveDown(1);
+      doc.font("Helvetica-Bold").fontSize(11).fillColor(INK).text("How to pay");
+      doc.font("Helvetica").fontSize(10).fillColor(INK).text(plain2(p.paymentInstructions));
+      if (p.number)
+        doc
+          .fillColor(MUTED)
+          .text(`Please quote ${p.number} with your payment.`, { paragraphGap: 4 });
+    }
+    if (p.footer) {
+      doc.moveDown(1);
+      doc.font("Helvetica").fontSize(9).fillColor(MUTED).text(plain2(p.footer));
+    }
+  });
+}
+
+/** Keeps line breaks the platform owner typed, drops other odd spaces. */
+const plain2 = (s: string) => s.replace(/[^\S\n]/g, " ");

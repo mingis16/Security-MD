@@ -43,6 +43,7 @@ import {
 import { and, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, newId, type Tx, withTenant } from "../client";
+import { loadEffectivePlan } from "./billing";
 import {
   alerts,
   devices,
@@ -604,6 +605,24 @@ function addressFor(r: RecipientWithAddress, c: NotifyChannel): string | null {
 }
 
 /**
+ * WhatsApp and SMS only when the company's plan includes them (Phase 9, D-105). The server-wide
+ * availability (is a provider set up?) still applies on top.
+ */
+export async function withPlanChannels(
+  tx: Tx,
+  tenantId: string,
+  available: ChannelAvailability,
+): Promise<ChannelAvailability> {
+  const plan = await loadEffectivePlan(tx, tenantId);
+  if (!plan) return available;
+  return {
+    ...available,
+    whatsapp: available.whatsapp && plan.features.whatsapp,
+    sms: available.sms && plan.features.sms,
+  };
+}
+
+/**
  * Writes the log rows for the due notices and returns what to send. Rows that already exist (same
  * dedup key) are skipped — that is the "told once" guarantee. Non-emergency notices to the same person
  * on the same channel in this run become one digest message.
@@ -615,6 +634,7 @@ export async function queueNotifications(
   available: ChannelAvailability,
   now: Date,
 ): Promise<{ outgoing: Outgoing[]; skipped: number; quota: { used: number; cap: number } }> {
+  available = await withPlanChannels(tx, tenantId, available);
   const allIds = [...new Set(notices.flatMap((n) => n.userIds))];
   const people = await loadRecipients(tx, allIds);
   const [t] = await tx
@@ -816,6 +836,7 @@ export async function fallbackFor(
     .from(notificationsLog)
     .where(eq(notificationsLog.id, failedLogId));
   if (!row?.userId || !row.alertId || row.step === null || row.status !== "failed") return null;
+  available = await withPlanChannels(tx, tenantId, available);
   const people = await loadRecipients(tx, [row.userId]);
   const r = people.get(row.userId);
   if (!r) return null;
@@ -1070,6 +1091,7 @@ export async function queueTestMessage(
 ): Promise<Outgoing[]> {
   const r = (await loadRecipients(tx, [userId])).get(userId);
   if (!r) return [];
+  available = await withPlanChannels(tx, tenantId, available);
   const [t] = await tx
     .select({ cap: tenants.messageQuotaMonthly })
     .from(tenants)

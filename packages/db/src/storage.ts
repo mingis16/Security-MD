@@ -8,6 +8,8 @@ export interface ObjectStore {
   get(key: string): Promise<Uint8Array | null>;
   put(key: string, body: Uint8Array, contentType: string): Promise<void>;
   delete(key: string): Promise<void>;
+  /** Total bytes stored under a prefix (Phase 9 usage meter). Optional: test stores may omit it. */
+  sizeOfPrefix?(prefix: string): Promise<number>;
 }
 
 export interface S3Config {
@@ -61,6 +63,34 @@ export class S3ObjectStore implements ObjectStore {
     const res = await this.client.fetch(this.url(key), { method: "DELETE" });
     if (!res.ok && res.status !== 404) throw new Error(`Storage delete failed (${res.status})`);
   }
+
+  /** ListObjectsV2, page by page (1,000 keys each), adding up `<Size>`. */
+  async sizeOfPrefix(prefix: string): Promise<number> {
+    let total = 0;
+    let token: string | null = null;
+    for (let page = 0; page < 10_000; page++) {
+      const q = new URLSearchParams({ "list-type": "2", prefix, "max-keys": "1000" });
+      if (token) q.set("continuation-token", token);
+      const res = await this.client.fetch(`${this.base}/?${q.toString()}`);
+      if (!res.ok) throw new Error(`Storage list failed (${res.status})`);
+      const xml = await res.text();
+      for (const m of xml.matchAll(/<Size>(\d+)<\/Size>/g)) total += Number(m[1]);
+      const truncated = /<IsTruncated>true<\/IsTruncated>/.test(xml);
+      const raw = /<NextContinuationToken>([^<]+)<\/NextContinuationToken>/.exec(xml)?.[1];
+      token = raw ? xmlText(raw) : null;
+      if (!truncated || !token) break;
+    }
+    return total;
+  }
+}
+
+function xmlText(s: string): string {
+  return s
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, "&");
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

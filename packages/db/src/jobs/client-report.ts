@@ -174,7 +174,13 @@ export async function tenantsWithClientContacts(platformDb: Db): Promise<string[
   const r = await platformDb.execute<{ tenant_id: string }>(sql`
     SELECT DISTINCT u.tenant_id FROM users u JOIN tenants t ON t.id = u.tenant_id
      WHERE u.role = 'CLIENT_VIEWER' AND u.client_id IS NOT NULL AND u.email IS NOT NULL
-       AND u.status = 'active' AND u.deleted_at IS NULL AND t.status IN ('trial', 'active', 'past_due')`);
+       AND u.status = 'active' AND u.deleted_at IS NULL
+       AND (t.status IN ('trial', 'active', 'past_due')
+            OR (t.status = 'suspended' AND t.suspended_for = 'nonpayment'))
+       -- Plan switch (D-105): no client portal in the plan, no daily report.
+       AND coalesce((t.plan_overrides -> 'features' ->> 'clientPortal')::boolean,
+                    (SELECT (p.features ->> 'clientPortal')::boolean FROM plans p WHERE p.code = t.plan_code),
+                    false)`);
   return r.rows.map((x) => x.tenant_id);
 }
 
