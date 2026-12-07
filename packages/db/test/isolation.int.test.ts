@@ -437,7 +437,65 @@ const FIXTURES: Record<string, Fixture> = {
       params: [id, d.tenantId, d.userId],
     };
   },
+
+  // ── Phase 9 ──
+  usage_daily: (d) => {
+    const date = nextFixtureDate();
+    return {
+      id: date,
+      sql: `insert into usage_daily (tenant_id, date, active_guards, guard_accounts, sites, messages, status, plan_code, billable)
+            values ($2, $1, 3, 4, 1, 0, 'active', 'standard', true)`,
+      params: [date, d.tenantId],
+    };
+  },
+  invoices: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: `insert into invoices (id, tenant_id, year, month, currency, plan_code, total_minor)
+            values ($1, $2, $3, $4, 'SLE', 'standard', 0)`,
+      params: [
+        id,
+        d.tenantId,
+        2100 + Math.floor(Math.random() * 99),
+        1 + Math.floor(Math.random() * 12),
+      ],
+    };
+  },
+  invoice_payments: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: `with i as (insert into invoices (id, tenant_id, year, month, currency, plan_code, total_minor)
+                       values ($3, $2, $4, $5, 'SLE', 'standard', 100) returning id)
+            insert into invoice_payments (id, tenant_id, invoice_id, amount_minor, method, reference, paid_on)
+            select $1, $2, i.id, 100, 'bank', 'FIXTURE-REF', '2026-12-01' from i`,
+      params: [
+        id,
+        d.tenantId,
+        newId(),
+        2000 + Math.floor(Math.random() * 99),
+        1 + Math.floor(Math.random() * 12),
+      ],
+    };
+  },
+  impersonation_sessions: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: `insert into impersonation_sessions (id, tenant_id, platform_user_id, platform_user_name, reason, as_user_id, expires_at)
+            values ($1, $2, $3, 'Fixture Support', 'Fixture support reason', $4, now() + interval '30 minutes')`,
+      params: [id, d.tenantId, newId(), d.userId],
+    };
+  },
 };
+
+let fixtureDay = 0;
+/** A different date per usage_daily fixture, so key lookups never match two rows. */
+function nextFixtureDate(): string {
+  fixtureDay += 1;
+  return new Date(Date.UTC(2030, 0, 1) + fixtureDay * 86_400_000).toISOString().slice(0, 10);
+}
 
 /** Tables whose key column isn't called `id`. */
 const KEY_COLUMN: Record<string, string> = {
@@ -446,6 +504,7 @@ const KEY_COLUMN: Record<string, string> = {
   location_pings: "batch_id",
   pay_running_totals: "user_id",
   pay_dirty: "user_id",
+  usage_daily: "date",
 };
 const keyOf = (table: string) => KEY_COLUMN[table] ?? "id";
 
@@ -682,6 +741,56 @@ describe.skipIf(!hasDocker)("tenant isolation (every table)", () => {
         ).rejects.toThrow(/permission denied/);
       },
     );
+
+    it("the app role can read plans but never change them, and cannot see platform_settings", async () => {
+      await asTenant(app, A.tenantId, async () => {
+        const r = await app.query("select code from plans order by code");
+        expect(r.rows.map((x) => x.code)).toEqual(["premium", "standard", "trial"]);
+      });
+      await expect(
+        asTenant(app, A.tenantId, () => app.query("update plans set prices = '{}'")),
+      ).rejects.toThrow(/permission denied/);
+      await expect(
+        asTenant(app, A.tenantId, () =>
+          app.query(
+            "insert into plans (code, name, features, limits) values ('free', 'Free', '{}', '{}')",
+          ),
+        ),
+      ).rejects.toThrow(/permission denied/);
+      await expect(
+        asTenant(app, A.tenantId, () => app.query("select * from platform_settings")),
+      ).rejects.toThrow(/permission denied/);
+    });
+
+    it("the app role cannot change its plan overrides, billing terms or pause reason", async () => {
+      for (const set of [
+        `plan_overrides = '{"features":{},"limits":{"maxGuards":99999}}'`,
+        "invoice_due_days = 120",
+        "grace_days = 120",
+        "suspended_for = null",
+      ]) {
+        await expect(
+          asTenant(app, A.tenantId, () =>
+            app.query(`update tenants set ${set} where id = $1`, [A.tenantId]),
+          ),
+        ).rejects.toThrow(/permission denied/);
+      }
+    });
+
+    it("a support session can only be ended by the app role, never re-pointed", async () => {
+      const f = FIXTURES.impersonation_sessions!(A);
+      await db.admin.query(f.sql, f.params);
+      await asTenant(app, A.tenantId, async () => {
+        const ended = await app.query(
+          "update impersonation_sessions set ended_at = now(), ended_by = 'support' where id = $1",
+          [f.id],
+        );
+        expect(ended.rowCount).toBe(1);
+        await expect(
+          app.query("update impersonation_sessions set expires_at = now() + interval '1 day'"),
+        ).rejects.toThrow(/permission denied/);
+      });
+    });
 
     it("auth_lookups can be read and written by the app role but never updated", async () => {
       await asTenant(app, A.tenantId, async () => {

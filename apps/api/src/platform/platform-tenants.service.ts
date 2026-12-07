@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { newId, schema } from "@guardops/db";
 import { CompanyProfile, defaultTenantSettings, Email, TenantStatus } from "@guardops/shared";
-import { and, count, desc, eq, ilike, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { AuditService } from "../audit/audit.service.js";
 import type { Principal, RequestCtx } from "../auth/principal.js";
@@ -196,15 +196,21 @@ export class PlatformTenantsService {
       },
       async (tx) => {
         const [before] = await tx
-          .select({ status: schema.tenants.status })
+          .select({ status: schema.tenants.status, suspendedFor: schema.tenants.suspendedFor })
           .from(schema.tenants)
           .where(and(eq(schema.tenants.id, tenantId), isNull(schema.tenants.deletedAt)));
         if (!before) throw new AppProblem("NOT_FOUND");
-        const [after] = await tx
-          .update(schema.tenants)
-          .set({ status: input.status, statusReason: input.reason })
-          .where(and(eq(schema.tenants.id, tenantId), ne(schema.tenants.status, input.status)))
-          .returning({ id: schema.tenants.id, status: schema.tenants.status });
+        // A pause from the console is always "manual": guards are blocked too (spec §7). Pausing a
+        // company already paused for non-payment turns it into a manual pause (D-101).
+        const suspendedFor = input.status === "suspended" ? "manual" : null;
+        const changed = before.status !== input.status || before.suspendedFor !== suspendedFor;
+        const [after] = changed
+          ? await tx
+              .update(schema.tenants)
+              .set({ status: input.status, suspendedFor, statusReason: input.reason })
+              .where(eq(schema.tenants.id, tenantId))
+              .returning({ id: schema.tenants.id, status: schema.tenants.status })
+          : [];
         if (after) {
           await this.audit.record(tx, {
             tenantId,

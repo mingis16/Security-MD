@@ -68,6 +68,14 @@ export const tenants = pgTable("tenants", {
   onboardingCompletedAt: tz("onboarding_completed_at"),
   /** WhatsApp + SMS messages a month (Phase 7, D-079). */
   messageQuotaMonthly: integer("message_quota_monthly").notNull().default(1000),
+  /** Phase 9: per-company exceptions to the plan, billing terms, why a pause happened (D-098 …). */
+  planOverrides: jsonb("plan_overrides")
+    .$type<{ features?: Record<string, boolean>; limits?: Record<string, number | null> }>()
+    .notNull()
+    .default({ features: {}, limits: {} }),
+  invoiceDueDays: smallint("invoice_due_days").notNull().default(14),
+  graceDays: smallint("grace_days").notNull().default(7),
+  suspendedFor: text("suspended_for", { enum: ["manual", "nonpayment"] }),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
   deletedAt: tz("deleted_at"),
@@ -601,6 +609,8 @@ export const NON_TENANT_TABLES: Record<string, string> = {
   platform_users: "Platform staff, not tenant data; the app role has no access.",
   platform_sessions: "Platform staff sessions; the app role has no access.",
   platform_audit_logs: "Platform actions across tenants; the app role has no access.",
+  plans: "Platform-wide price list; companies may read it, only the platform changes it (D-098).",
+  platform_settings: "The platform's own billing details; the app role has no access.",
 };
 
 // ── Phase 5: patrols (spec §10) ─────────────────────────────────────────────────────────────────
@@ -1032,4 +1042,102 @@ export const payQuestions = pgTable("pay_questions", {
   answeredBy: uuid("answered_by"),
   answer: text("answer"),
   updatedAt: updatedAt(),
+});
+
+// ── Phase 9: plans, usage, invoices, support sessions ────────────────────────────────────────────
+
+export const plans = pgTable("plans", {
+  code: text("code").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description").notNull().default(""),
+  isTrial: boolean("is_trial").notNull().default(false),
+  prices: jsonb("prices").$type<Record<string, string>>().notNull(),
+  features: jsonb("features").$type<Record<string, boolean>>().notNull(),
+  limits: jsonb("limits").$type<Record<string, number | null>>().notNull(),
+  archivedAt: tz("archived_at"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const platformSettings = pgTable("platform_settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").$type<Record<string, unknown>>().notNull(),
+  updatedAt: updatedAt(),
+});
+
+export const usageDaily = pgTable(
+  "usage_daily",
+  {
+    tenantId: uuid("tenant_id").notNull(),
+    date: date("date").notNull(),
+    activeGuards: integer("active_guards").notNull(),
+    guardAccounts: integer("guard_accounts").notNull(),
+    sites: integer("sites").notNull(),
+    storageBytes: bigint("storage_bytes", { mode: "bigint" }),
+    messages: integer("messages").notNull(),
+    lastActivityAt: tz("last_activity_at"),
+    status: text("status").notNull(),
+    planCode: text("plan_code").notNull(),
+    billable: boolean("billable").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.date] })],
+);
+
+export interface StoredInvoiceLine {
+  kind: "guards" | "manual";
+  description: string;
+  quantityHundredths: number | null;
+  unitMinor: string | null;
+  amountMinor: string;
+}
+
+export const invoices = pgTable("invoices", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  number: text("number"),
+  year: smallint("year").notNull(),
+  month: smallint("month").notNull(),
+  status: text("status", { enum: ["draft", "issued", "paid", "void"] }).notNull(),
+  currency: char("currency", { length: 3 }).notNull(),
+  planCode: text("plan_code").notNull(),
+  lines: jsonb("lines").$type<StoredInvoiceLine[]>().notNull(),
+  totalMinor: bigint("total_minor", { mode: "bigint" }).notNull(),
+  paidMinor: bigint("paid_minor", { mode: "bigint" }).notNull(),
+  activeGuardDays: integer("active_guard_days").notNull(),
+  problem: text("problem"),
+  issuedAt: tz("issued_at"),
+  dueAt: tz("due_at"),
+  paidAt: tz("paid_at"),
+  voidedAt: tz("voided_at"),
+  voidReason: text("void_reason"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const invoicePayments = pgTable("invoice_payments", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  invoiceId: uuid("invoice_id").notNull(),
+  amountMinor: bigint("amount_minor", { mode: "bigint" }).notNull(),
+  method: text("method", { enum: ["bank", "mobile_money", "cash", "other"] }).notNull(),
+  reference: text("reference").notNull(),
+  paidOn: date("paid_on").notNull(),
+  note: text("note"),
+  recordedBy: uuid("recorded_by"),
+  createdAt: createdAt(),
+});
+
+export const impersonationSessions = pgTable("impersonation_sessions", {
+  id: uuid("id").primaryKey(),
+  tenantId: uuid("tenant_id").notNull(),
+  platformUserId: uuid("platform_user_id").notNull(),
+  platformUserName: text("platform_user_name").notNull(),
+  reason: text("reason").notNull(),
+  asUserId: uuid("as_user_id").notNull(),
+  codeHash: text("code_hash"),
+  startedAt: tz("started_at").notNull(),
+  expiresAt: tz("expires_at").notNull(),
+  endedAt: tz("ended_at"),
+  endedBy: text("ended_by", { enum: ["support", "expired", "platform"] }),
 });
