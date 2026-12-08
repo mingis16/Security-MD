@@ -1,6 +1,14 @@
 import { createHash } from "node:crypto";
 import { Injectable, Logger } from "@nestjs/common";
-import { newId, patrolMediaKeys, raiseFakeGps, schema, selfieKeys, type Tx } from "@guardops/db";
+import {
+  currentTenantPlan,
+  newId,
+  patrolMediaKeys,
+  raiseFakeGps,
+  schema,
+  selfieKeys,
+  type Tx,
+} from "@guardops/db";
 import {
   bitsToSlots,
   CHECKPOINT_QR_PREFIX,
@@ -109,7 +117,15 @@ export class PatrolsService {
       PatrolOverride.safeParse(site?.o ?? {}).data ?? {},
       PatrolOverride.safeParse(post?.o ?? {}).data ?? {},
     );
-    return r.ok ? r.value.settings : company.patrols;
+    const s = r.ok ? r.value.settings : company.patrols;
+    // Plan switches (D-105): photo / voice notes only when the plan includes them.
+    const plan = await currentTenantPlan(tx);
+    if (!plan) return s;
+    return {
+      ...s,
+      photoNotes: s.photoNotes && plan.features.patrolPhotoNotes,
+      voiceNotes: s.voiceNotes && plan.features.patrolVoiceNotes,
+    };
   }
 
   /** The shift's post, or the site's first post when the shift names none (every site has one). */

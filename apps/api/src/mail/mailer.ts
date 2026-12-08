@@ -6,6 +6,8 @@ export interface MailMessage {
   to: string;
   subject: string;
   text: string;
+  /** e.g. the invoice PDF (Phase 9). */
+  attachments?: { filename: string; content: Buffer; contentType: string }[];
 }
 
 /** Email goes through this interface (spec §17: every external service has a dev implementation). */
@@ -22,7 +24,10 @@ export class ConsoleMailer extends Mailer {
   async send(msg: MailMessage): Promise<void> {
     this.sent.push(msg);
     if (this.sent.length > 100) this.sent.shift();
-    this.logger.log({ to: msg.to, subject: msg.subject }, `[console mail]\n${msg.text}`);
+    this.logger.log(
+      { to: msg.to, subject: msg.subject, attachments: msg.attachments?.map((a) => a.filename) },
+      `[console mail]\n${msg.text}`,
+    );
   }
 }
 
@@ -45,6 +50,7 @@ export class SmtpMailer extends Mailer {
       to: msg.to,
       subject: msg.subject,
       text: msg.text,
+      ...(msg.attachments?.length ? { attachments: msg.attachments } : {}),
     });
   }
 }

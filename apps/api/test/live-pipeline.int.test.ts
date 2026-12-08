@@ -124,7 +124,9 @@ describe.skipIf(!hasDocker)("live pipeline: phone → stream → worker → map 
     await stack.app.listen(0, "127.0.0.1");
     base = `http://127.0.0.1:${(stack.app.getHttpServer().address() as AddressInfo).port}`;
     api = client(stack);
-    ({ tenantId, owner } = await api.newCompany("Delta Guard", "owner@deltaguard.test"));
+    ({ tenantId, owner } = await api.newCompany("Delta Guard", "owner@deltaguard.test", {
+      plan: "premium",
+    }));
     const company = await api.get(owner, "/v1/company").expect(200);
     const s = structuredClone(company.body.settings);
     s.attendance.reviewSamplePercent = 0;

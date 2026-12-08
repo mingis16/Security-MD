@@ -10,6 +10,11 @@ export interface Principal {
   tenantId: string | null;
   role: Role;
   sessionId: string;
+  /**
+   * Set while platform support views the company (Phase 9, D-103): the impersonation session id.
+   * Such a principal is read-only and every request is written to the platform audit log.
+   */
+  impersonationId?: string;
 }
 
 export interface TenantPrincipal extends Principal {
@@ -35,6 +40,7 @@ export const IS_PUBLIC = "auth:public";
 export const REQUIRES = "auth:requires";
 export const PRINCIPAL_KIND = "auth:kind";
 export const ALLOW_WHEN_SUSPENDED = "auth:allowSuspended";
+export const ALLOW_WHEN_IMPERSONATING = "auth:allowImpersonating";
 
 /** No sign-in needed (login, accept invite, health…). */
 export const Public = () => SetMetadata(IS_PUBLIC, true);
@@ -44,6 +50,8 @@ export const Requires = (...permissions: Permission[]) => SetMetadata(REQUIRES, 
 export const ForKind = (kind: Principal["kind"]) => SetMetadata(PRINCIPAL_KIND, kind);
 /** Write endpoints that still work for a suspended company (e.g. sign out). */
 export const AllowWhenSuspended = () => SetMetadata(ALLOW_WHEN_SUSPENDED, true);
+/** The few write endpoints a read-only support view may call (end the view, sign out). */
+export const AllowWhenImpersonating = () => SetMetadata(ALLOW_WHEN_IMPERSONATING, true);
 
 export const CurrentPrincipal = createParamDecorator(
   (_: unknown, ctx: ExecutionContext): Principal => {

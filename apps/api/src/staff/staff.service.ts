@@ -32,6 +32,7 @@ import { z } from "zod";
 import { AuditService, diff } from "../audit/audit.service.js";
 import type { RequestCtx, TenantPrincipal } from "../auth/principal.js";
 import { SessionsService } from "../auth/sessions.service.js";
+import { assertGuardRoom } from "../billing/plan-gate.js";
 import { AppProblem } from "../common/problem.filter.js";
 import { escapeLike, fieldError, pgError, RESTORE_WINDOW_MS } from "../common/validation.js";
 import { SiteScope } from "../tenancy/site-scope.service.js";
@@ -223,6 +224,7 @@ export class StaffService {
   }
 
   private async insertGuard(tx: Tx, p: TenantPrincipal, input: StaffInput) {
+    await assertGuardRoom(tx); // plan guard limit (D-105)
     if (input.homeSiteId) await this.scope.assertSite(tx, p, input.homeSiteId);
     const id = newId();
     try {
@@ -365,6 +367,7 @@ export class StaffService {
     return this.tenantDb.run(p.tenantId, async (tx) => {
       const g = await this.loadGuard(tx, p, id);
       if (g.status === status) return { id, status, cancelledShifts: 0 };
+      if (status === "active") await assertGuardRoom(tx);
       await tx.update(u).set({ status }).where(eq(u.id, id));
       let cancelled = 0;
       if (status === "disabled") {
@@ -427,6 +430,7 @@ export class StaffService {
       const g = await this.loadGuard(tx, p, id, { includeRemoved: true });
       if (!g.deletedAt || Date.now() - g.deletedAt.getTime() > RESTORE_WINDOW_MS)
         throw new AppProblem("NOT_FOUND");
+      await assertGuardRoom(tx);
       try {
         await tx.transaction((sp) =>
           sp.update(u).set({ deletedAt: null, status: "active" }).where(eq(u.id, id)),

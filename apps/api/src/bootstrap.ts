@@ -5,8 +5,11 @@ import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fa
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { Logger } from "nestjs-pino";
 import { randomUUID } from "node:crypto";
+import type { Redis } from "ioredis";
 import { Readable } from "node:stream";
 import { AppModule } from "./app.module.js";
+import { countResponse } from "./billing/platform-health.service.js";
+import { REDIS } from "./infra/infra.module.js";
 import { loadEnv } from "./config/env.js";
 
 const REQUEST_ID_RE = /^[A-Za-z0-9._-]{8,128}$/;
@@ -90,6 +93,12 @@ export async function createApp(
   });
   fastify.addHook("onSend", async (req, reply) => {
     void reply.header("x-request-id", req.id);
+  });
+  // Phase 9 platform health: requests and 5xx per minute (Redis counters, fire-and-forget).
+  const redis = app.get<Redis>(REDIS);
+  fastify.addHook("onResponse", (_req, reply, done) => {
+    countResponse(redis, reply.statusCode);
+    done();
   });
 
   const doc = new DocumentBuilder()

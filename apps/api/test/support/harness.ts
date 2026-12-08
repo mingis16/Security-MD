@@ -211,8 +211,12 @@ export function client(stack: Stack) {
       .expect(200);
   }
 
-  /** Platform creates a company; its owner accepts the invite and signs in. */
-  async function newCompany(name: string, ownerEmail: string) {
+  /**
+   * Platform creates a company; its owner accepts the invite and signs in. New companies start on the
+   * trial plan (50 guards, Phase 9); tests with more guards pass `plan: "premium"` (no guard limit),
+   * as a real company that size would be.
+   */
+  async function newCompany(name: string, ownerEmail: string, opts: { plan?: string } = {}) {
     const platform = new Actor();
     await webLogin(platform, "/v1/platform/auth", "founder@platform.test", "platform password 1");
     const res = await send(platform, "post", "/v1/platform/tenants", {
@@ -224,6 +228,11 @@ export function client(stack: Stack) {
       ownerEmail,
       ownerName: "Company Owner",
     }).expect(201);
+    if (opts.plan)
+      await send(platform, "post", `/v1/platform/tenants/${res.body.id}/plan`, {
+        planCode: opts.plan,
+        reason: "Test company size",
+      }).expect(200);
     await acceptInvite(ownerEmail, "Company Owner", "owner password 123");
     const owner = new Actor();
     await webLogin(owner, "/v1/auth", ownerEmail, "owner password 123");

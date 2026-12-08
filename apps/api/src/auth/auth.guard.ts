@@ -6,12 +6,15 @@ import { timingSafeEqual } from "node:crypto";
 import { AppProblem } from "../common/problem.filter.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
 import { cookieNames } from "./cookies.js";
+import { PlatformDb } from "../platform/platform-db.service.js";
 import {
+  ALLOW_WHEN_IMPERSONATING,
   ALLOW_WHEN_SUSPENDED,
   IS_PUBLIC,
   type Principal,
   PRINCIPAL_KIND,
   REQUIRES,
+  requestCtx,
 } from "./principal.js";
 import { TokensService } from "./tokens.service.js";
 
@@ -28,7 +31,9 @@ function sameString(a: string, b: string): boolean {
  * 1. Token from `Authorization: Bearer` (guard app) or the httpOnly access cookie (admin web).
  * 2. Cookie-authenticated writes must carry the CSRF header matching the CSRF cookie.
  * 3. @Requires(...) permissions come from the shared matrix (spec §6).
- * 4. Company status: suspended ⇒ read-only for staff and blocked for guards; archived ⇒ blocked (spec §7).
+ * 4. Company status: suspended ⇒ read-only for staff; guards blocked by a manual pause but not by a
+ *    pause for non-payment (D-101); archived ⇒ blocked (spec §7).
+ * 5. Support view (D-103): read-only, must still be open, every request in the platform audit log.
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -36,6 +41,7 @@ export class AuthGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly tokens: TokensService,
     private readonly tenantDb: TenantDb,
+    private readonly platformDb: PlatformDb,
   ) {}
 
   private meta<T>(key: string, ctx: ExecutionContext): T | undefined {
@@ -78,15 +84,47 @@ export class AuthGuard implements CanActivate {
     if (!required.every((p) => can(principal.role, p))) throw new AppProblem("FORBIDDEN");
 
     if (principal.kind === "tenant" && principal.tenantId) {
-      const status = await this.tenantDb.status(principal.tenantId);
+      const { status, suspendedFor } = await this.tenantDb.access(principal.tenantId);
       if (status === null || status === "archived") throw new AppProblem("UNAUTHENTICATED");
+      // Support view first, so every request in it (refused ones too) is in the platform audit log.
+      if (principal.impersonationId) await this.supportView(req, ctx, principal);
       if (status === "suspended") {
-        if (principal.role === "GUARD") throw new AppProblem("TENANT_SUSPENDED");
-        if (!SAFE_METHODS.has(req.method) && !this.meta<boolean>(ALLOW_WHEN_SUSPENDED, ctx)) {
+        const guardMayWork = principal.role === "GUARD" && suspendedFor === "nonpayment";
+        if (principal.role === "GUARD" && !guardMayWork) throw new AppProblem("TENANT_SUSPENDED");
+        if (
+          !guardMayWork &&
+          !SAFE_METHODS.has(req.method) &&
+          !this.meta<boolean>(ALLOW_WHEN_SUSPENDED, ctx)
+        ) {
           throw new AppProblem("TENANT_SUSPENDED");
         }
       }
     }
     return true;
+  }
+
+  private async supportView(req: FastifyRequest, ctx: ExecutionContext, p: Principal) {
+    const tenantId = p.tenantId!;
+    const open = await this.tenantDb.impersonationOpen(tenantId, p.impersonationId!);
+    if (!open) throw new AppProblem("UNAUTHENTICATED", "The support view has ended");
+    const refused =
+      !SAFE_METHODS.has(req.method) && !this.meta<boolean>(ALLOW_WHEN_IMPERSONATING, ctx);
+    await this.platformDb.run(
+      {
+        actor: { type: "platform", id: open.platformUserId, name: open.platformUserName },
+        action: "platform.impersonation_request",
+        targetTenantId: tenantId,
+        targetType: "impersonation",
+        targetId: p.impersonationId!,
+        data: {
+          method: req.method,
+          path: req.url.split("?")[0]?.slice(0, 200),
+          ...(refused && { refused: true }),
+        },
+        ctx: requestCtx(req),
+      },
+      async () => undefined,
+    );
+    if (refused) throw new AppProblem("SUPPORT_READ_ONLY");
   }
 }

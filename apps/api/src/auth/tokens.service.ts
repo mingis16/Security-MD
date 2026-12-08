@@ -25,17 +25,26 @@ export class TokensService {
     this.jwt = new JwtSigner(env.AUTH_JWT_SECRET);
   }
 
-  signAccess(p: Principal): string {
+  /** `ttlS` is only shorter/longer for a support view, which lasts as long as its session (≤ 60 min). */
+  signAccess(p: Principal, ttlS: number = ACCESS_TTL_S): string {
     return this.jwt.sign(
-      { typ: "access", sub: p.userId, tid: p.tenantId, rol: p.role, sid: p.sessionId, knd: p.kind },
-      ACCESS_TTL_S,
+      {
+        typ: "access",
+        sub: p.userId,
+        tid: p.tenantId,
+        rol: p.role,
+        sid: p.sessionId,
+        knd: p.kind,
+        ...(p.impersonationId ? { imp: p.impersonationId } : {}),
+      },
+      ttlS,
     );
   }
 
   verifyAccess(token: string): Principal | null {
     const c = this.jwt.verify(token);
     if (!c || c.typ !== "access") return null;
-    const { sub, tid, rol, sid, knd } = c;
+    const { sub, tid, rol, sid, knd, imp } = c;
     if (typeof sub !== "string" || typeof sid !== "string") return null;
     if (knd !== "tenant" && knd !== "platform") return null;
     if (!(ROLES as readonly unknown[]).includes(rol)) return null;
@@ -46,6 +55,7 @@ export class TokensService {
       tenantId: knd === "tenant" ? (tid as string) : null,
       role: rol as Role,
       sessionId: sid,
+      ...(knd === "tenant" && typeof imp === "string" ? { impersonationId: imp } : {}),
     };
   }
 

@@ -20,6 +20,15 @@ export abstract class JobQueue {
   abstract enqueuePatrolWatch(job: PatrolWatchJob): Promise<void>;
   /** Phase 7: messages that must not wait for the minute tick (SOS, guard pushes, fallbacks, tests). */
   abstract enqueueNotify(job: NotifyJob, jobId?: string): Promise<void>;
+  /** Phase 9 platform health: jobs waiting / running / delayed / failed per queue. */
+  abstract counts(): Promise<Record<string, QueueCounts>>;
+}
+
+export interface QueueCounts {
+  waiting: number;
+  active: number;
+  delayed: number;
+  failed: number;
 }
 
 export class BullJobQueue extends JobQueue implements OnApplicationShutdown {
@@ -28,6 +37,9 @@ export class BullJobQueue extends JobQueue implements OnApplicationShutdown {
   private readonly patrols: Queue<PatrolWatchJob>;
   private readonly notify: Queue<NotifyJob>;
   private readonly logger = new Logger("JobQueue");
+  private readonly connection: object;
+  /** Read-only handles on every worker queue, opened on first health check. */
+  private all: Queue[] | null = null;
 
   constructor(redisUrl: string) {
     super();
@@ -53,6 +65,24 @@ export class BullJobQueue extends JobQueue implements OnApplicationShutdown {
       connection,
     });
     this.notify = new Queue<NotifyJob>(JOB_QUEUES.notify, { prefix: JOB_QUEUE_PREFIX, connection });
+    this.connection = connection;
+  }
+
+  async counts(): Promise<Record<string, QueueCounts>> {
+    this.all ??= Object.values(JOB_QUEUES).map(
+      (name) => new Queue(name, { prefix: JOB_QUEUE_PREFIX, connection: this.connection }),
+    );
+    const out: Record<string, QueueCounts> = {};
+    for (const q of this.all) {
+      const c = await q.getJobCounts("waiting", "active", "delayed", "failed");
+      out[q.name] = {
+        waiting: c.waiting ?? 0,
+        active: c.active ?? 0,
+        delayed: c.delayed ?? 0,
+        failed: c.failed ?? 0,
+      };
+    }
+    return out;
   }
 
   async enqueueNotify(job: NotifyJob, jobId?: string): Promise<void> {
@@ -131,6 +161,7 @@ export class BullJobQueue extends JobQueue implements OnApplicationShutdown {
       this.selfies.close(),
       this.patrols.close(),
       this.notify.close(),
+      ...(this.all ?? []).map((q) => q.close()),
     ]);
   }
 }
@@ -168,5 +199,12 @@ export class MemoryJobQueue extends JobQueue {
 
   async enqueueNotify(job: NotifyJob, jobId?: string): Promise<void> {
     this.notify.push({ job, jobId });
+  }
+
+  async counts(): Promise<Record<string, QueueCounts>> {
+    return {
+      imports: { waiting: this.imports.length, active: 0, delayed: 0, failed: 0 },
+      notify: { waiting: this.notify.length, active: 0, delayed: 0, failed: 0 },
+    };
   }
 }

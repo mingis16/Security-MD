@@ -121,14 +121,22 @@ export class GuardAuthService {
 
     return this.tenantDb.run(tenantId, async (tx) => {
       const [row] = await tx
-        .select({ u: schema.users, status: schema.tenants.status })
+        .select({
+          u: schema.users,
+          status: schema.tenants.status,
+          suspendedFor: schema.tenants.suspendedFor,
+        })
         .from(schema.users)
         .innerJoin(schema.tenants, eq(schema.tenants.id, schema.users.tenantId))
         .where(eq(schema.users.id, lookup.userId));
       if (!row || row.u.role !== "GUARD" || row.u.status !== "active" || row.u.deletedAt) {
         throw new AppProblem("CODE_INVALID");
       }
-      if (row.status === "suspended" || row.status === "archived")
+      // A pause for non-payment keeps guards working (D-101); a manual pause does not.
+      if (
+        (row.status === "suspended" && row.suspendedFor !== "nonpayment") ||
+        row.status === "archived"
+      )
         throw new AppProblem("TENANT_SUSPENDED");
       const u = row.u;
 
@@ -210,7 +218,12 @@ export class GuardAuthService {
   ): Promise<GuardSession> {
     const found = await this.tenantDb.run(tenantId, async (tx) => {
       const [row] = await tx
-        .select({ d: schema.devices, u: schema.users, status: schema.tenants.status })
+        .select({
+          d: schema.devices,
+          u: schema.users,
+          status: schema.tenants.status,
+          suspendedFor: schema.tenants.suspendedFor,
+        })
         .from(schema.devices)
         .innerJoin(schema.users, eq(schema.users.id, schema.devices.userId))
         .innerJoin(schema.tenants, eq(schema.tenants.id, schema.devices.tenantId))
@@ -228,7 +241,10 @@ export class GuardAuthService {
       throw new AppProblem("UNAUTHENTICATED");
     }
     const { u } = found;
-    if (found.status === "suspended" || found.status === "archived")
+    if (
+      (found.status === "suspended" && found.suspendedFor !== "nonpayment") ||
+      found.status === "archived"
+    )
       throw new AppProblem("TENANT_SUSPENDED");
     if (isLocked(u)) throw new AppProblem("ACCOUNT_LOCKED");
 

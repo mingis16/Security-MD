@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { newId, schema } from "@guardops/db";
+import { loadPlan, newId, schema } from "@guardops/db";
 import { CompanyProfile, defaultTenantSettings, Email, TenantStatus } from "@guardops/shared";
 import { and, count, desc, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
@@ -85,6 +85,8 @@ export class PlatformTenantsService {
             name: t.name,
             slug: t.slug,
             status: t.status,
+            suspendedFor: t.suspendedFor,
+            planCode: t.planCode,
             country: t.country,
             currency: t.currency,
             trialEndsAt: t.trialEndsAt,
@@ -94,6 +96,11 @@ export class PlatformTenantsService {
             staff: sql<number>`(select count(*)::int from users u where u.tenant_id = ${t.id} and u.role <> 'GUARD' and u.deleted_at is null)`,
             guards: sql<number>`(select count(*)::int from users u where u.tenant_id = ${t.id} and u.role = 'GUARD' and u.deleted_at is null)`,
             lastActivityAt: sql<Date | null>`(select max(a.created_at) from audit_logs a where a.tenant_id = ${t.id})`,
+            // Phase 9: the meter's latest day (guards with a shift that day) and last sign-in use.
+            activeGuards: sql<
+              number | null
+            >`(select d.active_guards from usage_daily d where d.tenant_id = ${t.id} order by d.date desc limit 1)`,
+            lastSeenAt: sql<Date | null>`(select max(s.last_used_at) from sessions s where s.tenant_id = ${t.id})`,
           })
           .from(t)
           .where(where)
@@ -128,6 +135,8 @@ export class PlatformTenantsService {
         let slug = base;
         for (let i = 2; slugs.has(slug); i++) slug = `${base}-${i}`;
 
+        // New companies start on the trial plan, with its message allowance (D-098).
+        const trial = await loadPlan(tx, "trial");
         const [tenant] = await tx
           .insert(schema.tenants)
           .values({
@@ -135,6 +144,8 @@ export class PlatformTenantsService {
             name: input.name,
             slug,
             status: "trial",
+            planCode: "trial",
+            ...(trial ? { messageQuotaMonthly: trial.limits.messageQuotaMonthly } : {}),
             trialEndsAt: input.trialDays
               ? new Date(Date.now() + input.trialDays * 86_400_000)
               : null,
@@ -254,9 +265,13 @@ export class PlatformTenantsService {
           .where(and(eq(schema.tenants.id, tenantId), isNull(schema.tenants.deletedAt)));
         if (!before) throw new AppProblem("NOT_FOUND");
         if (before.cap !== input.messageQuotaMonthly) {
+          // Kept as a per-company override so a plan change does not undo it (Phase 9).
           await tx
             .update(schema.tenants)
-            .set({ messageQuotaMonthly: input.messageQuotaMonthly })
+            .set({
+              messageQuotaMonthly: input.messageQuotaMonthly,
+              planOverrides: sql`jsonb_set(coalesce(${schema.tenants.planOverrides}, '{"features":{},"limits":{}}'::jsonb), '{limits,messageQuotaMonthly}', to_jsonb(${input.messageQuotaMonthly}::int), true)`,
+            })
             .where(eq(schema.tenants.id, tenantId));
           await this.audit.record(tx, {
             tenantId,

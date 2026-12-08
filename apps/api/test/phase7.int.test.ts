@@ -484,7 +484,8 @@ describe.skipIf(!dockerAvailable)("Phase 7 alerts API", () => {
 
   it("the company's message allowance: used this month vs the cap", async () => {
     const r = await api.get(owner, "/v1/alerts/usage").expect(200);
-    expect(r.body).toMatchObject({ cap: 1000, used: 1 });
+    // The demo company is on Premium (5,000 a month, Phase 9 D-098).
+    expect(r.body).toMatchObject({ cap: 5000, used: 1 });
     expect(r.body.month).toMatch(/^\d{4}-\d{2}$/);
   });
 

@@ -615,8 +615,9 @@ describe.skipIf(!hasDocker)("Phase 1 end to end (real DB + Redis)", () => {
 
   it("platform changes the company's monthly message allowance (Phase 7); audited, owners can't", async () => {
     const list = await get(platform, "/v1/platform/tenants").expect(200);
+    // New companies start on the trial plan's allowance (Phase 9, D-098).
     expect(list.body.items.find((t: { id: string }) => t.id === tenantId).messageQuotaMonthly).toBe(
-      1000,
+      200,
     );
     await send(platform, "post", `/v1/platform/tenants/${tenantId}/message-quota`, {
       messageQuotaMonthly: 2500,
@@ -628,7 +629,7 @@ describe.skipIf(!hasDocker)("Phase 1 end to end (real DB + Redis)", () => {
     const usage = await get(owner, "/v1/alerts/usage").expect(200);
     expect(usage.body.cap).toBe(2500);
     const audit = await get(owner, "/v1/audit?action=company.message_quota").expect(200);
-    expect(audit.body.items[0].data).toMatchObject({ from: 1000, to: 2500 });
+    expect(audit.body.items[0].data).toMatchObject({ from: 200, to: 2500 });
     await send(owner, "post", `/v1/platform/tenants/${tenantId}/message-quota`, {
       messageQuotaMonthly: 99999,
       reason: "trying",

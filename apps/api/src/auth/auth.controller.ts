@@ -25,7 +25,9 @@ import { ENV, type Env } from "../config/env.js";
 import { type LoginResult, AuthService } from "./auth.service.js";
 import { clearSessionCookies, cookieNames, setSessionCookies } from "./cookies.js";
 import { GuardAuthService } from "./guard-auth.service.js";
+import { ImpersonationService } from "../billing/impersonation.service.js";
 import {
+  AllowWhenImpersonating,
   AllowWhenSuspended,
   assertTenant,
   CurrentPrincipal,
@@ -51,6 +53,7 @@ export class AuthController {
     private readonly guardAuth: GuardAuthService,
     private readonly sessions: SessionsService,
     private readonly limiter: RateLimitService,
+    private readonly imp: ImpersonationService,
   ) {}
 
   /** Sends web clients their session in httpOnly cookies; the body says what happens next. */
@@ -136,12 +139,16 @@ export class AuthController {
   @Post("logout")
   @HttpCode(200)
   @AllowWhenSuspended()
+  @AllowWhenImpersonating()
   async logout(
     @CurrentPrincipal() p: Principal,
     @ReqCtx() ctx: RequestCtx,
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
-    await this.auth.logout(p, ctx);
+    // Signing out of a support view ends it; there is no real session to revoke.
+    if (p.impersonationId && p.tenantId)
+      await this.imp.end(p.tenantId, p.impersonationId, "support", ctx);
+    else await this.auth.logout(p, ctx);
     clearSessionCookies(reply, this.env, "tenant");
     return { ok: true };
   }

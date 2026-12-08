@@ -3,6 +3,7 @@ import { newId, schema, type Tx } from "@guardops/db";
 import {
   CompanyProfile,
   ONBOARDING_STEPS,
+  PLAN_FEATURE_WORDS,
   type OnboardingStep,
   TenantSettings,
   WIZARD_STEP_SCHEMAS,
@@ -11,6 +12,7 @@ import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { AuditService, diff } from "../audit/audit.service.js";
 import type { RequestCtx, TenantPrincipal } from "../auth/principal.js";
+import { assertPhotoRetention, planOf } from "../billing/plan-gate.js";
 import { AppProblem } from "../common/problem.filter.js";
 import { Storage, tenantKey } from "../storage/storage.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
@@ -79,6 +81,23 @@ export class CompanyService {
     );
   }
 
+  /**
+   * Plan limits (D-105) on settings: refuse switching ON something the plan does not include, or
+   * raising photo retention above the plan's maximum. Settings already on are left alone (the plan
+   * is applied when the feature is used), so an unrelated save never fails.
+   */
+  private async checkPlan(tx: Tx, before: TenantRow, next: unknown) {
+    const was = TenantSettings.parse(before.settings ?? {});
+    const now = TenantSettings.parse(next);
+    const plan = await planOf(tx);
+    if (now.patrols.photoNotes && !was.patrols.photoNotes && !plan.features.patrolPhotoNotes)
+      throw new AppProblem("PLAN_LIMIT", PLAN_FEATURE_WORDS.patrolPhotoNotes);
+    if (now.patrols.voiceNotes && !was.patrols.voiceNotes && !plan.features.patrolVoiceNotes)
+      throw new AppProblem("PLAN_LIMIT", PLAN_FEATURE_WORDS.patrolVoiceNotes);
+    const days = now.attendance.selfieRetentionDays;
+    if (days > was.attendance.selfieRetentionDays) await assertPhotoRetention(tx, days);
+  }
+
   private async save(
     tx: Tx,
     p: TenantPrincipal,
@@ -87,6 +106,7 @@ export class CompanyService {
     before: TenantRow,
     patch: Partial<typeof schema.tenants.$inferInsert>,
   ) {
+    if (patch.settings) await this.checkPlan(tx, before, patch.settings);
     const [after] = await tx
       .update(schema.tenants)
       .set(patch)

@@ -35,7 +35,9 @@ describe.skipIf(!hasDocker)("Phase 2 end to end (real DB + Redis)", () => {
   beforeAll(async () => {
     stack = await startStack();
     api = client(stack);
-    ({ tenantId, owner } = await api.newCompany("Freetown Guard Services", "owner@fgs.test"));
+    ({ tenantId, owner } = await api.newCompany("Freetown Guard Services", "owner@fgs.test", {
+      plan: "premium",
+    }));
   }, 600_000);
 
   afterAll(async () => {

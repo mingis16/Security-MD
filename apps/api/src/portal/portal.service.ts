@@ -4,6 +4,7 @@ import { PHOTO_CONSENT_CLIENTS_VERSION, TenantSettings } from "@guardops/shared"
 import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { TenantPrincipal } from "../auth/principal.js";
+import { requireFeature } from "../billing/plan-gate.js";
 import { AppProblem } from "../common/problem.filter.js";
 import type { ExportFile } from "../pay/export-file.js";
 import { Storage, tenantKey } from "../storage/storage.js";
@@ -45,6 +46,7 @@ export class PortalService {
   ) {}
 
   private async context(tx: Tx, p: TenantPrincipal) {
+    await requireFeature(tx, "clientPortal"); // plan switch (D-105)
     const ids = (await this.scope.siteIds(tx, p)) ?? [];
     const meta = await tx.execute<{
       company: string;

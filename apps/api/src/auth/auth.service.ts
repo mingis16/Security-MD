@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { type Db, schema, type Tx } from "@guardops/db";
+import { companyBillingState, type Db, schema, type Tx } from "@guardops/db";
 import {
   type LoginNextStep,
   mfaRequired,
@@ -261,6 +261,14 @@ export class AuthService {
       const [u] = await tx.select().from(schema.users).where(eq(schema.users.id, p.userId));
       const [t] = await tx.select().from(schema.tenants).where(eq(schema.tenants.id, p.tenantId));
       if (!u || !t || u.status !== "active" || u.deletedAt) throw new AppProblem("UNAUTHENTICATED");
+      // Phase 9: what the billing banners need, and the support-view banner (D-103).
+      const billing = await companyBillingState(tx, p.tenantId, new Date());
+      const [imp] = p.impersonationId
+        ? await tx
+            .select()
+            .from(schema.impersonationSessions)
+            .where(eq(schema.impersonationSessions.id, p.impersonationId))
+        : [];
       return {
         user: toSessionUser(u),
         company: {
@@ -275,8 +283,18 @@ export class AuthService {
           onboardingStep: t.onboardingStep,
           onboardingCompleted: !!t.onboardingCompletedAt,
           settings: TenantSettings.parse(t.settings),
+          suspendedFor: t.suspendedFor,
+          billing,
         },
         permissions: ROLE_PERMISSIONS[u.role],
+        impersonation: imp
+          ? {
+              sessionId: imp.id,
+              byName: imp.platformUserName,
+              reason: imp.reason,
+              expiresAt: imp.expiresAt.toISOString(),
+            }
+          : null,
       };
     });
   }

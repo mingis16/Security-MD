@@ -6,6 +6,7 @@ import { z } from "zod";
 import { AuditService } from "../audit/audit.service.js";
 import type { RequestCtx, TenantPrincipal } from "../auth/principal.js";
 import { SessionsService } from "../auth/sessions.service.js";
+import { requireFeature } from "../billing/plan-gate.js";
 import { AppProblem } from "../common/problem.filter.js";
 import { fieldError } from "../common/validation.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
@@ -105,6 +106,7 @@ export class UsersService {
     await this.invitations.assertEmailFree(input.email);
     const clientId = input.role === "CLIENT_VIEWER" ? (input.clientId ?? null) : null;
     const { invite, companyName } = await this.tenantDb.run(p.tenantId, async (tx) => {
+      if (input.role === "CLIENT_VIEWER") await requireFeature(tx, "clientPortal");
       if (clientId) {
         const [c] = await tx
           .select({ id: schema.clients.id })

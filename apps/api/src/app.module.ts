@@ -31,6 +31,20 @@ import { AuditController } from "./audit/audit.controller.js";
 import { AuditService } from "./audit/audit.service.js";
 import { AuthController } from "./auth/auth.controller.js";
 import { AuthGuard } from "./auth/auth.guard.js";
+import {
+  BillingController,
+  PlatformBillingController,
+  SupportViewController,
+} from "./billing/billing.controller.js";
+import {
+  BillingMailer,
+  BillingProvider,
+  ManualBillingProvider,
+} from "./billing/billing-provider.js";
+import { BillingService } from "./billing/billing.service.js";
+import { ImpersonationService } from "./billing/impersonation.service.js";
+import { PlatformBillingService } from "./billing/platform-billing.service.js";
+import { PlatformHealthService } from "./billing/platform-health.service.js";
 import { AuthService } from "./auth/auth.service.js";
 import { GuardAuthService } from "./auth/guard-auth.service.js";
 import { RateLimitService } from "./auth/rate-limit.service.js";
@@ -179,6 +193,9 @@ import { TrackingService } from "./tracking/tracking.service.js";
     MyPayController,
     ReportsController,
     PortalController,
+    BillingController,
+    SupportViewController,
+    PlatformBillingController,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ProblemFilter },
@@ -242,6 +259,12 @@ import { TrackingService } from "./tracking/tracking.service.js";
     PlatformDb,
     PlatformAuthService,
     PlatformTenantsService,
+    { provide: BillingProvider, useClass: ManualBillingProvider },
+    BillingMailer,
+    BillingService,
+    PlatformBillingService,
+    ImpersonationService,
+    PlatformHealthService,
     SiteScope,
     SitesService,
     StaffService,
