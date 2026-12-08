@@ -428,7 +428,8 @@ export class StaffService {
   restore(p: TenantPrincipal, id: string, ctx: RequestCtx) {
     return this.tenantDb.run(p.tenantId, async (tx) => {
       const g = await this.loadGuard(tx, p, id, { includeRemoved: true });
-      if (!g.deletedAt || Date.now() - g.deletedAt.getTime() > RESTORE_WINDOW_MS)
+      // An erased person can never come back (D-119).
+      if (!g.deletedAt || g.erasedAt || Date.now() - g.deletedAt.getTime() > RESTORE_WINDOW_MS)
         throw new AppProblem("NOT_FOUND");
       await assertGuardRoom(tx);
       try {

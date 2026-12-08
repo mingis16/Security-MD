@@ -117,7 +117,7 @@ The Android tools are installed on this PC by `C:\Users\USER\Tools\install-andro
   - Managed Postgres with TimescaleDB.
   - N stateless api/worker replicas behind a load balancer.
   - Managed Redis.
-- Documented fully in Phase 10, including `docker-compose.prod.example.yml` and the backup/restore drill.
+- The production set-up, backups and the restore drill are in §4 (Phase 10).
 
 ### Database roles
 
@@ -297,3 +297,106 @@ If Google is down or the key is wrong, nothing breaks: phones are recorded as "c
 - Usage missing for a day: `SELECT date, active_guards FROM usage_daily WHERE tenant_id = '…' ORDER BY date DESC LIMIT 10;` — the meter fills up to 7 missed days on its next hourly run; is the worker running?
 - A draft didn't appear: the company had no billable days (trial plan all month) or the month's last day isn't measured yet (wait until the 3rd). You can make one by hand: company → **Make draft invoice**.
 - Demo data: `pnpm db:seed` puts the demo company on Premium and adds two months of usage, a paid invoice and one waiting for payment (`--no-billing` to skip).
+
+## 4. Production server (Phase 10)
+
+One Linux server runs everything with Docker Compose (DECISIONS D-112). Files (photos, logos, PDFs) live in an S3-compatible bucket from a storage company, not on the server. Files: `infra/docker/docker-compose.prod.yml`, `infra/docker/Dockerfile`, `infra/docker/Caddyfile`, `.env.production.example`, `infra/backup/`.
+
+**What runs**
+
+| Service    | What it is                                                        | Reachable from the internet |
+| ---------- | ----------------------------------------------------------------- | --------------------------- |
+| `caddy`    | HTTPS for both addresses; gets and renews certificates by itself  | yes, ports 80 and 443       |
+| `admin`    | the office website (Next.js)                                      | only through Caddy          |
+| `api`      | the API and the live map socket                                   | only through Caddy          |
+| `worker`   | background jobs (alerts, pay, billing, seals, photo stamps)       | no                          |
+| `migrate`  | runs once at each start: applies new database changes, then stops | no                          |
+| `postgres` | the database (PostGIS + Timescale)                                | no                          |
+| `redis`    | queues, live positions, rate limits (password protected)          | no                          |
+
+**Server size for the pilot.** 4 CPU cores, 8 GB memory, 80 GB SSD (Ubuntu 24.04 LTS). That carries the load-test company (5,000 guards) with room to spare (docs/LOAD_TEST.md). Set `PG_SHARED_BUFFERS` to about a quarter of the memory (2GB for 8 GB).
+
+### 4.1 First set-up (about an hour)
+
+1. **Server:** create it, install Docker (`curl -fsSL https://get.docker.com | sh`), open ports 22, 80 and 443 only (`ufw allow 22,80,443/tcp && ufw enable`).
+2. **Addresses (DNS):** two A records pointing to the server, e.g. `app.yourcompany.com` (office website) and `api.yourcompany.com` (API). Both must share a parent (`.yourcompany.com`).
+3. **Storage bucket:** create a **private** bucket (Cloudflare R2, Backblaze B2 or AWS S3) and an access key for it only. Turn on versioning if the provider has it.
+4. **Email:** an SMTP account at an email company (see the go-live list); verify your domain there (SPF/DKIM records) so emails don't land in spam.
+5. **Code and settings:**
+   ```bash
+   git clone https://github.com/mingis16/Security-MD.git /srv/guardops && cd /srv/guardops
+   cp .env.production.example .env.production && chmod 600 .env.production
+   nano .env.production        # every SECRET (random, all different) and every CHANGE line
+   ```
+   Make each secret with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"` or `openssl rand -base64 32`. Keep a copy of `.env.production` in a password manager: **losing `AUTH_DATA_KEY` locks everyone's authenticator out.**
+6. **Start:**
+   ```bash
+   docker compose -f infra/docker/docker-compose.prod.yml --env-file .env.production build
+   docker compose -f infra/docker/docker-compose.prod.yml --env-file .env.production up -d
+   docker compose -f infra/docker/docker-compose.prod.yml --env-file .env.production ps
+   ```
+   `migrate` shows "exited (0)"; the rest "running (healthy)". Open `https://app.yourcompany.com/login`.
+7. **First platform admin:** `docker compose -f infra/docker/docker-compose.prod.yml --env-file .env.production exec api node dist/platform-bootstrap.js --email you@… --name "…"`. It prints a one-time password once. Then console → Settings (who invoices, how to pay) and Plans (real prices).
+8. **Backups:** set up §4.3 the same day.
+
+Short form used below: `C="docker compose -f infra/docker/docker-compose.prod.yml --env-file .env.production"`.
+
+### 4.2 Updates
+
+```bash
+cd /srv/guardops && git pull
+$C build && $C up -d        # migrate runs first; api and worker restart after it
+$C logs --tail 50 api worker
+```
+
+The API and worker stop gracefully (finish requests and jobs). For a database change that takes long, do it at night. To go back: `git checkout <previous tag> && $C build && $C up -d` — database changes are not undone automatically, so take a backup (`infra/backup/backup.sh`) before every update.
+
+### 4.3 Backups (D-111)
+
+- **Database:** `infra/backup/backup.sh` makes a compressed `pg_dump` in `backups/`, writes its SHA-256, copies both off the server when `BACKUP_REMOTE` is set, and deletes local copies older than `BACKUP_KEEP_DAYS` (14).
+- **Off the server (required):** install rclone (`apt install rclone`), `rclone config` → add your bucket provider (e.g. a second R2 bucket named `guardops-backups`), then `BACKUP_REMOTE=r2:guardops-backups` in `.env.production`. Set the remote bucket to delete files after 35 days.
+- **Every night at 02:00:** `crontab -e` →
+  `0 2 * * * cd /srv/guardops && infra/backup/backup.sh >> backups/backup.log 2>&1`
+- **Files** (photos, PDFs) are in the storage bucket: turn on the provider's versioning (or replication) so a deleted file can be brought back for 30 days.
+- **Check weekly:** `tail backups/backup.log` shows "done" every night, and the newest file is in the remote bucket.
+
+### 4.4 Restore drill (do it monthly, and once before going live)
+
+The drill restores into a **separate** database, so live data is never touched.
+
+```bash
+ls -lt backups/ | head -3                                   # newest backup
+infra/backup/restore.sh backups/guardops-YYYYMMDDTHHMMSSZ.dump  # → database guardops_restore
+```
+
+It checks the SHA-256, restores with Timescale's restore steps and prints row counts (companies, people, attendance events, patrol logs, payslips, invoices). Compare them with the live database (`$C exec postgres psql -U postgres -d guardops -c "SELECT count(*) FROM users"`). Then `$C exec postgres psql -U postgres -c "DROP DATABASE guardops_restore"`. Write the date and result in the table below.
+
+The automated version of this drill runs in CI: `packages/db/test/backup-restore.int.test.ts` dumps a database with real data, restores it into a fresh one and checks every table's rows, RLS and the integrity seals.
+
+**Real disaster (server lost).** New server → §4.1 steps 1, 5 (same `.env.production` from your password manager) → `$C up -d postgres` → copy the newest dump from the remote into `backups/` (`rclone copy r2:guardops-backups/<file> backups/`) → `infra/backup/restore.sh backups/<file> guardops` (type REPLACE) → `$C up -d`. Point DNS at the new server. Data since the last nightly backup is lost (at most a day); guard phones keep their unsent events and send them again.
+
+| Date       | Backup file | Rows match | Who | Notes                       |
+| ---------- | ----------- | ---------- | --- | --------------------------- |
+| 2026-12-08 | (CI drill)  | ✅         | CI  | automated drill, fresh data |
+
+### 4.5 Watching the system
+
+- **Console → Health** (Phase 9): requests and errors per minute, location queue, job queues, message spend.
+- **Logs:** `$C logs -f --tail 100 api worker` (JSON, one line per request with `request_id` and `tenant_id`). Docker keeps them; set log rotation in `/etc/docker/daemon.json`: `{"log-driver":"json-file","log-opts":{"max-size":"50m","max-file":"5"}}`.
+- **Uptime check (recommended):** a free monitor (UptimeRobot, Better Stack) calling `https://api.yourcompany.com/ready` every minute, alerting you by email / SMS.
+- **Error tracking:** STUB (D-109). Setting `SENTRY_DSN` today only prints a STUB warning.
+- **Disk:** `df -h` monthly. Location points are kept 90 days (about 1 M points a day per 1,000 guards).
+
+### 4.6 Integrity seals (D-116)
+
+Every night at 01:30 UTC the worker seals yesterday's attendance events and activity logs for every company (a digest chained to the day before). To check a company has not been changed straight in the database:
+
+```bash
+$C exec api node -e "import('@guardops/db').then(async m=>{const {db,pool}=m.createDb({connectionString:process.env.DATABASE_PLATFORM_URL});console.log(JSON.stringify(await m.verifySeals(db,'<company id>'),null,1));await pool.end()})"
+```
+
+`problems: []` = nothing sealed has changed. A `changed` day means a row of that day was edited or removed outside the app; `chain_broken` means a seal itself was replaced. Restore that day from a backup to compare, and treat it as a security incident.
+
+### 4.7 Load tests (Phase 10)
+
+How to repeat the load test: docs/LOAD_TEST.md. Never run it against the live server with real companies; use a copy.

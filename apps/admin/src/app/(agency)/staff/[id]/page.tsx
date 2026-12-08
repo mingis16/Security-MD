@@ -17,6 +17,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { ReferencePhoto } from "@/components/checking/reference-photo";
 import { ClockIns } from "@/components/staff/clock-ins";
+import { PrivacyCard } from "@/components/staff/privacy-card";
 import { SendAppCard } from "@/components/staff/send-app-card";
 import { WagePreview } from "@/components/staff/wage-preview";
 import { Button } from "@/components/ui/button";
@@ -638,6 +639,9 @@ export default function GuardPage() {
           ) : (
             <PayTab guardId={guard.id} />
           )}
+          {can("privacy.manage") ? (
+            <PrivacyCard guard={guard} onErased={() => router.push("/staff?erased=1")} />
+          ) : null}
         </>
       )}
     </div>

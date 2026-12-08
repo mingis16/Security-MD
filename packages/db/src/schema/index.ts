@@ -134,6 +134,8 @@ export const users = pgTable("users", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
   deletedAt: tz("deleted_at"),
+  /** Personal data erased on request (Phase 10, D-119): the row stays for pay and attendance records. */
+  erasedAt: tz("erased_at"),
 });
 
 export const authLookups = pgTable(

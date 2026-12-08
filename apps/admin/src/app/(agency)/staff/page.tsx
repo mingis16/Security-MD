@@ -50,6 +50,12 @@ export default function StaffPage() {
   const currency = session!.company.currency;
   const locale = session!.company.locale;
 
+  // Back from erasing a guard's personal data (privacy card on the guard page).
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("erased") === "1")
+      setMessage(t("privacy.erased"));
+  }, [t]);
+
   const load = useCallback(() => {
     const qs = new URLSearchParams({ limit: String(PAGE), offset: String(offset), status });
     if (q) qs.set("q", q);

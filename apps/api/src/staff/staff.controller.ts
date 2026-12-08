@@ -10,10 +10,11 @@ import {
   Put,
   Query,
   Req,
+  Res,
 } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { importTemplateCsv, QuickAddInput, SalaryChangeInput, StaffInput } from "@guardops/shared";
-import type { FastifyRequest } from "fastify";
+import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
   assertTenant,
@@ -25,8 +26,10 @@ import {
   Requires,
 } from "../auth/principal.js";
 import { AppProblem } from "../common/problem.filter.js";
+import { sendFile } from "../pay/pay.controller.js";
 import { Id } from "../common/validation.js";
 import { ImportsService } from "./imports.service.js";
+import { EraseInput, PrivacyService } from "./privacy.service.js";
 import { ListStaffQuery, StaffService } from "./staff.service.js";
 
 const StatusBody = z.object({ status: z.enum(["active", "disabled"]) });
@@ -40,6 +43,7 @@ export class StaffController {
   constructor(
     private readonly staff: StaffService,
     private readonly imports: ImportsService,
+    private readonly privacy: PrivacyService,
   ) {}
 
   @Get()
@@ -193,6 +197,39 @@ export class StaffController {
   ) {
     assertTenant(p);
     return this.staff.resetDevice(p, Id.parse(id), ctx);
+  }
+
+  /** Everything kept about one guard, as one JSON file (SPEC §16, D-119). Owner / admin only. */
+  @Get(":id/personal-data")
+  @Requires("privacy.manage")
+  async personalData(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @ReqCtx() ctx: RequestCtx,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    assertTenant(p);
+    const data = await this.privacy.exportData(p, Id.parse(id), ctx);
+    const badge = String(data.person.badgeNumber ?? "").replace(/[^A-Za-z0-9_-]/g, "") || "guard";
+    return sendFile(reply, {
+      contentType: "application/json; charset=utf-8",
+      filename: `personal-data-${badge}.json`,
+      body: Buffer.from(JSON.stringify(data, null, 2)),
+    });
+  }
+
+  /** Erase a switched-off guard's personal data; legal records stay (D-119). Owner / admin only. */
+  @Post(":id/erase")
+  @HttpCode(200)
+  @Requires("privacy.manage")
+  erase(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @Body() body: unknown,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
+    assertTenant(p);
+    return this.privacy.erase(p, Id.parse(id), EraseInput.parse(body), ctx);
   }
 
   /** Pay section — only OWNER, ADMIN and PAYROLL (spec §6). */

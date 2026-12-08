@@ -100,6 +100,7 @@ import {
 import { SitesService } from "./sites/sites.service.js";
 import { ImportsService } from "./staff/imports.service.js";
 import { StaffController, UserScopesController } from "./staff/staff.controller.js";
+import { PrivacyService } from "./staff/privacy.service.js";
 import { StaffService } from "./staff/staff.service.js";
 import { MemoryStorage, NoStorage, S3Storage, Storage } from "./storage/storage.js";
 import { SiteScope } from "./tenancy/site-scope.service.js";
@@ -268,6 +269,7 @@ import { TrackingService } from "./tracking/tracking.service.js";
     SiteScope,
     SitesService,
     StaffService,
+    PrivacyService,
     ImportsService,
     ScheduleService,
     liveRedisProvider,

@@ -521,6 +521,22 @@
       "whatsapp": "Send by WhatsApp",
       "sms": "Send by SMS",
       "message": "Hello {name}. Get the guard app here: {url} Then type this code: {code}"
+    },
+    "privacy": {
+      "title": "Personal data",
+      "body": "A guard may ask for a copy of what we keep about them, or for it to be erased after they leave.",
+      "download": "Download data",
+      "erase": "Erase data",
+      "eraseNeedsOff": "To erase a guard's data, switch them off first. Their pay months must be closed.",
+      "eraseWarning": "Erase {name}'s personal data?",
+      "eraseRemoves": "Removed: name, phone, badge, sign-in, payout account, face photo, clock-in photos, patrol photos and voice notes. Their phone stops working.",
+      "eraseKeeps": "Kept as they are: pay records and payslips as issued, attendance records and the activity log (the law and pay disputes need them). Location points delete themselves within 90 days.",
+      "eraseFinal": "This cannot be undone. Download the data first if they asked for a copy.",
+      "reason": "Why",
+      "reasonHint": "For example: \"Guard asked on 3 March by letter\". At least 10 letters.",
+      "typeBadge": "Type the badge number {badge} to confirm",
+      "eraseNow": "Erase now",
+      "erased": "Personal data erased."
     }
   },
   "pay": {

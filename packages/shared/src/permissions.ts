@@ -35,6 +35,8 @@ export const TENANT_PERMISSIONS = [
   "reports.read",
   /** Phase 9: the company's own plan, usage and invoices (Settings → Plan & billing). */
   "billing.read",
+  /** Phase 10: download or erase one guard's personal data on request (SPEC §16, D-119). */
+  "privacy.manage",
   "self.shifts",
   "self.pay",
   "self.attendance",
