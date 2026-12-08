@@ -37,3 +37,13 @@ What is built today, so this page can be finished in Phase 10:
 - **Client contacts' own data:** name, email, the client they belong to, sign-in records.
 - **Pay data:** salary history, pay lines, payslips, advances / loans / bonuses, waivers with their reasons, leave, and payout details (mobile money / bank / cash, provider, account number). Only Owner, Admin and Payroll see other people's pay; supervisors and client contacts never do. A guard sees only their own pay — the method and provider, not the stored account number. Payslips and payroll lines are never edited after a month is closed (fixes are separate correction lines). Exports are in the activity log.
 - **Pay questions** a guard sends ("Ask about my pay") are seen by Owner, Admin and Payroll, with the answer.
+
+## Billing data and the support view (Phase 9)
+
+What is built today, so this page can be finished in Phase 10:
+
+- **Usage counts.** Once a day the platform stores, per company: how many guards had a shift, how many guard accounts and sites it has, how much file space it uses, how many WhatsApp/SMS were sent, and when it was last used. **Counts only** — no names, locations or photos. Used for invoices and kept with them.
+- **Invoices and payments.** Company name, month, plan, the counts above, amounts, the payment method and reference the platform typed in, and who recorded it. Companies see their own in Settings → Plan & billing; only the platform sees all of them. The invoice PDF is emailed to the company's owners (address stored masked in the message log).
+- **Support view ("view as company").** GuardOps support can look at a company's account **read-only**, only with a written reason, for at most an hour. The company sees a banner (who, why, until when) and can end it at once; the owners get an email; it is in the company's activity log; **every page support opens is recorded** in the platform audit log. Support cannot change anything in this view.
+- **Paused for non-payment.** The office becomes read-only; nothing is deleted and guards keep working (clock-in, patrols, SOS, tracking during shifts work as before).
+- **Platform health.** Request and error counts per minute (no content, no people), kept 3 hours in Redis.

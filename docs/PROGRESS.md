@@ -2,16 +2,49 @@
 
 **Where the code lives:** `C:\Users\USER\Projects\Security-MD` (moved 2026-12-02 after Windows wiped the old folder under `INetCache` — see DECISIONS D-020). GitHub: `mingis16/Security-MD`.
 
-**Current phase:** 8 · Payroll, client portal, My Pay — **built on branch `phase-8` (from `phase-7`), awaiting founder review.** The founder approved the Phase 8 plan on 2026-12-06 with these choices (DECISIONS D-086 … D-097): the office marks leave, payslips in the app and as a PDF, a simple payout spreadsheet now, and the client portal shows names and photos.
-**Next phase:** 9 · Platform plans, billing, usage (and the NFC reminder). **Do not start without explicit OK.**
+**Current phase:** 9 · SaaS business layer (plans, usage, invoices, late payment, platform console, support view, health) — **built on branch `phase-9` (from `phase-8`), awaiting founder review.** The founder approved the Phase 9 plan on 2026-12-07 with these choices (DECISIONS D-098 … D-107): NFC postponed again, invoices in each company's currency, billing on the average of daily active guards, due and grace days per company (default 14 + 7), and guards keep working in an unpaid pause.
+**Next phase:** 10 · Hardening, usability & scale proof — the founder said on 2026-12-08 to continue into Phase 10 after Phase 9 (branch `phase-10`).
 
-**Branches:** `phase-1` is merged into `main`. `phase-2` … `phase-7` wait for review; `phase-8` builds on them.
+**Branches:** `phase-1` is merged into `main`. `phase-2` … `phase-8` wait for review; `phase-9` builds on them.
 
-**Founder to-do:** (1) Phase 0 UI-kit approval and the ⚠️ items D-012 … D-016 are still outstanding. (2) Phase 2 checklist further down. (3) **Phase 3:** make the free Expo account, do the first EAS build (RUNBOOK §2), run the 5-guard session (docs/UX_TEST.md), and get a Krio speaker to review `apps/guard/messages/kri.json` (now also with the SOS and "Are you safe?" words). (4) **Phase 4:** the checklist below; when ready, set up Google Play Integrity (RUNBOOK "Phone safety check", ~20 minutes, free). (5) **Phases 5 and 6:** the checklists below; measure the battery on a real 12-hour shift. (6) **Phase 7:** the checklist below; **choose an SMS company** (D-079); when ready set up WhatsApp, Firebase push and browser-alert keys (RUNBOOK "Alerts and messages"). The app needs a **new build** for pushes. (7) **Phase 8:** the checklist below; **send a sample bulk-payment file** from your bank / Orange Money / Afrimoney so the payout sheet can match it exactly (D-092); the guard app needs a **new build** for My Pay and the photo consent card. (8) **Phase 9 reminder:** NFC checkpoints were postponed at your request (D-050). Bring them back up when Phase 9 starts.
+**Founder to-do:** (1) Phase 0 UI-kit approval and the ⚠️ items D-012 … D-016 are still outstanding. (2) Phase 2 checklist further down. (3) **Phase 3:** make the free Expo account, do the first EAS build (RUNBOOK §2), run the 5-guard session (docs/UX_TEST.md), and get a Krio speaker to review `apps/guard/messages/kri.json` (now also with the SOS and "Are you safe?" words). (4) **Phase 4:** the checklist below; when ready, set up Google Play Integrity (RUNBOOK "Phone safety check", ~20 minutes, free). (5) **Phases 5 and 6:** the checklists below; measure the battery on a real 12-hour shift. (6) **Phase 7:** the checklist below; **choose an SMS company** (D-079); when ready set up WhatsApp, Firebase push and browser-alert keys (RUNBOOK "Alerts and messages"). The app needs a **new build** for pushes. (7) **Phase 8:** the checklist below; **send a sample bulk-payment file** from your bank / Orange Money / Afrimoney so the payout sheet can match it exactly (D-092); the guard app needs a **new build** for My Pay and the photo consent card. (8) **Phase 9:** the checklist below; set your real **prices** (Console → Plans) and **how to pay** (Console → Settings) before the first invoice. NFC checkpoints stay postponed (your choice); ask for them when you want them.
 
 ---
 
-## Phase 8 — built
+## Phase 9 — built
+
+**"Done when" (SPEC §18):** "I can create a tenant on a trial, convert it to paid, see its usage, invoice it, and suspend/reactivate it." ✅ `apps/api/test/phase9.int.test.ts` does exactly that on a real database: new company on **Trial** → moved to **Standard** (active) → the meter measures its days (console + company see them) → last month's draft (10 guards × SLE 50.00) gets a discount line and is **sent** (number, due in 14 days, PDF to the owner) → one day after the due date **Payment late** → 7 days later **paused for non-payment** (office read-only, guard still works) → payment recorded → **active at once**. Plus: guard limit and client portal switched off by the plan, a missing price blocks sending, a manual pause still stops guards, the support view (one-time link, read-only, every request recorded, owner told, ended by either side) and the health page.
+
+**How it works (D-098 … D-107):** plans carry a price per active guard per month **per currency**, features and limits; one company can get exceptions. Every hour the worker measures each finished day (guards with a shift that day). After a month ends the worker drafts invoices; the platform checks, adjusts and sends them; payments are recorded by hand (online payment is a STUB). Late payment moves a company to "Payment late", then after its extra days to an **unpaid pause** where the office is read-only and guards keep working; paying ends it at once.
+
+**Database** (`0009_billing.sql`): plans (Trial / Standard / Premium, placeholder prices), platform settings (who invoices, how to pay), daily usage, invoices (global number sequence), invoice payments, support-view sessions; company plan exceptions, payment terms and why a pause happened. RLS on every company table.
+
+**Worker:** queue `billing` — usage hourly, drafts daily, late-payment steps hourly; owner emails sent after each change commits.
+
+**API:** `GET /v1/billing` and invoice PDFs for the company; console `GET|POST /v1/platform/plans`, `/v1/platform/tenants/:id/billing | plan | plan-overrides | billing-terms | invoices | support-view`, `/v1/platform/invoices` (+ `/:id/lines | issue | payments | void | pdf`), `/v1/platform/settings/billing`, `/v1/platform/health`; `POST /v1/auth/support-view` (+ `/end`). Plan checks on adding guards (one by one, import, switching back on), client contacts and the portal, patrol photos / voice notes, photo keep time, WhatsApp / SMS. `GET /v1/auth/me` now carries the plan, what is owed and the support view.
+
+**Admin**
+
+- **Platform console** with a menu: **Companies** (plan, unpaid pause, active guards; click a company), a company's **billing page** (plan & status, move plan, payment terms, exceptions, usage by day, invoices, status history, support views, **View as company**), **Invoices** (filter, open one: lines, extra lines, send, record payment, cancel, PDF), **Plans** (prices per currency, limits, features, archive), **Health** (last hour minute by minute, queues, message spend) and **Settings** (who invoices, how to pay).
+- **Settings → Plan & billing** for owners and admins: plan and what it includes, this month's average guards, invoices with PDFs, how to pay.
+- **Banners** on every office page: payment late (with the pause date), paused (unpaid or by hand), trial ending, and the support view (who, why, until when, **End**). Settings pages are read-only during a support view.
+
+### Phase 9 manual checklist
+
+_On the dev PC: `pnpm dev:services`, `pnpm db:migrate` (adds 0009), a fresh `pnpm db:seed` (Premium plan, two months of usage, one paid and one waiting invoice), then `pnpm dev`._
+
+1. Sign in to the **platform console** (`/platform/login`) → **Plans**: Trial, Standard, Premium. Edit Standard → add a price for another currency (e.g. NGN 1500.00) → Save.
+2. **Settings**: type your company name and how to pay → Save.
+3. **Companies** → **New company** (trial 14 days) → accept the owner invite in Mailpit / the API log. Open the company: status **Trial**, plan Trial.
+4. As that owner: add 2 guards → fine. In the console set an **exception** guard limit 2 → as the owner try a third guard → "This is not included in your plan … up to 2 guards". Remove the exception.
+5. Console → company → **Move to plan** → Standard (reason) → status **Active**; the owner's Settings → **Plan & billing** shows Standard and SLE 50.00 per guard.
+6. Open the demo company → **Usage**: days with active guards. **Invoices**: last month's sent invoice; the one before is paid. Download the PDF.
+7. On the demo company press **Make draft invoice** for an earlier month with usage (or wait for the worker on the 1st) → open the draft → add "Launch discount -100.00" → **Save lines** → **Send invoice** → the owner gets the PDF.
+8. **Late payment:** company → Payment terms → days to pay 1, extra days 0 (reason) → send a draft dated in the past… or wait for the hourly step after the due date → the owner sees **"A payment is overdue…"**, then **"Your account is paused because a payment is overdue"**; office buttons refuse changes; a guard can still clock in.
+9. **Record payment** (mobile money, a reference) → the owner's banner disappears straight away.
+10. **Pause** a company by hand on the Companies page → the guard app cannot sign in ("account paused"). Reactivate.
+11. **View as company** on a company (reason ≥ 10 letters) → a new tab opens its office with the blue support banner; try saving a setting → refused; **End** → back to sign-in. The owner got an email; Settings → Activity log shows it.
+12. Console → **Health**: requests per minute move while you click around; background job queues are listed.
 
 **"Done when" (SPEC §18):** "Table-driven payroll tests pass with exact totals; running totals match a full recompute for the seeded month; a guard can read and hear their pay." ✅
 
@@ -504,21 +537,22 @@ _On the real phone (RUNBOOK §2):_
 
 ## Verification status (what actually ran)
 
-| Check                                                                                                                           | Where     | Result                                                                               |
-| ------------------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------ |
-| `pnpm format:check`, `lint`, `typecheck` (all turbo tasks) — phase-7                                                            | dev PC    | ✅ 2026-12-06                                                                        |
-| Unit tests (shared 183 · api 65 · admin 59 · guard 64 · ui-tokens 14 · worker 13 · db 11)                                       | dev PC    | ✅ 2026-12-06                                                                        |
-| `next build` (admin, incl. `/alerts`, `/settings/alerts`, `/settings/notifications`)                                            | dev PC    | ✅ 2026-12-06                                                                        |
-| Integration (Testcontainers): DB 263 + API 142 tests, incl. the **ladders simulator** (each step exactly once, crash + restart) | dev PC    | ✅ 2026-12-06                                                                        |
-| CI on `phase-7`                                                                                                                 | GitHub CI | ✅ run 47694154181 (commit 063783c)                                                  |
-| Phase 6: CI run 47649113085 (commit 0ae7fd6) ✅ — 1,000-guard live map p95 1.5 s                                                |           |                                                                                      |
-| Phase 8: CI run 47715331370 (commit 8f91b58) ✅ — local: unit 474, DB integration 350, API integration 161, admin build         |           |                                                                                      |
-| Phase 5: CI run 47526770758 (commit 997adf5) ✅ — DB 202 + API 103 integration, 1,000-guard patrol simulation                   |           |                                                                                      |
-| Phase 4: CI run 47498369357 (commit e955ea4) ✅                                                                                 |           |                                                                                      |
-| Phase 3: CI run 47491771499 (commit 1adda85) ✅                                                                                 |           |                                                                                      |
-| Guard native module (Kotlin/Swift) compiled                                                                                     | EAS       | ⏳ first EAS build, or a local APK once the Android SDK install finishes (slow line) |
-| Real phone, airplane mode, 5-guard usability session                                                                            | founder   | ⏳                                                                                   |
-| Phase 2: CI run 47297303821 (commit 31dec0b) ✅ · local integration 2026-12-04 ✅                                               |           |                                                                                      |
+| Check                                                                                                                                              | Where     | Result                                                                               |
+| -------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------ |
+| `pnpm format:check`, `lint`, `typecheck` (all turbo tasks) — phase-7                                                                               | dev PC    | ✅ 2026-12-06                                                                        |
+| Unit tests (shared 183 · api 65 · admin 59 · guard 64 · ui-tokens 14 · worker 13 · db 11)                                                          | dev PC    | ✅ 2026-12-06                                                                        |
+| `next build` (admin, incl. `/alerts`, `/settings/alerts`, `/settings/notifications`)                                                               | dev PC    | ✅ 2026-12-06                                                                        |
+| Integration (Testcontainers): DB 263 + API 142 tests, incl. the **ladders simulator** (each step exactly once, crash + restart)                    | dev PC    | ✅ 2026-12-06                                                                        |
+| CI on `phase-7`                                                                                                                                    | GitHub CI | ✅ run 47694154181 (commit 063783c)                                                  |
+| Phase 9 (2026-12-08): unit shared 250 · api 65 · admin 81 · worker 13 · db 16 · ui-tokens 14 ✅ — integration DB 403 + API 175 ✅ — admin build ✅ |           |                                                                                      |
+| Phase 6: CI run 47649113085 (commit 0ae7fd6) ✅ — 1,000-guard live map p95 1.5 s                                                                   |           |                                                                                      |
+| Phase 8: CI run 47715331370 (commit 8f91b58) ✅ — local: unit 474, DB integration 350, API integration 161, admin build                            |           |                                                                                      |
+| Phase 5: CI run 47526770758 (commit 997adf5) ✅ — DB 202 + API 103 integration, 1,000-guard patrol simulation                                      |           |                                                                                      |
+| Phase 4: CI run 47498369357 (commit e955ea4) ✅                                                                                                    |           |                                                                                      |
+| Phase 3: CI run 47491771499 (commit 1adda85) ✅                                                                                                    |           |                                                                                      |
+| Guard native module (Kotlin/Swift) compiled                                                                                                        | EAS       | ⏳ first EAS build, or a local APK once the Android SDK install finishes (slow line) |
+| Real phone, airplane mode, 5-guard usability session                                                                                               | founder   | ⏳                                                                                   |
+| Phase 2: CI run 47297303821 (commit 31dec0b) ✅ · local integration 2026-12-04 ✅                                                                  |           |                                                                                      |
 
 ## Stubs (STUB-labelled, visible in UI/logs)
 
@@ -527,11 +561,11 @@ _On the real phone (RUNBOOK §2):_
 | Demo seed: no clock-in/location history                 | `packages/db/src/seed/demo.ts`                    | later (simulator covers it)   |
 | k6 load tests (simulator live mode is real)             | `infra/k6`, `tools/simulator`                     | Phase 10                      |
 | Telemetry exporters (OTel/Sentry)                       | `apps/api/src/telemetry.ts` logs STUB if env set  | Phase 10                      |
-| Platform plans, billing, usage, impersonation           | not built                                         | Phase 9                       |
+| Online payment (card / mobile-money checkout, links)    | `ManualBillingProvider.paymentLink` → null        | later (manual payments now)   |
 | Play Integrity decoding (no Google project yet)         | `INTEGRITY_PROVIDER=none` → `NoIntegrityVerifier` | founder: RUNBOOK setup        |
 | iPhone safety check (App Attest)                        | `GuardDeviceModule.swift` throws "not available"  | when iPhones are used         |
 | Automatic face matching                                 | not built; `SELFIE_MISMATCH` reserved             | later (people compare now)    |
-| NFC checkpoints (incl. NTAG 424 DNA)                    | not built; QR only (D-044, D-050)                 | **Phase 9 — remind founder**  |
+| NFC checkpoints (incl. NTAG 424 DNA)                    | not built; QR only (D-044, D-050)                 | postponed again (founder)     |
 | Krio read-aloud → English voice; Krio text DRAFT        | `apps/guard/src/components/read-aloud-button.tsx` | review before pilot           |
 | Guard app download link in "Send the app"               | `NEXT_PUBLIC_GUARD_APP_URL`                       | when the APK/Play link exists |
 | SMS sending (no SMS company chosen)                     | `SMS_PROVIDER=console`; skipped in production     | **founder: choose (D-079)**   |
@@ -544,6 +578,8 @@ _On the real phone (RUNBOOK §2):_
 ## Known gaps / decisions to revisit
 
 - **Fixed flaky test (Phase 7, 2026-12-06):** `packages/db/test/phase7.int.test.ts` › "the allowance…" failed in a full run and in CI: the SOS row was due at the database's `now()` (microseconds) while the test ticked at a JS `new Date()` that could fall in the same millisecond, so the SOS was "not due yet". The test now sets an explicit due time; the assertions are unchanged.
+- **Not built in Phase 9:** online payment (STUB), companies changing their own plan (they contact the platform), invoice PDFs in French / Krio, taxes / VAT lines (add them by hand as extra lines), credit notes (cancel and re-send instead), automatic currency conversion (each currency needs its own price).
+- **Phase 9 test changes:** tests with more than 50 guards put their company on Premium (D-107); the Phase 1 allowance test now starts from the trial plan's 200; the Phase 7 allowance test reads Premium's 5,000 for the demo company. Assertions otherwise unchanged.
 - **Not built in Phase 8:** guards asking for leave in the app (the office marks it), sending payslips by WhatsApp, a per-contact "stop these emails" switch for the daily client report, payslip download inside the guard app (on screen only; the office prints the PDF).
 
 - An access token stays valid up to 15 minutes after a role change or switch-off (sessions are revoked; refresh then fails).
@@ -623,4 +659,4 @@ _On the real phone (RUNBOOK §2):_
 
 ## Next
 
-Phase 9: platform plans, billing, usage, impersonation (SPEC §18) — and bring back **NFC checkpoints** (D-050). **Waiting for the founder's OK.**
+Phase 10: hardening, usability & scale proof (SPEC §18) — approved by the founder on 2026-12-08 (branch `phase-10`). Online payment stays a STUB until just before going live.

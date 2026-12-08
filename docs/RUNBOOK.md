@@ -269,3 +269,31 @@ If Google is down or the key is wrong, nothing breaks: phones are recorded as "c
 **Daily client report email.** The worker's `reports` job runs every 15 minutes and, from the chosen hour (default 07:00 company time), emails each client contact with an email address a PDF of yesterday — once per day per contact (`notifications_log`, template `daily_report`). It uses the same `MAIL_PROVIDER` / `SMTP_*` settings as invitations; without them it only prints to the worker log. To stop it for a company: Settings → Client portal → untick the report.
 
 **Demo data.** `pnpm db:seed` now also closes **last month** (payslips for every guard, an advance spread over two months and a bonus), gives guards mobile-money payout details, and adds a client contact (`client@demo.guardops.test`, same password as the demo owner; change with `--client-email`). Use `--no-close-month` to leave last month open.
+
+### Plans, invoices and payments (Phase 9)
+
+**Before the first invoice.** Console → **Settings**: who invoices (name, address / tax number), **how to pay** (bank account, Orange Money / Afrimoney number — printed on every invoice and shown in each company's Settings → Plan & billing). Console → **Plans**: check the prices per active guard per month for **every currency** your companies use (the starting prices are placeholders: Standard SLE 50.00, Premium SLE 80.00). A company whose currency has no price gets a draft marked "no price" that cannot be sent.
+
+**Each month.**
+
+1. From the 1st (by the 3rd at the latest) the worker drafts last month's invoice for every company with billable days. Console → **Invoices → Draft**.
+2. Open each draft: check the average guards and the total; add discounts or set-up fees as extra lines; **Send invoice**. It gets its number, a due date (the company's days to pay, default 14) and the owners get the PDF by email.
+3. When money arrives (bank / mobile money), open the invoice → **Record payment** with the reference. Paid in full → the company is active again at once, even if it was paused.
+
+**Late payment (automatic, hourly).** After the due date → "Payment late" banner and an email to the owners with the pause date. After the company's extra days (default 7) → **paused for non-payment**: the office can only look; **guards keep working**. Paying ends it immediately. To give a company more time: Console → company → **Payment terms** (reason required). A pause you make by hand (Companies → Pause) blocks guards too and is never lifted automatically.
+
+**Trials.** New companies start on the Trial plan (50 guards) for the trial days you choose. Owners are reminded 7 days and 1 day before the end. To convert: company → **Move to plan** → Standard or Premium. A trial that ends without a move behaves like a late payment.
+
+**Exceptions for one company.** Company → **Exceptions**: a bigger guard limit, more messages, a feature on or off — with a reason; written to both activity logs.
+
+**Support view.** Company → **View as company** → give a reason → a new tab opens the company's office read-only for 30 minutes. The company sees a banner and can end it; the owners get an email. Every page you open is recorded.
+
+**Health.** Console → **Health**: requests and server errors per minute, location points, the location queue (waiting / stuck), background jobs and message spend. Red error rate or stuck points → check the API and worker logs.
+
+**Worker jobs** (queue `billing`): `usage` hourly at :05, `drafts` daily 02:30 UTC, `dunning` hourly at :20. Billing emails use the same `MAIL_PROVIDER` / `SMTP_*` settings; without them they only appear in the worker log. **STUB:** online payment (card / mobile-money checkout) — today payments are recorded by hand.
+
+**Checks if billing looks wrong.**
+
+- Usage missing for a day: `SELECT date, active_guards FROM usage_daily WHERE tenant_id = '…' ORDER BY date DESC LIMIT 10;` — the meter fills up to 7 missed days on its next hourly run; is the worker running?
+- A draft didn't appear: the company had no billable days (trial plan all month) or the month's last day isn't measured yet (wait until the 3rd). You can make one by hand: company → **Make draft invoice**.
+- Demo data: `pnpm db:seed` puts the demo company on Premium and adds two months of usage, a paid invoice and one waiting for payment (`--no-billing` to skip).

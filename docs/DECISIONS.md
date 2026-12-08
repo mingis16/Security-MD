@@ -475,3 +475,47 @@ Windows wiped the original folder under `INetCache` on 2026-12-02. The repo now 
 ### D-097 · Reports
 
 **Decision.** Money & reports → Reports: attendance for any dates up to a year, grouped by site, client or guard — shifts, worked, absent, on leave, late shifts and minutes, hours worked, patrol % — on screen, CSV or Excel. Needs `reports.read` (Owner, Admin, Supervisor, Payroll); supervisors see only their sites. Each download is in the activity log. Menu items for Pay and Reports are hidden from people without access. **Why.** Spec §12.2.
+
+## Phase 9 · SaaS business layer (approved by the founder 2026-12-07; built 2026-12-08)
+
+Founder choices: NFC postponed again; invoices in each company's own currency; billing on the average of daily active guards; due and grace days set per company by the platform (default 14 + 7); an unpaid pause keeps guards working.
+
+### D-098 · Plans, features and limits
+
+**Decision.** A `plans` table (platform-wide, companies may read it): code, name, trial or paid, **a price per active guard per month for each currency** (`{"SLE": "5000"}`, minor units), features (client portal, WhatsApp, SMS, patrol photos, patrol voice notes, face match — face match stays off, Phase 4) and limits (guard limit or none, WhatsApp/SMS a month, longest photo keep). Starting plans: **Trial** (free, 50 guards, 200 messages), **Standard** (SLE 50.00, 500 guards, 1,000 messages) and **Premium** (SLE 80.00, no guard limit, 5,000 messages, photos up to a year) — the prices are placeholders the founder changes in Console → Plans. One company can get **exceptions** (`tenants.plan_overrides`, e.g. a bigger guard limit), each with a reason, written to both audit logs. A company's message allowance follows its plan (or its exception). Plans are archived, never deleted. **Why.** Spec §12.4 "plans with feature flags and limits".
+
+### D-099 · Usage: the average of daily active guards
+
+**Decision.** The worker's meter (hourly) writes one `usage_daily` row per company per **finished** day (company time): **active guards** (guards with a shift that day that wasn't cancelled, replaced or on leave — the billing basis, founder choice), guard accounts, sites, file storage (newest day only), WhatsApp/SMS sent, last activity, status and plan. It catches up to 7 missed days and never rewrites a day. Days on a trial plan or while archived are not billable. A month's charge = price × (sum of active guards over the days) ÷ days in the month, rounded half-up in minor units. **Why.** Fair to companies whose numbers change during the month; one simple number they can check every day (Settings → Plan & billing).
+
+### D-100 · Invoices: drafted by the worker, checked and sent by the platform
+
+**Decision.** After a month ends the worker drafts each company's invoice (from the 1st once the last day is measured, or from the 3rd), **in the company's own currency** with one line per plan used that month, refreshed until it is sent. The platform checks it, adds lines by hand (discounts, set-up fees — kept when the draft is refreshed) and **sends** it: it gets the next number `INV-YYYY-NNNNNN` (one global sequence), a due date from that company's terms (**default 14 days, then 7 extra days**, set per company in the console), and a PDF emailed to the owners. If the plan has **no price in that currency** the draft says so (`no_price`) and cannot be sent. Sent invoices never change: they are paid (bank / mobile money / cash, recorded by hand, part payments allowed, never more than owed) or cancelled with a reason (not once anything is paid). Payments go through a `BillingProvider`; today only the **manual** one exists. **STUB:** online payment (card, mobile-money checkout, payment links). **Why.** Spec §12.4 "manual invoicing and payments behind a BillingProvider".
+
+### D-101 · Late payment and the unpaid pause
+
+**Decision.** An hourly worker step moves only automatic states: an invoice unpaid after its due date, or a trial that ended while still on the trial plan → **payment late** (`past_due`, owners emailed with the pause date); still so after the company's extra days → **paused for non-payment** (`suspended` + `suspended_for = 'nonpayment'`). In an unpaid pause the **office is read-only but guards keep working** (sign in, clock in, patrol, SOS — founder choice: safety first). A pause made by hand in the console (`manual`) still blocks guards and is never changed automatically. Paying in full makes the company **active at once** (no waiting for the hourly step). Every change is written to the company's audit log as "system / billing" and each email goes out once (`notifications_log` keys). **Why.** Spec §12.4 "past_due → grace period → suspended", with the founder's guard-safety choice.
+
+### D-102 · Trials
+
+**Decision.** New companies start on the **Trial** plan (the console's trial days, default 14). Owners get reminders 7 days and 1 day before the end. Moving the company to a paid plan in the console makes it active. A trial that ends on the trial plan follows D-101 (payment late, then the unpaid pause). **Why.** Spec §12.4 "create a tenant on a trial, convert it to paid".
+
+### D-103 · Support view ("view as company")
+
+**Decision.** From a company's billing page the platform can open a **read-only** view of the company as its first owner, for 5–60 minutes (default 30), with a reason of at least 10 letters. The console gets a one-time link (`/support-view#code`; the code is in the fragment, so it never reaches server logs, works once and only for 2 minutes; only its hash is stored). The view is a short access cookie with no refresh: **every request in it is written to the platform audit log (refused ones marked `refused`)**, any change is refused ("Support view is read-only"), the company sees a banner with who is looking, why, until when and an **End** button, the owners get an email, and it is in the company's own audit log. The console can end it early. **Why.** Spec §12.4 "impersonation", with tenant trust: visible, recorded, cannot change anything.
+
+### D-104 · Platform health
+
+**Decision.** Console → Health shows the last hour minute by minute: API requests and server errors (Redis counters per minute, kept 3 hours), location points stored, the location queue (waiting and stuck), background job queues, WhatsApp/SMS sent this month with the top companies, and failed messages in 24 hours. It refreshes every 30 s; if Redis is down the database half still shows. **Why.** Spec §12.4 "platform health"; the founder needs one page to see trouble.
+
+### D-105 · What the plan switches off
+
+**Decision.** Checked by the API, refused with "This is not included in your plan" plus plain words: **adding guards** past the guard limit (one by one, quick add, import — the import stops at the limit and says why — and switching a guard back on or restoring one); inviting **client contacts** and opening the client portal (and the morning client report) without the client portal; turning **patrol photos / voice notes** on; keeping photos longer than the plan allows; **WhatsApp / SMS** without those features (alerts fall back to push and email). A smaller plan never deletes anything: guards above the limit keep working, settings already on stay on; only new additions are refused. **Why.** Spec §12.4; never break a company's live operation because of a plan change.
+
+### D-106 · Background schedule
+
+**Decision.** Worker queue `billing`: usage at minute 5 of every hour, drafts daily at 02:30 UTC, late payment at minute 20 of every hour (one copy at a time; BullMQ job schedulers). Each reads company ids across companies with the platform role, written to the platform audit log once a day. Emails are queued inside the database change and sent after it commits. **Why.** Same pattern as Phases 7–8 (exactly once, crash safe).
+
+### D-107 · Tests with big companies use the Premium plan
+
+**Decision.** Integration tests that create more than 50 guards (the 1,000-guard import, the 1,000-guard live pipeline) put their company on Premium first (`newCompany(…, { plan: "premium" })`), as a real company that size would be. The assertions are unchanged. **Why.** The trial guard limit (D-098) is real; the tests describe a large paying customer.
