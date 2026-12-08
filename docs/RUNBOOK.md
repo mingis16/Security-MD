@@ -229,7 +229,12 @@ If Google is down or the key is wrong, nothing breaks: phones are recorded as "c
 6. Test: on **My alerts** type your phone, tick "Yes, send me alerts on WhatsApp", Save, press **Send me a test**.
 7. Delivery reports that fail send the message again on the person's next channel. Reports are refused unless Meta's signature matches.
 
-**SMS.** STUB — no SMS company chosen yet (founder to-do, DECISIONS D-079). `SMS_PROVIDER=console` means SMS is skipped in production and the next channel (email) is used.
+**SMS (D-120).** Two companies are built in; pick one (founder to-do, D-079) and fill only its lines in `.env`, then `$C up -d worker api`:
+
+- **Africa's Talking** (`SMS_PROVIDER=africastalking`): `AT_USERNAME`, `AT_API_KEY` (SECRET), optional `AT_SENDER_ID` (an approved sender name, max 11 letters; empty = their shared number). Try it first with the sandbox: `AT_USERNAME=sandbox`, `AT_BASE_URL=https://api.sandbox.africastalking.com` and the simulator on their website.
+- **Twilio** (`SMS_PROVIDER=twilio`): `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` (SECRET), `TWILIO_FROM` (a Twilio number `+1…`, an approved sender name, or a Messaging Service id `MG…`).
+
+The worker refuses to start if the chosen company's lines are missing. Test: Settings → Alerts → **Send a test**, with your own number on My alerts and SMS ticked. A wrong number fails at once and goes to the next channel; "no credit" or the company being down is retried. `SMS_PROVIDER=console` (default) means SMS is skipped in production and the next channel (email) is used. Each SMS counts against the company's message allowance.
 
 **Email.** Uses the same `MAIL_PROVIDER` / `SMTP_*` settings as invitations, read by the worker as well.
 
@@ -384,7 +389,7 @@ The automated version of this drill runs in CI: `packages/db/test/backup-restore
 - **Console → Health** (Phase 9): requests and errors per minute, location queue, job queues, message spend.
 - **Logs:** `$C logs -f --tail 100 api worker` (JSON, one line per request with `request_id` and `tenant_id`). Docker keeps them; set log rotation in `/etc/docker/daemon.json`: `{"log-driver":"json-file","log-opts":{"max-size":"50m","max-file":"5"}}`.
 - **Uptime check (recommended):** a free monitor (UptimeRobot, Better Stack) calling `https://api.yourcompany.com/ready` every minute, alerting you by email / SMS.
-- **Error tracking:** STUB (D-109). Setting `SENTRY_DSN` today only prints a STUB warning.
+- **Error tracking (D-109):** make a free Sentry project (platform "Node.js"; or a GlitchTip one), copy its **DSN** (Settings → Client Keys) into `SENTRY_DSN`, then `$C up -d api worker`. Every error the API or worker logs then also appears in Sentry with its request and company id (no names, no request bodies), at most 30 a minute per service. Turn on Sentry's email alerts for new issues. Test: `$C exec api node -e "import('@guardops/shared').then(async m=>{const r=m.createErrorReporter({dsn:process.env.SENTRY_DSN,service:'api',environment:'test'});console.log(r.capture(new Error('GuardOps test error')));await r.flush()})"` — an event id is printed and the error shows in Sentry within a minute. Empty `SENTRY_DSN` = errors only in the logs. Traces (OpenTelemetry) are not built.
 - **Disk:** `df -h` monthly. Location points are kept 90 days (about 1 M points a day per 1,000 guards).
 
 ### 4.6 Integrity seals (D-116)

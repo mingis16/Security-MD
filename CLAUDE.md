@@ -32,20 +32,22 @@ tools/simulator     guard simulator: patrol planner + live mode (simulated phone
 
 ## Commands
 
-| What                                                                   | Command                                                                   |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Install                                                                | `pnpm install`                                                            |
-| Start dev services (Postgres+PostGIS+Timescale, Redis, MinIO, Mailpit) | `pnpm dev:services`                                                       |
-| Apply migrations                                                       | `pnpm db:migrate`                                                         |
-| Seed demo data                                                         | `pnpm db:seed` (demo company + `.sim/` phone keys)                        |
-| Run everything in dev                                                  | `pnpm dev` (api :4000, admin :3000, worker, Expo)                         |
-| Guard app only                                                         | `pnpm --filter @guardops/guard dev` (needs an EAS dev build on the phone) |
-| Lint / typecheck / unit tests                                          | `pnpm lint` · `pnpm typecheck` · `pnpm test`                              |
-| DB integration tests (needs Docker)                                    | `pnpm test:integration`                                                   |
-| Admin e2e (Playwright)                                                 | `pnpm --filter @guardops/admin test:e2e`                                  |
-| Regenerate token CSS after editing tokens                              | `pnpm tokens:build`                                                       |
-| Simulator                                                              | `pnpm simulate live --guards 50` (API with `RATE_LIMITS=off`) · `patrols` |
-| First platform super admin                                             | `pnpm --filter @guardops/api platform:bootstrap -- --email … --name "…"`  |
+| What                                                                   | Command                                                                      |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Install                                                                | `pnpm install`                                                               |
+| Start dev services (Postgres+PostGIS+Timescale, Redis, MinIO, Mailpit) | `pnpm dev:services`                                                          |
+| Apply migrations                                                       | `pnpm db:migrate`                                                            |
+| Seed demo data                                                         | `pnpm db:seed` (demo company + `.sim/` phone keys)                           |
+| Run everything in dev                                                  | `pnpm dev` (api :4000, admin :3000, worker, Expo)                            |
+| Guard app only                                                         | `pnpm --filter @guardops/guard dev` (needs an EAS dev build on the phone)    |
+| Lint / typecheck / unit tests                                          | `pnpm lint` · `pnpm typecheck` · `pnpm test`                                 |
+| DB integration tests (needs Docker)                                    | `pnpm test:integration`                                                      |
+| Admin e2e (Playwright)                                                 | `pnpm --filter @guardops/admin test:e2e`                                     |
+| Regenerate token CSS after editing tokens                              | `pnpm tokens:build`                                                          |
+| Simulator                                                              | `pnpm simulate live --guards 50` (API with `RATE_LIMITS=off`) · `patrols`    |
+| First platform super admin                                             | `pnpm --filter @guardops/api platform:bootstrap -- --email … --name "…"`     |
+| Load tests (5,000-guard seed, API with `RATE_LIMITS=off`)              | `k6 run infra/k6/guards.js` · `k6 run infra/k6/admin.js` (docs/LOAD_TEST.md) |
+| Production (on the server)                                             | RUNBOOK §4: `docker compose -f infra/docker/docker-compose.prod.yml …`       |
 
 ## Conventions (SPEC §17 plus our decisions)
 
@@ -76,6 +78,9 @@ tools/simulator     guard simulator: patrol planner + live mode (simulated phone
 - **Client portal (Phase 8):** CLIENT_VIEWER sees only their client's sites (`users.client_id` → `SiteScope`), never pay, live locations or phone numbers. Show a clock-in photo only when the portal setting allows it **and** the guard's `photo_consent_version >= PHOTO_CONSENT_CLIENTS_VERSION`. The daily report never contains photos. Changing the face-photo wording means bumping `PHOTO_CONSENT_VERSION` (guards are asked again on Home).
 - **Billing (Phase 9):** a company's plan is read only through `currentTenantPlan` / `loadEffectivePlan` (plan + per-company exceptions). Refuse things a plan doesn't include with the helpers in `apps/api/src/billing/plan-gate.ts` (`requireFeature`, `assertGuardRoom`, `assertPhotoRetention` → `PLAN_LIMIT` with plain words); never delete or switch off what a company already has when its plan shrinks. Invoice maths is `guardsCharge` (shared) inside `generateDraftInvoice`; status changes for late payment only via `dunningAction` / `applyDunning` (packages/db `jobs/billing.ts`). `suspended_for = 'nonpayment'` keeps guards working (auth guard `guardMayWork`); `'manual'` blocks them. Billing emails are queued in `notifications_log` inside the change and sent after commit (`queueOwnerMails` → `markMailSent`). Online payments are a STUB behind `BillingProvider`.
 - **Support view (Phase 9):** an access token with an `imp` claim is read-only; a write route that must work in it needs `@AllowWhenImpersonating()` (only logout / end today). The auth guard logs every request in it to the platform audit log — don't bypass `supportView()`.
+- **Personal data (Phase 10, D-119):** a guard's data copy and erasure live only in `apps/api/src/staff/privacy.service.ts`. A new table or file that holds guard personal data must be added to **both** `exportData` and `erase` (and to docs/PRIVACY.md). Pay records, payslips, attendance events and the activity log are kept on erasure; the user row stays with `erased_at` set and can never be restored.
+- **Errors and messages (Phase 10):** log real errors at level `error` with `{ err, tenantId }` — the pino hook (`pinoErrorHook`) sends them to Sentry when `SENTRY_DSN` is set; never put names, phone numbers or request bodies in an error log. New SMS / WhatsApp companies are plain-`fetch` senders in `apps/worker/src/notify/senders.ts` that return `{ ok, permanent }` (permanent = go to the next channel now), with tests using `fakeFetch`.
+- **Integrity seals (Phase 10, D-116):** changing the columns hashed by `sealDay` breaks the chain for old days — add a seal format version instead.
 - **New tenant table checklist:** `tenant_id uuid not null`, `call app.enable_tenant_rls(...)`, indexes lead with `tenant_id`, and a fixture in `packages/db/test/isolation.int.test.ts` (the suite fails without one).
 
 ## Environment notes

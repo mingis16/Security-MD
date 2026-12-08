@@ -59,5 +59,5 @@ Phase 10 review (SPEC §16, DECISIONS D-114), 2026-12-08. Re-run this list befor
 - ⚠️ An access token stays valid up to 15 minutes after a role change or switch-off.
 - ⚠️ A phone app that never reports a safety check stays "not checked" (D-040). Google Play Integrity needs the founder's Google project (RUNBOOK).
 - ⚠️ A printed QR code is a bearer secret (D-044); a clock-in always needs a face photo.
-- ⚠️ No error-tracking service yet (Sentry / OpenTelemetry STUB, D-109): errors are in the JSON logs and the console Health page.
+- ⚠️ Error tracking is built (Sentry / GlitchTip, D-109) but only works once a project DSN is set (`SENTRY_DSN`). Until then errors are in the JSON logs and the console Health page. Traces (OpenTelemetry) are not built.
 - ⚠️ No outside penetration test yet. Recommended before large customers (see the go-live list).

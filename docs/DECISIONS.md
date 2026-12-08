@@ -398,7 +398,7 @@ Windows wiped the original folder under `INetCache` on 2026-12-02. The repo now 
 
 **Decision.** WhatsApp and SMS (they cost money) count against the company's monthly allowance, default **1,000** (`tenants.message_quota_monthly`). At 80 % the owners get one email (and another at 100 %); from 100 % alerts go by email, push and the website only — except SOS and missed safety checks, which always send. The platform console changes a company's allowance (reason required, written to both audit logs); Settings → Alerts shows the month's use. **Why.** Founder choice (approved plan).
 
-### D-079 · SMS company: decided later (STUB)
+### D-079 · SMS company: decided later (updated by D-120: two companies built)
 
 **Decision.** `SMS_PROVIDER=console` is the only option for now. In production SMS therefore counts as "not set up" and is skipped (the next channel is used). Picking an SMS company (e.g. a local aggregator or Africa's Talking) is a **founder to-do**; the sender interface is ready for it. **Why.** Founder chose "decide later".
 
@@ -519,3 +519,77 @@ Founder choices: NFC postponed again; invoices in each company's own currency; b
 ### D-107 · Tests with big companies use the Premium plan
 
 **Decision.** Integration tests that create more than 50 guards (the 1,000-guard import, the 1,000-guard live pipeline) put their company on Premium first (`newCompany(…, { plan: "premium" })`), as a real company that size would be. The assertions are unchanged. **Why.** The trial guard limit (D-098) is real; the tests describe a large paying customer.
+
+## Phase 10 · Hardening, usability & scale proof (founder: "continue working on phase 9 and 10", 2026-12-08)
+
+The founder asked to go straight on from Phase 9, to leave online payments until just before going live, and for a list of everything to pay for before launch at the end. The open choices below use the simplest option that meets the spec; the ones marked **founder** are worth a look.
+
+### D-108 · Phase 10 scope
+
+**Decision.** Phase 10 builds: k6 load tests and their results (`docs/LOAD_TEST.md`), query fixes found by them, a security review (`docs/SECURITY.md`) with its fixes, the production Docker set-up and RUNBOOK §4, nightly backups with a restore drill (scripts + an automated drill in CI), the optional hash chain (D-116), a complete `docs/PRIVACY.md` with the data-rights feature it promises (D-119), and the script for the final usability round. **Not built:** online payment (stays a STUB, founder), error-tracking exporters (D-109). The usability round needs real people: it is prepared for the founder (`docs/UX_TEST.md`), not run. **Why.** SPEC §18 Phase 10; the founder's instructions.
+
+### D-109 · Error tracking: Sentry-compatible, no SDK; logs + Health page + an uptime monitor
+
+**Update (2026-12-08, "finish the engineering").** Error tracking is now built without an SDK: `packages/shared/src/error-report.ts` sends each error that the API or the worker **logs at level error** (a pino hook, so every service and job is covered without wiring each one) to a Sentry or GlitchTip project as one HTTP "envelope" request, when `SENTRY_DSN` is set. It sends the error type, message, stack, service, request id and company id — never request bodies, headers, cookies or names — at most 30 errors a minute per service, and never blocks or breaks the request. Start-up crashes are sent before the process exits. Why no SDK: the official one patches Node internals and adds many packages; this is ~200 lines with tests. Traces (OpenTelemetry) stay a STUB.
+
+**Original decision.** OpenTelemetry / Sentry exporters are not wired (`apps/api/src/telemetry.ts` still prints a STUB warning if their settings are present). For the pilot: JSON logs with request and company ids (`docker compose logs`, rotated), the platform console **Health** page (Phase 9), and a free outside **uptime monitor** on `/ready` (RUNBOOK §4.5). **Why.** Each tool is another account and (past the free tier) another bill; one server and a few companies don't need traces yet. Wire Sentry (its free tier is enough to start) when there are several servers or the first hard-to-find error. **Revisit:** before many companies.
+
+### D-110 · Only the configured proxies are trusted for the client address
+
+**Decision.** `TRUST_PROXY_HOPS` (default 1 = Caddy) replaces "trust every proxy". The client address used for rate limits and the activity log is read that many hops from the right of `X-Forwarded-For`. **Why.** With "trust every proxy", anyone could send a fake `X-Forwarded-For` and get a fresh sign-in allowance on every request, defeating the per-address lockouts (security review). 0 = the API faces the internet directly.
+
+### D-111 · Backups: nightly dump, off the server, drilled
+
+**Decision.** `infra/backup/backup.sh` (cron 02:00): `pg_dump -Fc` of the whole database inside the postgres container, its SHA-256, a copy to an outside bucket with rclone (`BACKUP_REMOTE`), 14 days kept on the server (35 in the bucket, set on the bucket). `restore.sh` restores into a **separate** database by default (Timescale pre/post restore steps) and prints row counts; replacing production needs typing REPLACE. The same commands run in CI on every build (`backup-restore.int.test.ts`: every table's rows, hypertables and RLS identical after the restore). Files are protected by the bucket provider's versioning. **Why.** A daily dump is enough for a pilot (at most a day lost; phones resend their unsent events). Point-in-time recovery (WAL archiving) or a managed database comes with scale. **Revisit:** when a lost day would hurt (many companies).
+
+### D-112 · Production: one server, Docker Compose, Caddy, files in a bucket
+
+**Decision.** `infra/docker/docker-compose.prod.yml`: Caddy (automatic HTTPS for `app.` and `api.` addresses), the admin website (Next.js standalone), the API, the worker, a one-shot `migrate` service (runs as `guardops_migrator`, so the API never has schema rights), Postgres (Timescale + PostGIS) and Redis (password, no eviction), none of the last two reachable from outside. One multi-stage `Dockerfile` builds all three images, runs them as the unprivileged `node` user and bakes in no secrets. Photos and PDFs go to an S3-compatible bucket outside the server. CI builds the images and starts the stack on every push. The first platform admin is made with `node dist/platform-bootstrap.js` inside the API image. **Why.** Cheapest set-up that a non-specialist can run (RUNBOOK §4); the API and worker are stateless, so the scale path (managed Postgres + Redis, several API/worker copies behind a load balancer) needs no code change.
+
+### D-113 · Load test: k6 on one PC, at the SPEC §3 rates
+
+**Decision.** `infra/k6/guards.js` signs in up to 1,000 seeded phones (real device keys from the seed, signed payloads exactly like the app), clocks them in, then sends **1,000 location points a second** (4 per upload, a phone's 2-minute batch) and **35 patrol ticks a second** for 5 minutes while one office browser times the live map over its WebSocket. `infra/k6/admin.js` has office users click through the 16 busiest pages of a **5,000-guard company** (Home, Today, Live map, Staff, Schedule, Alerts, Patrols, Reports, Pay, Review queue…). Thresholds fail the run on a missed target. Everything (k6, API, worker, Postgres, Redis) ran on **one 4-core Windows PC** with Docker, so the numbers are a floor, not a ceiling. **Results (docs/LOAD_TEST.md):** no failed requests and no lost points in any run. Office pages are under 1 s for one person; the pay preview takes about 1.4 s. The phone-side rates could **not** be shown: the PC got about 50 points/s through, and Docker Desktop froze at 25 % and at full rate. **The phone targets and 60,000 guards on shift must be proven on a production-size server with a separate load machine before many companies** (scale plan in LOAD_TEST.md; founder go-live list).
+
+### D-114 · Security review fixes
+
+**Decision.** From the review (`docs/SECURITY.md`): (1) trusted proxy hops (D-110); (2) API reference pages `/docs` off in production unless `API_DOCS=on`; (3) admin website headers: a Content-Security-Policy for frames, base, forms and objects, and a Permissions-Policy (no camera, microphone, location, payment, USB); (4) the spreadsheet library's old sub-packages (`unzipper`, `uuid`) forced to patched versions; (5) SMTP sign-in (`SMTP_USER` / `SMTP_PASSWORD`) for real email companies; (6) **`COOKIE_DOMAIN` is required in production** — the admin website reads the API's anti-forgery cookie, so with separate `app.` and `api.` addresses and no shared cookie domain every office save failed (found while writing RUNBOOK §4; compose now refuses to start without it). Script restrictions in the CSP are not set (Next.js inlines scripts; a nonce policy needs per-request rendering) — an accepted gap. **Why.** SPEC §16.
+
+### D-115 · Long id lists are one array parameter
+
+**Decision.** Queries over "these guards / these shifts" use `= ANY($1::uuid[])` with the whole list as **one** parameter (`anyUuid()` in packages/db) instead of `IN (a, b, …)`. **Why.** Found by the load test: closing or previewing pay for a 5,000-guard company sends ~150,000 shift ids, which overflowed Postgres' 65,535-parameter limit and failed. Also: the demo seed closes last month's pay through the app role (RLS on), so a second demo company in the same database is never mixed in.
+
+### D-116 · Nightly integrity seals (the optional hash chain)
+
+**Decision.** Every night at 01:30 UTC the worker writes, per company and per UTC day, a SHA-256 over that day's **attendance events** and **activity-log rows** (columns that never change, in id order) **chained to the previous day's seal** (`integrity_seals`, append-only, read-only for companies). `verifySeals` recomputes them: a changed or deleted row shows as `changed` on its day; a replaced seal shows as `chain_broken`. Missed nights are caught up (up to 31 days). **Why.** Rows are already append-only for the app; a seal also exposes edits made straight in the database (a hand edit, an old copy restored) — useful in a pay or attendance dispute. Kept simple: per day, not per row, so it costs one query per company per night. **Not built:** a screen for it (RUNBOOK §4.6 has the command); publishing the daily digests outside the platform (true tamper-evidence against the operator) — later if customers ask.
+
+### D-117 · Query tuning from the load test
+
+**Decision.** Three changes and one non-change, with measurements in LOAD_TEST.md "Query tuning":
+
+1. Long id lists go in as one array parameter (D-115).
+2. Pay previews in progress, or finished in the last 5 s, are shared per company and month. With 5 office people at once, the preview's p95 went from 7.4 s to 3.3 s and other pages from 2.2 s to under 0.25 s. Closing a month never uses a shared preview.
+3. Pay groups leave per guard before matching it to shifts.
+4. The pay query's small sort-to-disk stays: a bigger `work_mem` made it slower, because Postgres then stopped using parallel workers.
+
+**Why.** SPEC §15: run `EXPLAIN ANALYZE` on hot queries and record the results.
+
+### D-118 · Final usability round: prepared, run by the founder
+
+**Decision.** `docs/UX_TEST.md` "Phase 10 final usability round": 7 guard tasks (set up, clock in, tick a patrol, read and hear pay, the reason for a deduction, SOS, clock out offline) for at least 5 guards of different reading levels on a low-end Android phone, and 6 office tasks (site with a fence, guard with a salary, a week of shifts in under 10 minutes; who is late; why a pay amount; a guard's data copy) for at least 2 office testers. Phase 10 is only approved after it passes and what confused testers is fixed. **Why.** SPEC §5.4; Claude cannot test with people.
+
+### D-119 · A guard's personal data: download, and erase after they leave (founder: check with a lawyer)
+
+**Decision.** Guard → **Personal data** (Owner and Admin only, new permission `privacy.manage`, both in the activity log):
+
+- **Download data:** one JSON file with everything kept about the guard (details, consents, phones, salary history, shifts, clock-ins with places and checks, corrections, patrols, site-boundary events, location points, leave, adjustments, payslips, pay questions) and 24-hour links to their photos and voice notes. Never: password / PIN hashes, authenticator, phone keys.
+- **Erase data:** only for a guard who is **switched off** and whose every worked month has **closed pay**; the owner types a reason (10+ letters) and the guard's badge number. Removed at once: name (→ "Erased person"), phone, badge, email, sign-in, payout account, face photo, clock-in photos, patrol photos and voice notes; the phone is unlinked and future shifts cancelled; the person can never be restored (`users.erased_at`, migration 0011). **Kept:** pay records and payslips as issued, attendance events and the activity log (legal and pay-dispute records, and append-only); location points and patrol ticks go by their normal 90-day / 12-month rules. The log entry has the reason, never the name.
+
+**Why.** SPEC §16 requires "export or delete a guard's personal data on request" and no phase had built it. Erasing everything would break payslips and the legal pay history; keeping pay and attendance under a nameless id is the usual approach. **Founder:** ask a lawyer which records Sierra Leone (and each country you sell to) requires you to keep, and for how long; change what is kept if needed.
+
+### D-120 · SMS: Africa's Talking and Twilio both built; the founder picks one
+
+**Decision.** `SMS_PROVIDER` is `console` (default), `africastalking` or `twilio`. Both senders are plain HTTP calls in `apps/worker/src/notify/senders.ts` (no SDKs), with tests. The text is one line, "title: message", at most 300 letters (about 2 SMS parts). A wrong or blocked number is a permanent failure (the next channel, email, is used at once). "No credit", rate limits and the company being down are retried. The worker refuses to start when the chosen company's keys are missing. In production, SMS counts as "set up" on My alerts and Settings → Alerts once a company is configured. **Why.** The founder will pay for one tomorrow (go-live list). Africa's Talking is usually cheaper and better connected in West Africa; Twilio covers more countries. Building both means the choice is just a settings change. **Not built:** SMS delivery reports (the message shows "sent" when the company accepts it); a phone-number check before sending (the company rejects bad numbers).
+
+### D-121 · The morning report email can be switched off per contact
+
+**Decision.** `users.daily_report_off_at` (migration 0012). A client contact switches the morning report email off or on in the client portal (**Emails**). The office does it on **Settings → Users** (permission `users.manage`). Each change is in the activity log, with who made it (contact or office). A switched-off contact still sees and downloads every report in the portal. The email now says how to stop it. Only client contacts have the switch; guards and office people never get this email. **Why.** SPEC §12.3 and email good practice: people must be able to stop regular emails without asking. This was listed as not built in Phase 8. **Not built:** a one-click unsubscribe link in the email itself. That needs a signed link that works without signing in; add it if contacts ask, or if an email company requires a `List-Unsubscribe` header.
