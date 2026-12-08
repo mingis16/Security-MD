@@ -9,6 +9,7 @@ import {
   NotifyProcessor,
 } from "./alerts/alerts.processor.js";
 import { SELFIE_PURGE_QUEUE } from "./attendance/selfie.processor.js";
+import { BillingProcessor, BillingScheduler } from "./billing/billing.processor.js";
 import { loadWorkerEnv } from "./config/env.js";
 import { Databases } from "./db/databases.js";
 import { RosterProcessor, RosterScheduler } from "./schedule/roster.processor.js";
@@ -40,6 +41,7 @@ const env = () => loadWorkerEnv();
  * live map pushes (Socket.IO Redis emitter) and the presence sweep. Phase 7: the alert scheduler
  * (late / absent / wellness, escalation ladders) and message sending (push, browser, WhatsApp, SMS,
  * email). Phase 8: pay running totals (outbox drain, corrections) and the morning client report PDFs.
+ * Phase 9: the usage meter, monthly draft invoices and the late-payment steps with their emails.
  */
 @Module({
   imports: [
@@ -80,6 +82,7 @@ const env = () => loadWorkerEnv();
       { name: JOB_QUEUES.alerts },
       { name: JOB_QUEUES.notify },
       { name: JOB_QUEUES.pay },
+      { name: JOB_QUEUES.billing },
     ),
   ],
   providers: [
@@ -105,6 +108,8 @@ const env = () => loadWorkerEnv();
     AlertsScheduler,
     PayProcessor,
     PayScheduler,
+    BillingProcessor,
+    BillingScheduler,
   ],
 })
 export class WorkerModule {}
