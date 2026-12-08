@@ -23,6 +23,16 @@ export class SystemScheduler implements OnApplicationBootstrap {
         opts: { removeOnComplete: 100, removeOnFail: 500 },
       },
     );
-    this.logger.log("heartbeat scheduler registered (every 60 s)");
+    // Nightly seals (D-116) at 01:30 UTC, after the day's last writes have committed.
+    await this.queue.upsertJobScheduler(
+      "integrity-seal",
+      { pattern: "30 1 * * *", tz: "UTC" },
+      {
+        name: "integrity-seal",
+        data: {},
+        opts: { removeOnComplete: 30, removeOnFail: 100, attempts: 3 },
+      },
+    );
+    this.logger.log("heartbeat (every 60 s) and integrity seal (01:30 UTC) scheduled");
   }
 }

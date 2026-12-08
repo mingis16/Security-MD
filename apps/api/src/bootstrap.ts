@@ -29,7 +29,9 @@ export async function createApp(
       return typeof incoming === "string" && REQUEST_ID_RE.test(incoming) ? incoming : randomUUID();
     },
     requestIdHeader: false,
-    trustProxy: true,
+    // Only the configured number of proxies is trusted for X-Forwarded-For (D-110).
+    // hop 0 is the proxy next to the API; trusting hops < N is Fastify's "number of hops" rule.
+    trustProxy: (_address: string, hop: number) => hop < env.TRUST_PROXY_HOPS,
     bodyLimit: 1_048_576,
   });
 
@@ -101,6 +103,7 @@ export async function createApp(
     done();
   });
 
+  if (env.API_DOCS === "off") return app; // production default (D-114)
   const doc = new DocumentBuilder()
     .setTitle(`${env.APP_NAME} API`)
     .setVersion("v1")

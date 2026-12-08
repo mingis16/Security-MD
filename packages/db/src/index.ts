@@ -1,4 +1,4 @@
-export { createDb, newId, withTenant, type Db, type Tx, type CreateDbOptions } from "./client";
+export { anyUuid, createDb, newId, withTenant, type Db, type Tx, type CreateDbOptions } from "./client";
 export * as schema from "./schema";
 export {
   generateRoster,
@@ -202,3 +202,17 @@ export {
   voidInvoice,
   writeUsage,
 } from "./jobs/billing";
+
+// Phase 10: production images run migrations from the bundle (apps/api/dist/migrate.js).
+export { migrationsFolder, runMigrations } from "./migrate";
+
+// Phase 10: nightly integrity seals over attendance events and the activity log (D-116).
+export {
+  SEAL_KINDS,
+  type SealKind,
+  type SealProblem,
+  type SealTotals,
+  sealDay,
+  sealMissedDays,
+  verifySeals,
+} from "./jobs/integrity";

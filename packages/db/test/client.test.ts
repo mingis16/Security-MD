@@ -1,7 +1,17 @@
+import { sql } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
-import { newId, withTenant, type Db } from "../src/client";
+import { anyUuid, newId, withTenant, type Db } from "../src/client";
 
 describe("db client helpers", () => {
+  it("anyUuid() sends a 150,000-id list as ONE parameter (a 5,000-guard month, D-115)", () => {
+    const ids = Array.from({ length: 150_000 }, () => newId());
+    const q = new PgDialect().sqlToQuery(sql`SELECT 1 WHERE id = ${anyUuid(ids)}`);
+    expect(q.sql).toBe("SELECT 1 WHERE id = ANY($1::uuid[])");
+    expect(q.params).toHaveLength(1);
+    expect(q.params[0]).toHaveLength(150_000);
+  });
+
   it("newId() returns time-ordered UUID v7 values", () => {
     const a = newId();
     const b = newId();

@@ -1,5 +1,5 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import { sql } from "drizzle-orm";
+import { type SQL, sql } from "drizzle-orm";
 import pg from "pg";
 import { v7 as uuidv7 } from "uuid";
 import * as schema from "./schema";
@@ -45,3 +45,10 @@ export async function withTenant<T>(
 export function newId(): string {
   return uuidv7();
 }
+
+/**
+ * `= ANY($1::uuid[])` with the whole list as ONE parameter. Use it instead of `IN (a, b, …)` for
+ * lists that grow with the company: a 5,000-guard month has 150,000 shift ids, which overflows the
+ * query builder and Postgres' 65,535-parameter limit (Phase 10 load test, D-115).
+ */
+export const anyUuid = (ids: readonly string[]): SQL => sql`ANY(${sql.param([...ids])}::uuid[])`;

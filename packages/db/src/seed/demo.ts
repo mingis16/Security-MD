@@ -54,6 +54,11 @@ export interface SeedOptions {
   now?: Date;
   /** Work out and close last month's pay (needs `daysBack` to reach back over it). */
   closePreviousMonth?: boolean;
+  /**
+   * Pool on the app role (RLS on) for closing the month. The platform role bypasses RLS, so with a
+   * second demo company in the same database its pay months would be mixed in (D-115).
+   */
+  appPool?: pg.Pool;
   /** A client contact (portal) for the first client, with the owner's password. */
   clientEmail?: string;
   /** Phase 9: usage for the last two months and two invoices (one paid, one waiting). */
@@ -484,7 +489,7 @@ export async function seedDemo(pool: pg.Pool, o: SeedOptions): Promise<SeedResul
     // ── Phase 8: last month's pay, worked out and closed ──
     let closedPeriod: string | null = null;
     if (o.closePreviousMonth) {
-      const db = drizzle(pool, { schema });
+      const db = drizzle(o.appPool ?? pool, { schema });
       const today = { year: now.getUTCFullYear(), month: now.getUTCMonth() + 1 };
       const last = prevMonth(today);
       const lastKey = `${last.year}-${String(last.month).padStart(2, "0")}`;

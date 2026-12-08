@@ -448,6 +448,15 @@ const FIXTURES: Record<string, Fixture> = {
       params: [date, d.tenantId],
     };
   },
+  integrity_seals: (d) => {
+    const id = newId();
+    return {
+      id,
+      sql: `insert into integrity_seals (id, tenant_id, kind, day, row_count, digest)
+            values ($1, $2, 'audit', $3, 1, repeat('a', 64))`,
+      params: [id, d.tenantId, nextFixtureDate()],
+    };
+  },
   invoices: (d) => {
     const id = newId();
     return {

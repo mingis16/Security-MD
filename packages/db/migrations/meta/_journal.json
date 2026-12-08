@@ -71,6 +71,13 @@
       "when": 1796889600000,
       "tag": "0009_billing",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796976000000,
+      "tag": "0010_integrity",
+      "breakpoints": true
     }
   ]
 }

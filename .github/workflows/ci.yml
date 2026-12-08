@@ -59,3 +59,48 @@ jobs:
           # No install in this job, so there is no pnpm store to cache (the post-step would fail).
           package-manager-cache: false
       - run: pnpm audit --prod --audit-level=high
+
+  images:
+    name: Production images (build + start)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      # Throwaway settings: random secrets, no real outside services (RUNBOOK §4).
+      - name: Make a test .env.production
+        run: |
+          cp .env.production.example .env.production
+          r() { openssl rand -hex 24; }
+          sed -i \
+            -e "s|^APP_DOMAIN=.*|APP_DOMAIN=localhost|" \
+            -e "s|^API_DOMAIN=.*|API_DOMAIN=api.localhost|" \
+            -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(r)|" \
+            -e "s|^APP_DB_PASSWORD=.*|APP_DB_PASSWORD=$(r)|" \
+            -e "s|^PLATFORM_DB_PASSWORD=.*|PLATFORM_DB_PASSWORD=$(r)|" \
+            -e "s|^MIGRATOR_DB_PASSWORD=.*|MIGRATOR_DB_PASSWORD=$(r)|" \
+            -e "s|^REDIS_PASSWORD=.*|REDIS_PASSWORD=$(r)|" \
+            -e "s|^AUTH_JWT_SECRET=.*|AUTH_JWT_SECRET=$(r)|" \
+            -e "s|^AUTH_DATA_KEY=.*|AUTH_DATA_KEY=$(r)|" \
+            -e "s|^S3_ENDPOINT=.*|S3_ENDPOINT=https://s3.invalid|" \
+            -e "s|^S3_BUCKET=.*|S3_BUCKET=ci|" \
+            -e "s|^S3_ACCESS_KEY_ID=.*|S3_ACCESS_KEY_ID=ci|" \
+            -e "s|^S3_SECRET_ACCESS_KEY=.*|S3_SECRET_ACCESS_KEY=ci-secret|" \
+            -e "s|^SMTP_HOST=.*|SMTP_HOST=smtp.invalid|" \
+            -e "s|^PG_SHARED_BUFFERS=.*|PG_SHARED_BUFFERS=256MB|" \
+            .env.production
+      - name: Build the images
+        run: docker compose -f infra/docker/docker-compose.prod.yml --env-file .env.production build
+      - name: Start the stack (migrations, API, worker, admin)
+        run: |
+          docker compose -f infra/docker/docker-compose.prod.yml --env-file .env.production \
+            up -d --wait --wait-timeout 300 postgres redis api worker admin
+      - name: API answers and the admin website serves its sign-in page
+        run: |
+          C="docker compose -f infra/docker/docker-compose.prod.yml --env-file .env.production"
+          $C exec -T api node -e "fetch('http://127.0.0.1:4000/health').then(async r=>{console.log(r.status, await r.text()); process.exit(r.ok?0:1)})"
+          $C exec -T admin node -e "fetch('http://127.0.0.1:3000/login').then(r=>{console.log(r.status); process.exit(r.status<500?0:1)})"
+          $C exec -T api node -e "fetch('http://127.0.0.1:4000/docs').then(r=>{console.log('docs', r.status); process.exit(r.status===404?0:1)})"
+          $C ps
+      - name: Logs
+        if: always()
+        run: docker compose -f infra/docker/docker-compose.prod.yml --env-file .env.production logs --tail 80

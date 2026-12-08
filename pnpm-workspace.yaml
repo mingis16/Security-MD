@@ -22,3 +22,6 @@ strictPeerDependencies: false
 # Security fix (GHSA-37g9-w4hg-h9qr): socket.io-client's engine.io-client pinned an older ws 8.x.
 overrides:
   "ws@>=8.0.0 <8.23.0": ^8.23.0
+  # Phase 10 security review (D-114): patched versions under the spreadsheet library.
+  "exceljs>unzipper": ^0.12.4
+  "exceljs>uuid": ^11.1.1

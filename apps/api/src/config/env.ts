@@ -10,6 +10,12 @@ export const EnvSchema = z
     APP_NAME: z.string().min(1).default(DEFAULT_APP_NAME),
     API_PORT: z.coerce.number().int().positive().default(4000),
     API_HOST: z.string().default("0.0.0.0"),
+    /**
+     * How many reverse proxies in front of the API may set X-Forwarded-For (Phase 10, D-110). The
+     * client IP (rate limits, audit logs) is taken that many hops from the right, so a client can't
+     * fake it. 1 = Caddy (infra/docker); 0 = the API faces the internet directly.
+     */
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
     CORS_ORIGINS: z
       .string()
@@ -48,6 +54,10 @@ export const EnvSchema = z
     SMTP_HOST: z.string().optional(),
     SMTP_PORT: z.coerce.number().int().positive().default(1025),
     SMTP_FROM: z.string().default("GuardOps <no-reply@guardops.local>"),
+    /** SMTP sign-in (most email companies need it). Leave both empty for a server without sign-in. */
+    SMTP_USER: z.string().optional(),
+    /** Secret. */
+    SMTP_PASSWORD: z.string().optional(),
 
     // ── Alert messages (Phase 7; the worker sends — the API only needs to know what is set up) ─────
     PUSH_PROVIDER: z.enum(["console", "expo"]).default("console"),
@@ -100,10 +110,16 @@ export const EnvSchema = z
      * (1,000 fake phones sign in from one address). Refused in production.
      */
     RATE_LIMITS: z.enum(["on", "off"]).default("on"),
+    /**
+     * The API reference pages at /docs (Swagger). Default: on, except in production where they are
+     * off unless switched on (Phase 10 security review, D-114).
+     */
+    API_DOCS: z.enum(["on", "off"]).optional(),
   })
   .transform((env) => ({
     ...env,
     COOKIE_SECURE: env.COOKIE_SECURE ?? env.NODE_ENV === "production",
+    API_DOCS: env.API_DOCS ?? (env.NODE_ENV === "production" ? "off" : "on"),
     STORAGE_PROVIDER:
       env.STORAGE_PROVIDER ??
       (env.S3_ENDPOINT && env.NODE_ENV !== "test"

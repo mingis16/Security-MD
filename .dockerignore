@@ -1,0 +1,17 @@
+# Keep the Docker build context small and free of secrets (infra/docker/Dockerfile).
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/coverage
+.git
+.env
+.env.*
+!.env.example
+!.env.production.example
+.sim
+shots
+*.log
+# The guard app is built with EAS, not Docker; only its manifest is needed for the lockfile.
+apps/guard/**
+!apps/guard/package.json

@@ -53,6 +53,20 @@ describe("env config", () => {
     );
   });
 
+  it("trusts exactly the configured number of proxies in front of the API", () => {
+    expect(loadEnv(base).TRUST_PROXY_HOPS).toBe(1);
+    expect(loadEnv({ ...base, TRUST_PROXY_HOPS: "0" }).TRUST_PROXY_HOPS).toBe(0);
+    expect(loadEnv({ ...base, TRUST_PROXY_HOPS: "2" }).TRUST_PROXY_HOPS).toBe(2);
+    expect(() => loadEnv({ ...base, TRUST_PROXY_HOPS: "-1" })).toThrow(/TRUST_PROXY_HOPS/);
+    expect(() => loadEnv({ ...base, TRUST_PROXY_HOPS: "9" })).toThrow(/TRUST_PROXY_HOPS/);
+  });
+
+  it("API reference pages are off in production unless switched on", () => {
+    expect(loadEnv(base).API_DOCS).toBe("on");
+    expect(loadEnv({ ...base, NODE_ENV: "production" }).API_DOCS).toBe("off");
+    expect(loadEnv({ ...base, NODE_ENV: "production", API_DOCS: "on" }).API_DOCS).toBe("on");
+  });
+
   it("SMTP needs a host", () => {
     expect(() => loadEnv({ ...base, MAIL_PROVIDER: "smtp" })).toThrow(/SMTP_HOST/);
   });

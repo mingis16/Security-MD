@@ -3,7 +3,7 @@ import type { Outgoing } from "@guardops/db";
 import type { ChannelAvailability, NotifyChannel } from "@guardops/shared";
 import { createTransport, type Transporter } from "nodemailer";
 import { sendNotification, WebPushError } from "web-push";
-import type { WorkerEnv } from "../config/env.js";
+import { smtpTransportOptions, type WorkerEnv } from "../config/env.js";
 
 /**
  * Message senders, one per channel (spec §14, §17: every outside service has a dev version).
@@ -168,11 +168,26 @@ export class SmtpSender implements Sender {
   private readonly transport: Transporter;
 
   constructor(
-    private readonly cfg: { host: string; port: number; from: string; adminUrl: string },
+    private readonly cfg: {
+      host: string;
+      port: number;
+      user?: string;
+      password?: string;
+      from: string;
+      adminUrl: string;
+    },
     transport?: Transporter,
   ) {
     this.transport =
-      transport ?? createTransport({ host: cfg.host, port: cfg.port, secure: cfg.port === 465 });
+      transport ??
+      createTransport(
+        smtpTransportOptions({
+          SMTP_HOST: cfg.host,
+          SMTP_PORT: cfg.port,
+          SMTP_USER: cfg.user,
+          SMTP_PASSWORD: cfg.password,
+        }),
+      );
   }
 
   async send(o: Outgoing): Promise<SendResult> {
@@ -273,6 +288,8 @@ export function buildSenders(env: WorkerEnv, http: FetchLike = fetch): SenderSet
         ? new SmtpSender({
             host: env.SMTP_HOST!,
             port: env.SMTP_PORT,
+            user: env.SMTP_USER,
+            password: env.SMTP_PASSWORD,
             from: env.SMTP_FROM,
             adminUrl: env.ADMIN_WEB_URL,
           })

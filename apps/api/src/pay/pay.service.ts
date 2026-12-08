@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import {
+  anyUuid,
   computeGuardMonths,
   loadPayContext,
   localToday,
@@ -178,10 +179,7 @@ export class PayService {
                 LEFT JOIN sites s ON s.id = u.home_site_id
                 LEFT JOIN pay_running_totals rt
                   ON rt.user_id = u.id AND rt.year = ${ym.year} AND rt.month = ${ym.month}
-               WHERE u.id IN (${sql.join(
-                 ids.map((i) => sql`${i}::uuid`),
-                 sql`, `,
-               )}) AND ${cond}
+               WHERE u.id = ${anyUuid(ids)} AND ${cond}
                ORDER BY u.full_name`)
           : { rows: [] as Row[] };
       let list = rows.rows.map(camel);
@@ -376,10 +374,7 @@ export class PayService {
     const names = new Map<string, string>();
     if (ids.length) {
       const r = await tx.execute<{ id: string; full_name: string }>(sql`
-        SELECT id, full_name FROM users WHERE id IN (${sql.join(
-          ids.map((i) => sql`${i}::uuid`),
-          sql`, `,
-        )})`);
+        SELECT id, full_name FROM users WHERE id = ${anyUuid(ids)}`);
       for (const x of r.rows) names.set(x.id, x.full_name);
     }
     return {

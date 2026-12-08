@@ -41,6 +41,10 @@ export const WorkerEnvSchema = z.object({
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().positive().default(1025),
   SMTP_FROM: z.string().default("GuardOps <no-reply@guardops.local>"),
+  /** SMTP sign-in (most email companies need it). Leave both empty for a server without sign-in. */
+  SMTP_USER: z.string().optional(),
+  /** Secret. */
+  SMTP_PASSWORD: z.string().optional(),
   /** Browser alerts (Web Push). Make a pair with `npx web-push generate-vapid-keys`. Private key: SECRET. */
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
@@ -73,4 +77,19 @@ export function loadWorkerEnv(source: NodeJS.ProcessEnv = process.env): WorkerEn
     throw new Error(`Invalid worker configuration:\n${lines}\nSee .env.example.`);
   }
   return parsed.data;
+}
+
+/** nodemailer options for the SMTP settings (port 465 = TLS from the start; others upgrade). */
+export function smtpTransportOptions(env: {
+  SMTP_HOST?: string;
+  SMTP_PORT: number;
+  SMTP_USER?: string;
+  SMTP_PASSWORD?: string;
+}) {
+  return {
+    host: env.SMTP_HOST!,
+    port: env.SMTP_PORT,
+    secure: env.SMTP_PORT === 465,
+    ...(env.SMTP_USER && { auth: { user: env.SMTP_USER, pass: env.SMTP_PASSWORD ?? "" } }),
+  };
 }

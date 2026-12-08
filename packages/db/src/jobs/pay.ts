@@ -11,8 +11,8 @@
  *   writes payslips and payroll lines (append-only) and locks the month.
  */
 import { PayRules, payroll, TenantSettings } from "@guardops/shared";
-import { sql, type SQL } from "drizzle-orm";
-import { type Db, newId, type Tx, withTenant } from "../client";
+import { sql } from "drizzle-orm";
+import { anyUuid, type Db, newId, type Tx, withTenant } from "../client";
 import { platformAuditLogs, type StoredPayLine } from "../schema";
 
 type PayInputs = payroll.PayInputs;
@@ -60,12 +60,6 @@ export function localToday(now: Date, timezone: string): { date: string } & Year
   }).format(now);
   return { date, year: Number(date.slice(0, 4)), month: Number(date.slice(5, 7)) };
 }
-
-const list = (ids: readonly string[]): SQL =>
-  sql.join(
-    ids.map((id) => sql`${id}::uuid`),
-    sql`, `,
-  );
 
 export async function loadPayContext(tx: Tx, tenantId: string): Promise<PayContext> {
   const r = await tx.execute<{ timezone: string; currency: string; settings: unknown }>(
@@ -132,7 +126,7 @@ export async function loadPayInputs(
 ): Promise<Map<string, PayInputs>> {
   const out = new Map<string, PayInputs>();
   if (!userIds.length) return out;
-  const ids = list(userIds);
+  const ids = anyUuid(userIds);
   const n = nextMonth(p);
   const tz = ctx.timezone;
   const startAt = sql`make_timestamptz(${p.year}::int, ${p.month}::int, 1, 0, 0, 0, ${tz}::text)`;
@@ -140,7 +134,7 @@ export async function loadPayInputs(
 
   const [users, asgs, comp, holidays, adjustments] = await Promise.all([
     tx.execute<{ id: string; employment_start: string | null; employment_end: string | null }>(sql`
-      SELECT id, employment_start::text, employment_end::text FROM users WHERE id IN (${ids})`),
+      SELECT id, employment_start::text, employment_end::text FROM users WHERE id = ${ids}`),
     tx.execute<AsgRow>(sql`
       SELECT a.id, a.guard_id, a.status, a.is_overtime, a.late_minutes, a.early_leave_minutes,
              to_char(a.start_at AT TIME ZONE ${tz}::text, 'YYYY-MM-DD') AS local_date,
@@ -149,7 +143,7 @@ export async function loadPayInputs(
              ps.missed_count AS missed
         FROM shift_assignments a
         LEFT JOIN patrol_status ps ON ps.assignment_id = a.id
-       WHERE a.guard_id IN (${ids}) AND a.start_at >= ${startAt} AND a.start_at < ${endAt}
+       WHERE a.guard_id = ${ids} AND a.start_at >= ${startAt} AND a.start_at < ${endAt}
        ORDER BY a.start_at, a.id`),
     tx.execute<{
       user_id: string;
@@ -160,7 +154,7 @@ export async function loadPayInputs(
       SELECT DISTINCT ON (user_id, effective_from)
              user_id, effective_from::text, amount_minor::text, allowances
         FROM staff_compensation
-       WHERE user_id IN (${ids}) AND effective_from <= ${lastDate(p)}::date
+       WHERE user_id = ${ids} AND effective_from <= ${lastDate(p)}::date
        ORDER BY user_id, effective_from, created_at DESC, id DESC`),
     tx.execute<{ date: string }>(sql`
       SELECT date::text FROM public_holidays
@@ -177,7 +171,7 @@ export async function loadPayInputs(
     }>(sql`
       SELECT id, user_id, kind, direction, total_minor::text, instalments, start_period, description
         FROM pay_adjustments
-       WHERE user_id IN (${ids}) AND cancelled_at IS NULL
+       WHERE user_id = ${ids} AND cancelled_at IS NULL
          AND start_period <= ${periodKey(p)} AND start_period >= ${periodKey({ year: p.year - 2, month: p.month })}
        ORDER BY created_at, id`),
   ]);
@@ -188,12 +182,12 @@ export async function loadPayInputs(
     asgIds.length
       ? tx.execute<{ assignment_id: string; rule: WaivableRule; reason: string }>(sql`
           SELECT assignment_id, rule, reason FROM pay_waivers
-           WHERE assignment_id IN (${list(asgIds)}) AND revoked_at IS NULL`)
+           WHERE assignment_id = ${anyUuid(asgIds)} AND revoked_at IS NULL`)
       : { rows: [] },
     onLeave.length
       ? tx.execute<{ user_id: string; start_date: string; end_date: string; paid: boolean }>(sql`
           SELECT user_id, start_date::text, end_date::text, paid FROM leave_entries
-           WHERE user_id IN (${ids}) AND cancelled_at IS NULL
+           WHERE user_id = ${ids} AND cancelled_at IS NULL
              AND start_date <= ${lastDate(p)}::date AND end_date >= ${firstDate(p)}::date
            ORDER BY created_at DESC`)
       : { rows: [] },
@@ -772,7 +766,7 @@ export async function lockPeriod(
         SELECT u.id, u.full_name, u.badge_number, u.role, s.name AS site, u.payout_method,
                u.payout_provider, u.payout_account, u.phone
           FROM users u LEFT JOIN sites s ON s.id = u.home_site_id
-         WHERE u.id IN (${list(ids)})`)
+         WHERE u.id = ${anyUuid(ids)}`)
     : { rows: [] };
   const staffById = new Map(staff.rows.map((s) => [s.id, s]));
   const rulesJson = JSON.stringify(ctx.rules);

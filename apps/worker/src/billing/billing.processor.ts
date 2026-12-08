@@ -19,7 +19,7 @@ import type { Job, Queue } from "bullmq";
 import { Redis } from "ioredis";
 import { createTransport, type Transporter } from "nodemailer";
 import { OBJECT_STORE } from "../attendance/selfie.processor.js";
-import { loadWorkerEnv } from "../config/env.js";
+import { loadWorkerEnv, smtpTransportOptions } from "../config/env.js";
 import { Databases } from "../db/databases.js";
 
 /**
@@ -121,11 +121,7 @@ export class BillingProcessor extends WorkerHost implements OnApplicationShutdow
       this.logger.log({ tenantId: m.tenantId }, `[console email] ${m.subject}`);
       return `console-${m.logId}`;
     }
-    this.transport ??= createTransport({
-      host: this.env.SMTP_HOST!,
-      port: this.env.SMTP_PORT,
-      secure: this.env.SMTP_PORT === 465,
-    });
+    this.transport ??= createTransport(smtpTransportOptions(this.env));
     const info = (await this.transport.sendMail({
       from: this.env.SMTP_FROM,
       to: m.to,

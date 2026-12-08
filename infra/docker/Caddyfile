@@ -1,0 +1,21 @@
+# HTTPS in front of the admin website and the API (certificates from Let's Encrypt, renewed by Caddy).
+{
+	email {$ACME_EMAIL}
+}
+
+{$APP_DOMAIN} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	reverse_proxy admin:3000
+}
+
+{$API_DOMAIN} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	# Photo and file uploads are checked by the API; this only caps the body size.
+	request_body {
+		max_size 20MB
+	}
+	# Live map uses WebSockets (Socket.IO); reverse_proxy passes the upgrade through.
+	reverse_proxy api:4000
+}

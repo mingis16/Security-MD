@@ -59,6 +59,9 @@ if (!url || !dataKey) {
 
 const repoRoot = resolve(import.meta.dirname, "../../..");
 const pool = new pg.Pool({ connectionString: url, max: 2 });
+const appPool = process.env.DATABASE_URL
+  ? new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 })
+  : undefined;
 const started = Date.now();
 try {
   const res = await seedDemo(pool, {
@@ -73,6 +76,7 @@ try {
     dataKey,
     seed: Number(a.seed),
     closePreviousMonth: closeMonth,
+    appPool,
     billingHistory: !a["no-billing"],
     clientEmail: a["client-email"].toLowerCase() || undefined,
   });
@@ -107,4 +111,5 @@ try {
   process.exitCode = 1;
 } finally {
   await pool.end();
+  await appPool?.end();
 }
