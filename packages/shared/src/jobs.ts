@@ -17,6 +17,8 @@ export const JOB_QUEUES = {
   notify: "notify",
   /** Phase 8: running totals from the pay outbox, and the morning client reports. */
   pay: "pay",
+  /** Phase 9: the usage meter, monthly draft invoices, late-payment steps and their emails. */
+  billing: "billing",
 } as const;
 
 export const StaffImportJob = z.object({ tenantId: z.uuid(), importJobId: z.uuid() });

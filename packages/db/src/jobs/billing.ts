@@ -116,6 +116,36 @@ export async function loadEffectivePlan(
   return effectivePlan(plan, t.plan_overrides as never);
 }
 
+/** The plan of the company the transaction runs for (app role: RLS shows only that company). */
+export async function currentTenantPlan(tx: Tx): Promise<EffectivePlan | null> {
+  const r = await tx.execute<{ id: string }>(
+    sql`SELECT id FROM tenants WHERE id = app.current_tenant_id()`,
+  );
+  const id = r.rows[0]?.id;
+  return id ? loadEffectivePlan(tx, id) : null;
+}
+
+/** Guard accounts in use (not switched off) against the plan limit (null = no limit). */
+export async function guardRoom(
+  tx: Tx,
+): Promise<{ limit: number | null; used: number; left: number }> {
+  const plan = await currentTenantPlan(tx);
+  const r = await tx.execute<{ n: number }>(sql`
+    SELECT count(*)::int AS n FROM users
+     WHERE role = 'GUARD' AND status = 'active' AND deleted_at IS NULL`);
+  const used = r.rows[0]?.n ?? 0;
+  const limit = plan?.limits.maxGuards ?? null;
+  return {
+    limit,
+    used,
+    left: limit === null ? Number.POSITIVE_INFINITY : Math.max(0, limit - used),
+  };
+}
+
+/** Plain words when the guard limit is reached. */
+export const guardLimitText = (limit: number) =>
+  `Your plan allows up to ${limit} guards. Switch off guards who left, or ask GuardOps for a bigger plan.`;
+
 // ── usage meter ────────────────────────────────────────────────────────────────────────────────────
 
 export interface UsageRow {

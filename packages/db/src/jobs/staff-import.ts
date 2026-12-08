@@ -8,6 +8,7 @@ import type { ImportRowOk } from "@guardops/shared";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { type Db, newId, type Tx, withTenant } from "../client";
 import { auditLogs, importJobs, sites, staffCompensation, tenants, users } from "../schema";
+import { guardLimitText, guardRoom } from "./billing";
 
 export interface ImportBatchOptions {
   tenantId: string;
@@ -77,8 +78,20 @@ export async function importStaffBatch(
     : [];
   const salaryOf = new Map(current.map((c) => [c.userId, c.amountMinor]));
 
+  // Plan limit (Phase 9, D-105): new guards beyond the plan's guard limit are refused row by row.
+  const room = await guardRoom(tx);
+  let left = room.left;
+
   for (const row of rows) {
     const found = byBadge.get(row.badgeNumber);
+    if (!found && left <= 0) {
+      result.failed.push({
+        row: row.row,
+        column: "Badge number",
+        message: guardLimitText(room.limit ?? 0),
+      });
+      continue;
+    }
     if (found && found.role !== "GUARD") {
       result.failed.push({
         row: row.row,
@@ -115,6 +128,7 @@ export async function importStaffBatch(
           await sp.update(users).set(profile).where(eq(users.id, userId));
         } else {
           userId = newId();
+          left -= 1;
           await sp.insert(users).values({
             id: userId,
             tenantId: o.tenantId,

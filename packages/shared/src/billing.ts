@@ -280,3 +280,50 @@ export const ImpersonateInput = z.object({
   minutes: z.number().int().min(5).max(60).default(30),
 });
 export type ImpersonateInput = z.infer<typeof ImpersonateInput>;
+
+// ── console requests (platform) ────────────────────────────────────────────────────────────────────
+
+const Reason = z.string().trim().min(3).max(500);
+
+export const SetPlanRequest = z.object({
+  planCode: PlanCode,
+  reason: Reason,
+  /** Only for a trial plan: when the trial ends (ISO). Omit to keep the current date. */
+  trialEndsAt: z.iso.datetime().nullable().optional(),
+});
+export type SetPlanRequest = z.infer<typeof SetPlanRequest>;
+
+export const SetOverridesRequest = z.object({ overrides: PlanOverrides, reason: Reason });
+export type SetOverridesRequest = z.infer<typeof SetOverridesRequest>;
+
+export const SetTermsRequest = BillingTerms.extend({ reason: Reason });
+export type SetTermsRequest = z.infer<typeof SetTermsRequest>;
+
+export const GenerateInvoiceRequest = z.object({
+  year: z.number().int().min(2024).max(2200),
+  month: z.number().int().min(1).max(12),
+});
+
+export const SetInvoiceLinesRequest = z.object({ lines: z.array(InvoiceLineInput).max(20) });
+
+export const PlatformBillingSettingsInput = z.object({
+  fromName: z.string().trim().min(2).max(120),
+  fromAddress: z.string().trim().max(500).default(""),
+  paymentInstructions: z.string().trim().max(2000).default(""),
+  invoiceFooter: z.string().trim().max(500).default(""),
+});
+export type PlatformBillingSettingsInput = z.infer<typeof PlatformBillingSettingsInput>;
+
+/** Plain words for refused invoice actions (API → console). */
+export const INVOICE_PROBLEM_WORDS: Record<string, string> = {
+  not_found: "Invoice not found",
+  not_draft: "Only a draft can be changed or issued",
+  not_issued: "Only an issued, unpaid invoice can take a payment or be cancelled",
+  has_problem: "Fix the problem first (e.g. add a price in this currency to the plan)",
+  negative_total: "The total cannot be below zero",
+  more_than_owed: "The amount is more than what is still owed",
+  has_payments: "This invoice has payments, so it cannot be cancelled",
+  nothing_to_invoice: "Nothing to invoice for that month (no billable days)",
+  already_issued: "That month is already invoiced",
+  no_price: "The plan has no price in this company's currency",
+};

@@ -2,7 +2,7 @@
  * `pnpm db:seed` — creates the demo company (spec §13) and writes the simulator's phone keys.
  *
  *   pnpm db:seed [--guards 1000] [--sites 150] [--slug demo-freetown] [--keys .sim/demo-keys.json]
- *                [--no-close-month] [--client-email client@demo.guardops.test]
+ *                [--no-close-month] [--no-billing] [--client-email client@demo.guardops.test]
  *
  * Needs DATABASE_PLATFORM_URL and AUTH_DATA_KEY (from .env). Development only: refuses to run when
  * NODE_ENV=production. The keys file holds private keys for the demo phones — it lives in the
@@ -32,6 +32,7 @@ const { values: a } = parseArgs({
     keys: { type: "string", default: ".sim/demo-keys.json" },
     seed: { type: "string", default: "6" },
     "no-close-month": { type: "boolean", default: false },
+    "no-billing": { type: "boolean", default: false },
     "client-email": { type: "string", default: "client@demo.guardops.test" },
   },
 });
@@ -72,6 +73,7 @@ try {
     dataKey,
     seed: Number(a.seed),
     closePreviousMonth: closeMonth,
+    billingHistory: !a["no-billing"],
     clientEmail: a["client-email"].toLowerCase() || undefined,
   });
   const keysPath = resolve(repoRoot, a.keys);
@@ -88,6 +90,11 @@ try {
         ? [`  Closed pay month: ${res.closedPeriod} (Pay page → payslips)`]
         : []),
       ...(res.clientEmail ? [`  Client portal sign-in: ${res.clientEmail} / ${a.password}`] : []),
+      ...(res.invoices.length
+        ? [
+            `  Invoices: ${res.invoices.join(" (paid), ")} (waiting for payment) — Settings → Plan & billing`,
+          ]
+        : []),
       `  Simulator keys: ${keysPath}`,
       `  Next: pnpm simulate live --guards 50`,
       "",

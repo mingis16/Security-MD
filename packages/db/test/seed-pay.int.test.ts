@@ -38,6 +38,7 @@ describe.skipIf(!hasDocker)("demo seed: closed pay month", () => {
       now,
       closePreviousMonth: true,
       clientEmail: "client@demo-pay.test",
+      billingHistory: true,
     });
   }, 300_000);
   afterAll(async () => {
@@ -129,5 +130,48 @@ describe.skipIf(!hasDocker)("demo seed: closed pay month", () => {
       [res.tenantId],
     );
     expect(n).toBe(30);
+  });
+
+  it("Phase 9: Premium plan, two months of usage, one paid invoice and one waiting", async () => {
+    const [t] = await q(`select plan_code, status from tenants where id = $1`, [res.tenantId]);
+    expect(t).toEqual({ plan_code: "premium", status: "active" });
+    const [u] = await q(
+      `select min(date)::text lo, max(date)::text hi, count(*)::int n,
+              bool_and(billable) billable, min(active_guards) least
+         from usage_daily where tenant_id = $1`,
+      [res.tenantId],
+    );
+    // 1 Oct .. 5 Dec: every day once, all billable, never zero (made up before the rosters start).
+    expect(u).toEqual({
+      lo: "2026-10-01",
+      hi: "2026-12-05",
+      n: 66,
+      billable: true,
+      least: u.least,
+    });
+    expect(u.least).toBeGreaterThan(0);
+    expect(res.invoices).toHaveLength(2);
+    const inv = await q(
+      `select number, year, month, status, total_minor::text total, paid_minor::text paid,
+              due_at, currency, plan_code
+         from invoices where tenant_id = $1 order by year, month`,
+      [res.tenantId],
+    );
+    expect(inv.map((i) => [i.number, i.month, i.status])).toEqual([
+      [res.invoices[0], 10, "paid"],
+      [res.invoices[1], 11, "issued"],
+    ]);
+    expect(inv[0].paid).toBe(inv[0].total);
+    expect(inv[1].paid).toBe("0");
+    expect(inv[1].due_at.toISOString()).toBe("2026-12-15T09:00:00.000Z");
+    expect(inv.every((i) => i.currency === "SLE" && i.plan_code === "premium")).toBe(true);
+    // November's charge is the measured average × the Premium price (SLE 80.00 per guard).
+    const [nov] = await q(
+      `select sum(active_guards)::int gd from usage_daily
+        where tenant_id = $1 and date >= '2026-11-01' and date < '2026-12-01'`,
+      [res.tenantId],
+    );
+    const expected = (BigInt(nov.gd) * 8000n * 2n + 30n) / 60n; // round half-up of 8000 × gd ÷ 30
+    expect(inv[1].total).toBe(expected.toString());
   });
 });

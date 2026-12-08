@@ -51,6 +51,11 @@ INSERT INTO platform_settings (key, value) VALUES
 --> statement-breakpoint
 
 -- ── companies: plan, overrides, billing terms, why a pause happened ─────────────────────────────
+-- Plan codes from before plans existed (e.g. the demo seed's 'demo'): trials stay on the trial plan,
+-- everyone else moves to Standard.
+UPDATE tenants SET plan_code = CASE WHEN status = 'trial' THEN 'trial' ELSE 'standard' END
+ WHERE plan_code NOT IN (SELECT code FROM plans);
+--> statement-breakpoint
 ALTER TABLE tenants
   ADD COLUMN plan_overrides   jsonb NOT NULL DEFAULT '{"features": {}, "limits": {}}'::jsonb,
   -- Founder choice (D-100): set per company in the console; default due in 14 days, paused 7 later.

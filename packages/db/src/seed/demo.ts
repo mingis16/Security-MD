@@ -9,6 +9,10 @@
  * Phase 8: with `closePreviousMonth`, last month's pay is worked out and closed (payslips you can open),
  * guards get mobile-money payout details, and `clientEmail` adds a client contact for the portal.
  *
+ * Phase 9: the company is on the Premium plan (no guard limit). With `billingHistory`, usage is
+ * measured for the last two months (made-up numbers before the roster history starts), the invoice
+ * for two months ago is sent and paid, and last month's is sent on the 1st and waits for payment.
+ *
  * STUB: no clock-in / patrol / location history (those need signed phone events — the simulator makes
  * live ones).
  */
@@ -24,6 +28,13 @@ import { PHOTO_CONSENT_VERSION, TenantSettings, TRACKING_CONSENT_VERSION } from 
 import { drizzle } from "drizzle-orm/node-postgres";
 import type pg from "pg";
 import { withTenant } from "../client";
+import {
+  generateDraftInvoice,
+  issueInvoice,
+  measureUsage,
+  recordInvoicePayment,
+  writeUsage,
+} from "../jobs/billing";
 import { drainPayDirty, loadPayContext, lockPeriod, prevMonth } from "../jobs/pay";
 import * as schema from "../schema";
 
@@ -45,6 +56,8 @@ export interface SeedOptions {
   closePreviousMonth?: boolean;
   /** A client contact (portal) for the first client, with the owner's password. */
   clientEmail?: string;
+  /** Phase 9: usage for the last two months and two invoices (one paid, one waiting). */
+  billingHistory?: boolean;
 }
 
 export interface SimGuardKey {
@@ -65,6 +78,8 @@ export interface SeedResult {
   /** The closed pay month ("2026-11"), when asked for. */
   closedPeriod: string | null;
   clientEmail: string | null;
+  /** Invoice numbers made by `billingHistory`: [paid, waiting]. */
+  invoices: string[];
   sim: { tenantId: string; pin: string; guards: SimGuardKey[] };
 }
 
@@ -234,10 +249,11 @@ export async function seedDemo(pool: pg.Pool, o: SeedOptions): Promise<SeedResul
     const tenantId = randomUUID();
     const settings = TenantSettings.parse({});
     await c.query(
-      `INSERT INTO tenants (id, name, slug, status, plan_code, country, timezone, currency, locale,
-         branding, settings, onboarding_step, onboarding_completed_at)
-       VALUES ($1, 'Demo Security (Freetown)', $2, 'active', 'demo', 'SL', 'Africa/Freetown', 'SLE',
-         'en', $3, $4, 6, now())`,
+      `INSERT INTO tenants (id, name, slug, status, plan_code, message_quota_monthly, country, timezone,
+         currency, locale, branding, settings, onboarding_step, onboarding_completed_at)
+       VALUES ($1, 'Demo Security (Freetown)', $2, 'active', 'premium',
+         (SELECT (limits ->> 'messageQuotaMonthly')::int FROM plans WHERE code = 'premium'),
+         'SL', 'Africa/Freetown', 'SLE', 'en', $3, $4, 6, now())`,
       [tenantId, o.slug, { primaryColor: "#0f766e", logoKey: null }, settings],
     );
     const ownerId = randomUUID();
@@ -492,8 +508,12 @@ export async function seedDemo(pool: pg.Pool, o: SeedOptions): Promise<SeedResul
       });
       closedPeriod = lastKey;
     }
+    const invoices = o.billingHistory
+      ? await seedBilling(pool, tenantId, guards.length, o.daysBack, now)
+      : [];
     return {
       closedPeriod,
+      invoices,
       clientEmail: o.clientEmail ?? null,
       tenantId,
       ownerEmail: o.ownerEmail,
@@ -522,4 +542,81 @@ export async function seedDemo(pool: pg.Pool, o: SeedOptions): Promise<SeedResul
   } finally {
     c.release();
   }
+}
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+
+/**
+ * Phase 9 demo billing (D-099, D-100): one usage row per day from the 1st of two months ago to
+ * yesterday — measured from the rosters where they exist, made up (about 90 % of guards) before that —
+ * then the invoice for two months ago (sent on the 1st of last month, paid by mobile money on the
+ * 10th) and last month's (sent on the 1st of this month, waiting for payment).
+ */
+async function seedBilling(
+  pool: pg.Pool,
+  tenantId: string,
+  guardCount: number,
+  daysBack: number,
+  now: Date,
+): Promise<string[]> {
+  const db = drizzle(pool, { schema });
+  const y = now.getUTCFullYear();
+  const m = now.getUTCMonth(); // 0-based
+  const first = new Date(Date.UTC(y, m - 2, 1));
+  const today = new Date(Date.UTC(y, m, now.getUTCDate()));
+  const historyFrom = new Date(today.getTime() - daysBack * 86_400_000);
+  await withTenant(db, tenantId, async (tx) => {
+    for (let d = first; d < today; d = new Date(d.getTime() + 86_400_000)) {
+      const date = isoDay(d);
+      const u = await measureUsage(tx, tenantId, date);
+      const madeUp = d < historyFrom && u.activeGuards === 0;
+      await writeUsage(tx, tenantId, {
+        ...u,
+        activeGuards: madeUp ? Math.floor(guardCount * 0.9) + (d.getUTCDate() % 5) : u.activeGuards,
+        storageBytes: null,
+      });
+    }
+  });
+  const numbers: string[] = [];
+  const at = (yy: number, mm0: number, day: number, h = 9) => new Date(Date.UTC(yy, mm0, day, h));
+  await db.transaction(async (tx) => {
+    const twoAgo = new Date(Date.UTC(y, m - 2, 1));
+    const old = await generateDraftInvoice(
+      tx,
+      tenantId,
+      twoAgo.getUTCFullYear(),
+      twoAgo.getUTCMonth() + 1,
+    );
+    if (old?.status === "draft" && !old.problem) {
+      const sent = await issueInvoice(tx, old.id, at(y, m - 1, 1));
+      const paidOn = at(y, m - 1, 10);
+      await recordInvoicePayment(
+        tx,
+        {
+          invoiceId: sent.id,
+          amountMinor: BigInt(sent.totalMinor),
+          method: "mobile_money",
+          reference: `OM-DEMO-${pad2(twoAgo.getUTCMonth() + 1)}${twoAgo.getUTCFullYear()}`,
+          paidOn: isoDay(paidOn),
+          note: "Demo payment",
+        },
+        paidOn < now ? paidOn : now,
+      );
+      numbers.push(sent.number!);
+    }
+    const one = new Date(Date.UTC(y, m - 1, 1));
+    const last = await generateDraftInvoice(
+      tx,
+      tenantId,
+      one.getUTCFullYear(),
+      one.getUTCMonth() + 1,
+    );
+    if (last?.status === "draft" && !last.problem) {
+      const sendAt = at(y, m, 1);
+      const sent = await issueInvoice(tx, last.id, sendAt < now ? sendAt : now);
+      numbers.push(sent.number!);
+    }
+  });
+  return numbers;
 }
