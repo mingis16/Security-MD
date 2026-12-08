@@ -136,6 +136,8 @@ export const users = pgTable("users", {
   deletedAt: tz("deleted_at"),
   /** Personal data erased on request (Phase 10, D-119): the row stays for pay and attendance records. */
   erasedAt: tz("erased_at"),
+  /** Client contacts: when the morning report email was stopped (D-121). Null = sent. */
+  dailyReportOffAt: tz("daily_report_off_at"),
 });
 
 export const authLookups = pgTable(

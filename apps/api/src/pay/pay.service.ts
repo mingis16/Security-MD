@@ -356,8 +356,32 @@ export class PayService {
 
   // ── closing a month ─────────────────────────────────────────────────────────────────────────
 
+  /**
+   * Previews in progress or just finished, per company and month. Working out a 5,000-guard month
+   * takes seconds of CPU; when several office people open the preview together they share one
+   * calculation instead of each starting their own (found by the load test, LOAD_TEST.md, D-117).
+   * Closing a month never uses this: `lockPeriod` always works it out afresh.
+   */
+  private readonly previews = new Map<string, { at: number; result: Promise<unknown> }>();
+  static readonly PREVIEW_REUSE_MS = 5_000;
+
   preview(p: TenantPrincipal, key: string) {
     const ym = this.period(key);
+    const cacheKey = `${p.tenantId}:${ym.year}-${ym.month}`;
+    const now = Date.now();
+    for (const [k, v] of this.previews)
+      if (now - v.at > PayService.PREVIEW_REUSE_MS * 6) this.previews.delete(k);
+    const hit = this.previews.get(cacheKey);
+    if (hit && now - hit.at <= PayService.PREVIEW_REUSE_MS)
+      return hit.result as ReturnType<typeof this.computePreview>;
+    const result = this.computePreview(p, ym);
+    this.previews.set(cacheKey, { at: now, result });
+    // A failed preview is not reused.
+    result.catch(() => this.previews.delete(cacheKey));
+    return result;
+  }
+
+  private computePreview(p: TenantPrincipal, ym: ReturnType<PayService["period"]>) {
     return this.tenantDb.run(p.tenantId, async (tx) => {
       const ctx = await loadPayContext(tx, p.tenantId);
       const pv = await previewPeriod(tx, ctx, ym, new Date());
@@ -404,8 +428,17 @@ export class PayService {
     };
   }
 
-  lock(p: TenantPrincipal, key: string, reqCtx: RequestCtx) {
+  async lock(p: TenantPrincipal, key: string, reqCtx: RequestCtx) {
     const ym = this.period(key);
+    try {
+      return await this.lockInTx(p, ym, reqCtx);
+    } finally {
+      // Any preview from before the close is out of date.
+      this.previews.delete(`${p.tenantId}:${ym.year}-${ym.month}`);
+    }
+  }
+
+  private lockInTx(p: TenantPrincipal, ym: YearMonth, reqCtx: RequestCtx) {
     return this.tenantDb.run(p.tenantId, async (tx) => {
       const ctx = await loadPayContext(tx, p.tenantId);
       try {

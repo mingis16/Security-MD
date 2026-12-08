@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DEFAULT_APP_NAME } from "@guardops/shared";
+import { DEFAULT_APP_NAME, parseSentryDsn } from "@guardops/shared";
 
 const DEV_ONLY_SECRET = /dev|change-me|example/i;
 
@@ -62,8 +62,8 @@ export const EnvSchema = z
     // ── Alert messages (Phase 7; the worker sends — the API only needs to know what is set up) ─────
     PUSH_PROVIDER: z.enum(["console", "expo"]).default("console"),
     WHATSAPP_PROVIDER: z.enum(["console", "cloud"]).default("console"),
-    /** STUB: no SMS company chosen yet (founder to-do). */
-    SMS_PROVIDER: z.enum(["console"]).default("console"),
+    /** SMS company (D-079): the worker sends; Africa's Talking or Twilio, console = print only. */
+    SMS_PROVIDER: z.enum(["console", "africastalking", "twilio"]).default("console"),
     /** Browser alerts: the public half of the VAPID pair (the worker holds the private half). */
     VAPID_PUBLIC_KEY: z.string().optional(),
     /** Meta app secret: checks the X-Hub-Signature-256 of WhatsApp delivery reports. SECRET. */
@@ -115,6 +115,9 @@ export const EnvSchema = z
      * off unless switched on (Phase 10 security review, D-114).
      */
     API_DOCS: z.enum(["on", "off"]).optional(),
+    /** Error tracking (D-109): a Sentry (or GlitchTip) project DSN. Empty = errors only in the logs. */
+    SENTRY_DSN: z.string().optional(),
+    SENTRY_ENVIRONMENT: z.string().optional(),
   })
   .transform((env) => ({
     ...env,
@@ -185,6 +188,14 @@ export const EnvSchema = z
         code: "custom",
         path: ["WHATSAPP_APP_SECRET"],
         message: "is required when WHATSAPP_PROVIDER=cloud (delivery reports are signed)",
+      });
+    }
+    if (env.SENTRY_DSN && !parseSentryDsn(env.SENTRY_DSN)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["SENTRY_DSN"],
+        message:
+          "is not a DSN (copy it from the project's Client Keys page: https://<key>@<host>/<id>)",
       });
     }
     if (env.MAIL_PROVIDER === "smtp" && !env.SMTP_HOST) {

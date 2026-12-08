@@ -215,7 +215,7 @@ export async function queueDailyReports(
   const contacts = await tx.execute<{ id: string; email: string; client_id: string }>(sql`
     SELECT id, email, client_id FROM users
      WHERE role = 'CLIENT_VIEWER' AND client_id IS NOT NULL AND email IS NOT NULL
-       AND status = 'active' AND deleted_at IS NULL
+       AND status = 'active' AND deleted_at IS NULL AND daily_report_off_at IS NULL
      ORDER BY client_id, id`);
   const out: DailyReportMail[] = [];
   const pdfs = new Map<string, { pdf: Buffer; client: string; company: string } | null>();
@@ -251,7 +251,7 @@ export async function queueDailyReports(
       tenantId,
       to: c.email,
       subject: `${p.client}: security report for ${date}`,
-      text: `Hello,\n\nAttached is yesterday's security report for ${p.client} (${date}) from ${p.company}.\n\nTo stop these emails, please ask ${p.company}.`,
+      text: `Hello,\n\nAttached is yesterday's security report for ${p.client} (${date}) from ${p.company}.\n\nTo stop these emails, sign in to the client portal and switch off "Morning report by email", or ask ${p.company}.`,
       filename: `report-${date}.pdf`,
       pdf: p.pdf,
     });

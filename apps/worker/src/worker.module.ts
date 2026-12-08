@@ -1,7 +1,7 @@
 import { BullModule } from "@nestjs/bullmq";
 import { Module } from "@nestjs/common";
 import { LoggerModule } from "nestjs-pino";
-import { JOB_QUEUES } from "@guardops/shared";
+import { JOB_QUEUES, pinoErrorHook } from "@guardops/shared";
 import {
   AlertsProcessor,
   alertsRuntimeProvider,
@@ -23,6 +23,7 @@ import { PatrolProcessor, PatrolScheduler } from "./patrols/patrol.processor.js"
 import { PayProcessor, PayScheduler } from "./pay/pay.processor.js";
 import { StaffImportProcessor } from "./staff/import.processor.js";
 import { QUEUES } from "./queues.js";
+import { errorReporter } from "./telemetry.js";
 import { HeartbeatProcessor } from "./system/heartbeat.processor.js";
 import { SystemScheduler } from "./system/system.scheduler.js";
 import {
@@ -49,6 +50,8 @@ const env = () => loadWorkerEnv();
       useFactory: () => ({
         pinoHttp: {
           level: env().LOG_LEVEL,
+          // Errors logged anywhere in the worker also go to Sentry when SENTRY_DSN is set (D-109).
+          hooks: { logMethod: pinoErrorHook(errorReporter, "worker") },
           ...(env().NODE_ENV === "development" && {
             transport: { target: "pino-pretty", options: { singleLine: true } },
           }),

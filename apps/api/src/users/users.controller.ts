@@ -1,4 +1,15 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+} from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { AcceptInviteRequest, InviteRequest } from "@guardops/shared";
 import { z } from "zod";
@@ -14,6 +25,7 @@ import {
   Requires,
 } from "../auth/principal.js";
 import { RateLimitService } from "../auth/rate-limit.service.js";
+import { DailyReportSwitch, ReportEmailsService } from "../portal/report-emails.service.js";
 import { InvitationsService } from "./invitations.service.js";
 import { ListUsersQuery, UpdateUserRequest, UsersService } from "./users.service.js";
 
@@ -24,7 +36,10 @@ const TokenBody = z.object({ token: z.string().min(20).max(200) });
 @ForKind("tenant")
 @Controller("v1/users")
 export class UsersController {
-  constructor(private readonly users: UsersService) {}
+  constructor(
+    private readonly users: UsersService,
+    private readonly emails: ReportEmailsService,
+  ) {}
 
   @Get()
   @Requires("users.read")
@@ -43,6 +58,19 @@ export class UsersController {
   ) {
     assertTenant(p);
     return this.users.update(p, Id.parse(id), UpdateUserRequest.parse(body), ctx);
+  }
+
+  /** The office switches a client contact's morning report email on or off (D-121). */
+  @Put(":id/daily-report")
+  @Requires("users.manage")
+  setDailyReport(
+    @CurrentPrincipal() p: Principal,
+    @Param("id") id: string,
+    @Body() body: unknown,
+    @ReqCtx() ctx: RequestCtx,
+  ) {
+    assertTenant(p);
+    return this.emails.set(p, Id.parse(id), DailyReportSwitch.parse(body).dailyReport, ctx);
   }
 
   @Get("invitations")

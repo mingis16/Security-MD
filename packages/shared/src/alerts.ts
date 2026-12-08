@@ -589,7 +589,7 @@ export function channelAvailability(c: {
   production: boolean;
   push: "console" | "expo";
   whatsapp: "console" | "cloud";
-  sms: "console";
+  sms: "console" | "africastalking" | "twilio";
   email: "console" | "smtp";
   vapid: boolean;
 }): ChannelAvailability {
@@ -598,7 +598,7 @@ export function channelAvailability(c: {
     push: ok(c.push !== "console"),
     webpush: c.vapid,
     whatsapp: ok(c.whatsapp !== "console"),
-    sms: ok(false), // STUB until an SMS company is chosen
+    sms: ok(c.sms !== "console"),
     email: ok(c.email !== "console"),
   };
 }

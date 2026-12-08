@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import "./telemetry.js";
+import { errorReporter } from "./telemetry.js";
 import { createApp } from "./bootstrap.js";
 import { loadEnv } from "./config/env.js";
 
@@ -9,7 +9,9 @@ async function main() {
   await app.listen({ port: env.API_PORT, host: env.API_HOST });
 }
 
-main().catch((err: unknown) => {
+main().catch(async (err: unknown) => {
   console.error(err);
+  errorReporter.capture(err, { message: "API failed to start" });
+  await errorReporter.flush();
   process.exit(1);
 });

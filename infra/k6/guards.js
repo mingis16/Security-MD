@@ -7,8 +7,9 @@
  *   livemap  one office browser on the live map WebSocket: time from "API took the batch" to
  *            "the browser got the change" (target < 5 s)
  *
- * Every phone signs in and clocks in on its first turn; that clock-in is measured as `clock_in`.
- * Thresholds fail the run when a target is missed.
+ * Warm-up first (WARMUP, default 3m): every phone signs in and clocks in, spread over that time like a
+ * shift change (measured on its own as `clock_in`). Then the steady traffic runs for DURATION and the
+ * thresholds judge only that part. Thresholds fail the run when a target is missed.
  *
  *   pnpm db:seed --guards 5000 --sites 750        # once: the 5,000-guard demo company + phone keys
  *   RATE_LIMITS=off pnpm --filter @guardops/api start    # sign-in limits off (development only)
@@ -16,7 +17,7 @@
  *   k6 run -e POINTS_PER_S=2000 -e DURATION=10m infra/k6/guards.js
  *
  * Settings (-e NAME=value): API_URL, KEYS (default .sim/demo-keys.json), POINTS_PER_S, TICKS_PER_S,
- * POINTS_PER_BATCH, DURATION, PHONES (how many guards take part), OWNER_EMAIL, OWNER_PASSWORD,
+ * POINTS_PER_BATCH, DURATION, WARMUP, PHONES (how many guards take part), OWNER_EMAIL, OWNER_PASSWORD,
  * MFA_SECRET, ORIGIN.
  */
 import { check, sleep } from "k6";
@@ -28,9 +29,10 @@ import { ORIGIN, ownerEmail, ownerPassword, signIn } from "./lib/office.js";
 const KEYS = JSON.parse(open(__ENV.KEYS || "../../.sim/demo-keys.json"));
 const ON_NOW = onShiftNow(KEYS);
 const POINTS_PER_S = Number(__ENV.POINTS_PER_S || 1000);
-const TICKS_PER_S = Number(__ENV.TICKS_PER_S || 35);
+const TICKS_PER_S = Math.max(1, Math.round(Number(__ENV.TICKS_PER_S || 35))); // k6 rates are whole numbers
 const PER_BATCH = Number(__ENV.POINTS_PER_BATCH || 4);
 const DURATION = __ENV.DURATION || "5m";
+const WARMUP = __ENV.WARMUP || "3m";
 const PHONES = Math.min(Number(__ENV.PHONES || 1000), ON_NOW.length);
 const UPLOADS_PER_S = Math.max(1, Math.round(POINTS_PER_S / PER_BATCH));
 
@@ -46,9 +48,18 @@ const pingPhones = Math.max(1, Math.floor(PHONES * 0.8));
 export const options = {
   discardResponseBodies: false,
   scenarios: {
+    // Shift change: every phone signs in and clocks in once, spread over the warm-up.
+    signin: {
+      executor: "per-vu-iterations",
+      exec: "signin",
+      vus: PHONES,
+      iterations: 1,
+      maxDuration: WARMUP,
+    },
     pings: {
       executor: "constant-arrival-rate",
       exec: "pings",
+      startTime: WARMUP,
       rate: UPLOADS_PER_S,
       timeUnit: "1s",
       duration: DURATION,
@@ -60,6 +71,7 @@ export const options = {
     patrols: {
       executor: "constant-arrival-rate",
       exec: "patrols",
+      startTime: WARMUP,
       rate: TICKS_PER_S,
       timeUnit: "1s",
       duration: DURATION,
@@ -69,6 +81,7 @@ export const options = {
     livemap: {
       executor: "constant-vus",
       exec: "livemap",
+      startTime: WARMUP,
       vus: 1,
       duration: DURATION,
     },
@@ -109,6 +122,16 @@ async function myPhone(offset, count) {
     if (!(await phone.ready())) phone = null;
   }
   return phone;
+}
+
+/** Warm-up: this VU's phone signs in and clocks in, after a random wait inside the warm-up. */
+export async function signin() {
+  const warmS = Number(String(WARMUP).replace(/m$/, "")) * 60 || 180;
+  sleep(Math.random() * warmS * 0.6);
+  const i = (__VU - 1) % PHONES;
+  const p =
+    i < pingPhones ? await myPhone(0, pingPhones) : await myPhone(pingPhones, PHONES - pingPhones);
+  if (!p) console.warn(`VU ${__VU}: no guard on shift`);
 }
 
 export async function pings() {

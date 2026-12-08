@@ -16,6 +16,14 @@ import { useParams, useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { ReferencePhoto } from "@/components/checking/reference-photo";
+import {
+  type AllowanceDraft,
+  type AllowanceShown,
+  AllowancesEditor,
+  AllowancesLine,
+  draftsFrom,
+  draftsToInput,
+} from "@/components/staff/allowances-editor";
 import { ClockIns } from "@/components/staff/clock-ins";
 import { PrivacyCard } from "@/components/staff/privacy-card";
 import { SendAppCard } from "@/components/staff/send-app-card";
@@ -56,8 +64,8 @@ interface Pay {
   payPeriodStart: string;
   rules: { dailyRateMethod: string; fixedDays: number };
   scheduledWorkDays: number;
-  current: { amountMinor: string; effectiveFrom: string } | null;
-  upcoming: { amountMinor: string; effectiveFrom: string } | null;
+  current: { amountMinor: string; effectiveFrom: string; allowances?: AllowanceShown[] } | null;
+  upcoming: { amountMinor: string; effectiveFrom: string; allowances?: AllowanceShown[] } | null;
   dailyWage: {
     amountMinor: string | null;
     divisor?: number;
@@ -68,6 +76,7 @@ interface Pay {
     id: string;
     amountMinor: string;
     effectiveFrom: string;
+    allowances?: AllowanceShown[];
     reason: string | null;
     source: "manual" | "import";
     createdAt: string;
@@ -243,6 +252,7 @@ function PayTab({ guardId }: { guardId: string }) {
   const [salary, setSalary] = useState("");
   const [from, setFrom] = useState("");
   const [reason, setReason] = useState("");
+  const [allowances, setAllowances] = useState<AllowanceDraft[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -253,6 +263,8 @@ function PayTab({ guardId }: { guardId: string }) {
       .then((p) => {
         setPay(p);
         setFrom((f) => f || p.payPeriodStart);
+        // Start from the latest salary's allowances, so a raise keeps them unless changed.
+        setAllowances((a) => a ?? draftsFrom((p.upcoming ?? p.current)?.allowances, p.currency));
       })
       .catch((err) => setError(errorText(err, tc("error"), tc("offline"))));
   }, [guardId, tc]);
@@ -267,11 +279,17 @@ function PayTab({ guardId }: { guardId: string }) {
     try {
       await api(`/v1/staff/${guardId}/pay`, {
         method: "POST",
-        body: { monthlySalary: salary, effectiveFrom: from, reason: reason || undefined },
+        body: {
+          monthlySalary: salary,
+          effectiveFrom: from,
+          reason: reason || undefined,
+          allowances: draftsToInput(allowances ?? []),
+        },
       });
       setMessage(t("saved"));
       setSalary("");
       setReason("");
+      setAllowances(null);
       load();
     } catch (err) {
       if (err instanceof ApiError) setFe(err.fieldErrors);
@@ -295,6 +313,11 @@ function PayTab({ guardId }: { guardId: string }) {
           {pay.current ? (
             <>
               <p className="text-3xl font-bold tabular-nums">{m(pay.current.amountMinor)}</p>
+              <AllowancesLine
+                rows={pay.current.allowances}
+                currency={pay.currency}
+                locale={company.locale}
+              />
               <p className="text-sm text-muted-foreground">
                 {t("since", {
                   date: format.dateTime(new Date(pay.current.effectiveFrom), {
@@ -370,6 +393,12 @@ function PayTab({ guardId }: { guardId: string }) {
                   )}
                 </Field>
               </div>
+              <AllowancesEditor
+                value={allowances ?? []}
+                onChange={setAllowances}
+                currency={pay.currency}
+                errors={fe}
+              />
               <WagePreview
                 salaryText={salary}
                 pay={company.settings.pay}
@@ -426,6 +455,11 @@ function PayTab({ guardId }: { guardId: string }) {
                   </span>
                   <span className="flex-1 text-muted-foreground">
                     {h.reason ?? (h.source === "import" ? t("fromImport") : "")}
+                    <AllowancesLine
+                      rows={h.allowances}
+                      currency={pay.currency}
+                      locale={company.locale}
+                    />
                   </span>
                   <span className="text-muted-foreground">
                     {h.createdBy ?? t("system")} ·{" "}

@@ -223,10 +223,18 @@ export async function loadPayInputs(
       })),
     });
   }
+  // Leave by guard (the query's order kept): one lookup per guard instead of scanning every leave
+  // row for every shift — 150,000 shifts × the month's leave was most of a 5,000-guard preview (D-117).
+  const leaveBy = new Map<string, typeof leave.rows>();
+  for (const l of leave.rows) {
+    const list = leaveBy.get(l.user_id) ?? [];
+    list.push(l);
+    leaveBy.set(l.user_id, list);
+  }
   for (const a of asgs.rows) {
-    const entry = leave.rows.find(
-      (l) => l.user_id === a.guard_id && l.start_date <= a.local_date && l.end_date >= a.local_date,
-    );
+    const entry = leaveBy
+      .get(a.guard_id)
+      ?.find((l) => l.start_date <= a.local_date && l.end_date >= a.local_date);
     const status = shiftStatus(a, entry?.paid);
     if (!status) continue;
     out.get(a.guard_id)?.shifts.push({

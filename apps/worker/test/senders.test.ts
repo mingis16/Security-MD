@@ -2,11 +2,14 @@ import "reflect-metadata";
 import type { Outgoing } from "@guardops/db";
 import { WebPushError } from "web-push";
 import { describe, expect, it } from "vitest";
-import { WorkerEnvSchema } from "../src/config/env.js";
+import { loadWorkerEnv, WorkerEnvSchema } from "../src/config/env.js";
 import {
+  AfricasTalkingSmsSender,
   buildSenders,
   ExpoPushSender,
   oneLine,
+  smsText,
+  TwilioSmsSender,
   WebPushSender,
   WhatsAppCloudSender,
 } from "../src/notify/senders.js";
@@ -115,6 +118,114 @@ describe("browser alerts", () => {
     }) as never;
     const r = await new WebPushSender(vapid, push).send(msg({ channel: "webpush", webPush: subs }));
     expect(r).toEqual({ ok: true, providerId: null, gone: ["s2"], used: ["s1"] });
+  });
+});
+
+describe("SMS (Phase 10 adapters, D-079)", () => {
+  it("text is one line, title first, at most 300 letters", () => {
+    expect(smsText(msg())).toBe("🚨 SOS: Fatmata Kamara pressed SOS at Aberdeen Bank");
+    const long = msg({ message: { title: "T", body: "x".repeat(1000), path: "/" } });
+    expect(smsText(long).length).toBe(300);
+  });
+
+  describe("Africa's Talking", () => {
+    const cfg = {
+      username: "guardops",
+      apiKey: "k",
+      senderId: "GUARDOPS",
+      baseUrl: "https://at.test",
+    };
+    it("posts the form with the API key and reads the recipient's status", async () => {
+      const { f, calls } = fakeFetch(201, {
+        SMSMessageData: {
+          Message: "Sent to 1/1",
+          Recipients: [{ statusCode: 101, status: "Success", messageId: "ATXid_1" }],
+        },
+      });
+      const r = await new AfricasTalkingSmsSender(cfg, f).send(msg({ channel: "sms" }));
+      expect(r).toEqual({ ok: true, providerId: "ATXid_1" });
+      expect(calls[0]!.url).toBe("https://at.test/version1/messaging");
+      expect((calls[0]!.init.headers as Record<string, string>).apiKey).toBe("k");
+      const body = new URLSearchParams(calls[0]!.init.body as string);
+      expect(body.get("username")).toBe("guardops");
+      expect(body.get("to")).toBe("+23276123456");
+      expect(body.get("from")).toBe("GUARDOPS");
+      expect(body.get("message")).toMatch(/^🚨 SOS: Fatmata Kamara/);
+    });
+    it("a wrong number is permanent; no credit is worth retrying later", async () => {
+      const bad = fakeFetch(201, {
+        SMSMessageData: { Recipients: [{ statusCode: 403, status: "InvalidPhoneNumber" }] },
+      });
+      expect(await new AfricasTalkingSmsSender(cfg, bad.f).send(msg())).toMatchObject({
+        ok: false,
+        permanent: true,
+      });
+      const broke = fakeFetch(201, {
+        SMSMessageData: { Recipients: [{ statusCode: 405, status: "InsufficientBalance" }] },
+      });
+      expect(await new AfricasTalkingSmsSender(cfg, broke.f).send(msg())).toMatchObject({
+        ok: false,
+        permanent: false,
+      });
+      const down = fakeFetch(503, {});
+      expect(await new AfricasTalkingSmsSender(cfg, down.f).send(msg())).toMatchObject({
+        ok: false,
+        permanent: false,
+      });
+    });
+  });
+
+  describe("Twilio", () => {
+    const cfg = {
+      accountSid: "AC1",
+      authToken: "secret",
+      from: "+15005550006",
+      baseUrl: "https://tw.test",
+    };
+    it("posts To / From / Body with basic sign-in", async () => {
+      const { f, calls } = fakeFetch(201, { sid: "SM1", status: "queued" });
+      const r = await new TwilioSmsSender(cfg, f).send(msg({ channel: "sms" }));
+      expect(r).toEqual({ ok: true, providerId: "SM1" });
+      expect(calls[0]!.url).toBe("https://tw.test/2010-04-01/Accounts/AC1/Messages.json");
+      expect((calls[0]!.init.headers as Record<string, string>).authorization).toBe(
+        `Basic ${Buffer.from("AC1:secret").toString("base64")}`,
+      );
+      const body = new URLSearchParams(calls[0]!.init.body as string);
+      expect(body.get("To")).toBe("+23276123456");
+      expect(body.get("From")).toBe("+15005550006");
+    });
+    it("a Messaging Service id is sent as MessagingServiceSid; errors are reported", async () => {
+      const { f, calls } = fakeFetch(400, { code: 21211, message: "Invalid 'To' Phone Number" });
+      const r = await new TwilioSmsSender({ ...cfg, from: "MG123" }, f).send(msg());
+      expect(r).toEqual({
+        ok: false,
+        error: "twilio 21211: Invalid 'To' Phone Number",
+        permanent: true,
+      });
+      const body = new URLSearchParams(calls[0]!.init.body as string);
+      expect(body.get("MessagingServiceSid")).toBe("MG123");
+      expect(body.get("From")).toBeNull();
+    });
+  });
+
+  it("settings: the chosen company needs its keys; then SMS counts as set up in production", () => {
+    expect(() => loadWorkerEnv({ ...baseEnv, SMS_PROVIDER: "twilio" })).toThrow(
+      /TWILIO_ACCOUNT_SID: is required when SMS_PROVIDER=twilio/,
+    );
+    expect(() => loadWorkerEnv({ ...baseEnv, SMS_PROVIDER: "africastalking" })).toThrow(
+      /AT_API_KEY/,
+    );
+    const s = buildSenders(
+      WorkerEnvSchema.parse({
+        ...baseEnv,
+        NODE_ENV: "production",
+        SMS_PROVIDER: "africastalking",
+        AT_USERNAME: "u",
+        AT_API_KEY: "k",
+      }),
+    );
+    expect(s.available.sms).toBe(true);
+    expect(s.senders.sms).toBeInstanceOf(AfricasTalkingSmsSender);
   });
 });
 

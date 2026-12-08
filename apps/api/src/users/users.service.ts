@@ -67,6 +67,7 @@ export class UsersService {
           role: u.role,
           status: u.status,
           mfaEnabledAt: u.mfaEnabledAt,
+          dailyReportOffAt: u.dailyReportOffAt,
           lastLoginAt: u.lastLoginAt,
           createdAt: u.createdAt,
         })
@@ -76,7 +77,12 @@ export class UsersService {
         .limit(query.limit)
         .offset(query.offset);
       return {
-        items: items.map(({ mfaEnabledAt, ...rest }) => ({ ...rest, mfaEnabled: !!mfaEnabledAt })),
+        items: items.map(({ mfaEnabledAt, dailyReportOffAt, ...rest }) => ({
+          ...rest,
+          mfaEnabled: !!mfaEnabledAt,
+          // Client contacts only: does the morning report email go to them (D-121)?
+          dailyReport: rest.role === "CLIENT_VIEWER" ? dailyReportOffAt === null : null,
+        })),
         total: total?.n ?? 0,
       };
     });

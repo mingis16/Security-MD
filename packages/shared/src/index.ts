@@ -19,3 +19,4 @@ export * from "./alerts";
 export * as payroll from "./payroll";
 export * from "./pay";
 export * from "./billing";
+export * from "./error-report";

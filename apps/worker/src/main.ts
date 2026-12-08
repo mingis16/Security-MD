@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { errorReporter } from "./telemetry.js";
 import { NestFactory } from "@nestjs/core";
 import { Logger } from "nestjs-pino";
 import { loadWorkerEnv } from "./config/env.js";
@@ -12,7 +13,9 @@ async function main() {
   app.enableShutdownHooks();
 }
 
-main().catch((err: unknown) => {
+main().catch(async (err: unknown) => {
   console.error(err);
+  errorReporter.capture(err, { message: "worker failed to start" });
+  await errorReporter.flush();
   process.exit(1);
 });

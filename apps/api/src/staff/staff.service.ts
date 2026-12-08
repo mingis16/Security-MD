@@ -516,6 +516,7 @@ export class StaffService {
         upcoming: upcoming && {
           amountMinor: minor(upcoming.amountMinor),
           effectiveFrom: upcoming.effectiveFrom,
+          allowances: upcoming.allowances,
         },
         dailyWage:
           wage && wage.ok

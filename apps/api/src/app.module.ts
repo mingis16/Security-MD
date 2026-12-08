@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { LoggerModule } from "nestjs-pino";
+import { pinoErrorHook } from "@guardops/shared";
 import {
   AlertsController,
   MyNotificationsController,
@@ -27,6 +28,7 @@ import {
 } from "./attendance/integrity.js";
 import { IntegrityService } from "./attendance/integrity.service.js";
 import { ReviewService } from "./attendance/review.service.js";
+import { errorReporter } from "./telemetry.js";
 import { AuditController } from "./audit/audit.controller.js";
 import { AuditService } from "./audit/audit.service.js";
 import { AuthController } from "./auth/auth.controller.js";
@@ -88,6 +90,7 @@ import { MyPayController, PayController } from "./pay/pay.controller.js";
 import { PayService } from "./pay/pay.service.js";
 import { PortalController } from "./portal/portal.controller.js";
 import { PortalService } from "./portal/portal.service.js";
+import { ReportEmailsService } from "./portal/report-emails.service.js";
 import { ReportsController } from "./reports/reports.controller.js";
 import { ReportsService } from "./reports/reports.service.js";
 import {
@@ -149,6 +152,8 @@ import { TrackingService } from "./tracking/tracking.service.js";
               censor: "[redacted]",
             },
             autoLogging: { ignore: (req) => req.url === "/health" },
+            // Errors logged anywhere in the API also go to Sentry when SENTRY_DSN is set (D-109).
+            hooks: { logMethod: pinoErrorHook(errorReporter, "api") },
             ...(env.NODE_ENV === "development" && {
               transport: { target: "pino-pretty", options: { singleLine: true } },
             }),
@@ -255,6 +260,7 @@ import { TrackingService } from "./tracking/tracking.service.js";
     PayService,
     ReportsService,
     PortalService,
+    ReportEmailsService,
     InvitationsService,
     UsersService,
     PlatformDb,

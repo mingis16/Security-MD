@@ -3,6 +3,7 @@
 import { Building2, FileDown, UserRound } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { ReportEmailSwitch } from "@/components/portal/report-email-switch";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FormError } from "@/components/ui/form-error";
@@ -255,6 +256,7 @@ export default function ClientPortalPage() {
           </tbody>
         </table>
       </Card>
+      <ReportEmailSwitch />
     </>
   );
 }

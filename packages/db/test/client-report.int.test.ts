@@ -114,6 +114,29 @@ describe.skipIf(!hasDocker)("daily client report", () => {
     ]);
   });
 
+  it("skips a contact who switched the email off (D-121)", async () => {
+    await q(
+      `update users set daily_report_off_at = now() where tenant_id = $1 and role = 'CLIENT_VIEWER'`,
+      [res.tenantId],
+    );
+    let n = 0;
+    const t = await runDailyReports(
+      appDb,
+      platformDb,
+      new Date("2026-12-09T08:00:00Z"),
+      async () => {
+        n++;
+        return { ok: true };
+      },
+    );
+    expect(t.sent).toBe(0);
+    expect(n).toBe(0);
+    await q(
+      `update users set daily_report_off_at = null where tenant_id = $1 and role = 'CLIENT_VIEWER'`,
+      [res.tenantId],
+    );
+  });
+
   it("sends nothing when the company turned the report off", async () => {
     await q(
       `update tenants set settings = jsonb_set(settings, '{portal}', '{"dailyReport": {"enabled": false}}') where id = $1`,

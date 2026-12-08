@@ -23,6 +23,8 @@ interface UserRow {
   role: Role;
   status: "active" | "disabled";
   mfaEnabled: boolean;
+  /** Client contacts only: the morning report email goes to them (D-121). */
+  dailyReport?: boolean | null;
   lastLoginAt: string | null;
 }
 
@@ -333,6 +335,25 @@ export default function UsersPage() {
                           {t("users.switchOn")}
                         </Button>
                       )
+                    ) : null}
+                    {u.role === "CLIENT_VIEWER" && typeof u.dailyReport === "boolean" ? (
+                      <label className="flex items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          className="size-5"
+                          checked={u.dailyReport}
+                          disabled={!canManage}
+                          onChange={(e) =>
+                            void act(() =>
+                              api(`/v1/users/${u.id}/daily-report`, {
+                                method: "PUT",
+                                body: { dailyReport: e.target.checked },
+                              }),
+                            )
+                          }
+                        />
+                        {t("users.dailyReport")}
+                      </label>
                     ) : null}
                     {canManage && (u.role === "SUPERVISOR" || u.role === "CLIENT_VIEWER") ? (
                       <SiteScopes userId={u.id} onSaved={setMessage} />

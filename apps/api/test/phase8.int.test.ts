@@ -477,6 +477,50 @@ describe.skipIf(!dockerAvailable)("Phase 8 pay, reports and client portal API", 
     await api.get(clientActor, `/v1/portal/history?from=${prev}-01&to=${cur}-28`).expect(200);
   });
 
+  it("a contact switches the morning email off in the portal; the office can switch it back (D-121)", async () => {
+    expect((await api.get(clientActor, "/v1/portal/emails").expect(200)).body).toEqual({
+      email: "client@phase8.test",
+      dailyReport: true,
+    });
+    await api.send(clientActor, "put", "/v1/portal/emails", { dailyReport: false }).expect(200);
+    const [{ id, daily_report_off_at }] = (
+      await q(
+        `select id, daily_report_off_at from users where tenant_id = $1 and role = 'CLIENT_VIEWER'`,
+        [tenantId],
+      )
+    ).rows;
+    expect(daily_report_off_at).not.toBeNull();
+    await api.send(clientActor, "put", "/v1/portal/emails", { dailyReport: "no" }).expect(400);
+
+    // The office sees it on Settings → Users and can switch it back on; guards can't be switched.
+    const list = await api.get(owner, "/v1/users?kind=web").expect(200);
+    expect(list.body.items.find((u: { id: string }) => u.id === id).dailyReport).toBe(false);
+    await api.send(owner, "put", `/v1/users/${id}/daily-report`, { dailyReport: true }).expect(200);
+    const [{ id: guardId }] = (
+      await q(`select id from users where tenant_id = $1 and role = 'GUARD' limit 1`, [tenantId])
+    ).rows;
+    await api
+      .send(owner, "put", `/v1/users/${guardId}/daily-report`, { dailyReport: false })
+      .expect(409);
+    // A client contact can't change other people's settings.
+    await api
+      .send(clientActor, "put", `/v1/users/${id}/daily-report`, { dailyReport: false })
+      .expect(403);
+
+    const log = (
+      await q(
+        `select action, data from audit_logs where tenant_id = $1 and action like 'client_report.%' order by created_at`,
+        [tenantId],
+      )
+    ).rows;
+    expect(log.map((l: { action: string; data: { by: string } }) => [l.action, l.data.by])).toEqual(
+      [
+        ["client_report.emails_off", "contact"],
+        ["client_report.emails_on", "office"],
+      ],
+    );
+  });
+
   it("names and photos can be switched off for the portal", async () => {
     await q(
       `update tenants set settings = jsonb_set(settings, '{portal}', '{"showGuardNames": false, "showPhotos": false}') where id = $1`,

@@ -11,7 +11,7 @@ import { smtpTransportOptions, type WorkerEnv } from "../config/env.js";
  * - push      — Expo push service (Android FCM / iPhone APNs behind it), or the console.
  * - webpush   — free browser alerts for the admin website (VAPID), only when keys are set.
  * - whatsapp  — Meta WhatsApp Cloud API with an approved template, or the console.
- * - sms       — STUB: console only until the founder chooses an SMS company.
+ * - sms       — Africa's Talking or Twilio (the founder picks one, D-079), or the console.
  * - email     — SMTP (Mailpit in dev), or the console.
  */
 export type SendResult =
@@ -162,6 +162,113 @@ export class WhatsAppCloudSender implements Sender {
   }
 }
 
+/** SMS text: one line, title first, short enough for two SMS parts (about 300 letters). */
+export const smsText = (o: Outgoing) =>
+  oneLine(`${o.message.title}: ${o.message.body}`, SMS_MAX_CHARS);
+const SMS_MAX_CHARS = 300;
+const form = (v: Record<string, string | undefined>) =>
+  new URLSearchParams(
+    Object.entries(v).filter((e): e is [string, string] => typeof e[1] === "string" && e[1] !== ""),
+  ).toString();
+
+/**
+ * Africa's Talking SMS (strong in West and East Africa): https://developers.africastalking.com/docs/sms
+ * Per-recipient status codes: 100–102 = accepted; 403/404/406 = this number can never get it;
+ * 405 = the account has no credit (worth trying again after a top-up).
+ */
+export class AfricasTalkingSmsSender implements Sender {
+  readonly channel = "sms" as const;
+  readonly kind = "real" as const;
+
+  constructor(
+    private readonly cfg: { username: string; apiKey: string; senderId?: string; baseUrl: string },
+    private readonly http: FetchLike = fetch,
+  ) {}
+
+  async send(o: Outgoing): Promise<SendResult> {
+    const res = await this.http(`${this.cfg.baseUrl}/version1/messaging`, {
+      method: "POST",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      headers: {
+        apiKey: this.cfg.apiKey,
+        accept: "application/json",
+        "content-type": "application/x-www-form-urlencoded",
+      },
+      body: form({
+        username: this.cfg.username,
+        to: o.to,
+        message: smsText(o),
+        from: this.cfg.senderId,
+      }),
+    });
+    if (!res.ok)
+      return {
+        ok: false,
+        error: `africastalking http ${res.status}`,
+        permanent: res.status < 500 && res.status !== 429,
+      };
+    const json = (await res.json().catch(() => ({}))) as {
+      SMSMessageData?: {
+        Message?: string;
+        Recipients?: { statusCode: number; status: string; messageId?: string }[];
+      };
+    };
+    const r = json.SMSMessageData?.Recipients?.[0];
+    if (r && r.statusCode >= 100 && r.statusCode <= 102)
+      return { ok: true, providerId: r.messageId ?? null };
+    const code = r?.statusCode ?? 0;
+    return {
+      ok: false,
+      error: `africastalking ${code}: ${r?.status ?? json.SMSMessageData?.Message ?? "send failed"}`,
+      permanent: code !== 405 && code < 500,
+    };
+  }
+}
+
+/** Twilio Programmable SMS: https://www.twilio.com/docs/messaging/api/message-resource */
+export class TwilioSmsSender implements Sender {
+  readonly channel = "sms" as const;
+  readonly kind = "real" as const;
+
+  constructor(
+    /** `from` is a phone number (+232…), an approved sender name, or a Messaging Service id (MG…). */
+    private readonly cfg: { accountSid: string; authToken: string; from: string; baseUrl: string },
+    private readonly http: FetchLike = fetch,
+  ) {}
+
+  async send(o: Outgoing): Promise<SendResult> {
+    const service = this.cfg.from.startsWith("MG");
+    const res = await this.http(
+      `${this.cfg.baseUrl}/2010-04-01/Accounts/${encodeURIComponent(this.cfg.accountSid)}/Messages.json`,
+      {
+        method: "POST",
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+        headers: {
+          authorization: `Basic ${Buffer.from(`${this.cfg.accountSid}:${this.cfg.authToken}`).toString("base64")}`,
+          accept: "application/json",
+          "content-type": "application/x-www-form-urlencoded",
+        },
+        body: form({
+          To: o.to,
+          Body: smsText(o),
+          ...(service ? { MessagingServiceSid: this.cfg.from } : { From: this.cfg.from }),
+        }),
+      },
+    );
+    const json = (await res.json().catch(() => ({}))) as {
+      sid?: string;
+      code?: number;
+      message?: string;
+    };
+    if (res.ok && json.sid) return { ok: true, providerId: json.sid };
+    return {
+      ok: false,
+      error: `twilio ${json.code ?? res.status}: ${json.message ?? "send failed"}`,
+      permanent: res.status < 500 && res.status !== 429,
+    };
+  }
+}
+
 export class SmtpSender implements Sender {
   readonly channel = "email" as const;
   readonly kind = "real" as const;
@@ -282,7 +389,28 @@ export function buildSenders(env: WorkerEnv, http: FetchLike = fetch): SenderSet
             http,
           )
         : new ConsoleSender("whatsapp"),
-    sms: new ConsoleSender("sms"), // STUB: founder to choose an SMS company
+    sms:
+      env.SMS_PROVIDER === "africastalking"
+        ? new AfricasTalkingSmsSender(
+            {
+              username: env.AT_USERNAME!,
+              apiKey: env.AT_API_KEY!,
+              senderId: env.AT_SENDER_ID,
+              baseUrl: env.AT_BASE_URL,
+            },
+            http,
+          )
+        : env.SMS_PROVIDER === "twilio"
+          ? new TwilioSmsSender(
+              {
+                accountSid: env.TWILIO_ACCOUNT_SID!,
+                authToken: env.TWILIO_AUTH_TOKEN!,
+                from: env.TWILIO_FROM!,
+                baseUrl: env.TWILIO_BASE_URL,
+              },
+              http,
+            )
+          : new ConsoleSender("sms"),
     email:
       env.MAIL_PROVIDER === "smtp"
         ? new SmtpSender({

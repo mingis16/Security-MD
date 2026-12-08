@@ -299,7 +299,8 @@
     },
     "client": "Client",
     "clientHelp": "They will see this client's sites only.",
-    "pickClient": "Pick a client"
+    "pickClient": "Pick a client",
+    "dailyReport": "Morning report email"
   },
   "audit": {
     "title": "Activity log",
@@ -561,7 +562,24 @@
     "noHistory": "No salary changes yet.",
     "fromDate": "from {date}",
     "fromImport": "From spreadsheet import",
-    "system": "System"
+    "system": "System",
+    "allowances": {
+      "title": "Allowances (every month)",
+      "hint": "Paid on top of the salary each month, and counted the same way for part months. Saved with the salary.",
+      "kind": "Kind",
+      "label": "Name (optional)",
+      "labelPlaceholder": "For example: night transport",
+      "amount": "Amount per month ({currency})",
+      "add": "Add an allowance",
+      "remove": "Remove this allowance",
+      "plus": "Plus allowances:",
+      "kinds": {
+        "transport": "Transport",
+        "food": "Food",
+        "risk": "Risk",
+        "other": "Other"
+      }
+    }
   },
   "import": {
     "title": "Import staff from a spreadsheet",
@@ -1350,7 +1368,13 @@
     "kind_left_site": "Guard left the site",
     "kind_patrol_missed": "Patrol missed",
     "kind_patrol_issue": "Issue reported",
-    "kind_wellness_missed": "Wellness check missed"
+    "kind_wellness_missed": "Wellness check missed",
+    "emails": {
+      "title": "Emails",
+      "label": "Morning report by email (to {email})",
+      "onHint": "Yesterday's report arrives each morning as a PDF. You can always download it here too.",
+      "offHint": "No morning email. You can still download each day's report with the button at the top."
+    }
   },
   "holidays": {
     "title": "Public holidays",

@@ -85,6 +85,13 @@
       "when": 1797062400000,
       "tag": "0011_privacy",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797148800000,
+      "tag": "0012_daily_report_off",
+      "breakpoints": true
     }
   ]
 }

@@ -85,13 +85,11 @@ export function signIn(email, password) {
   return Object.fromEntries(Object.entries(jar).map(([k, v]) => [k, v[0]]));
 }
 
-/** Puts the shared session cookies into this VU's cookie jar (once per VU). */
-let loaded = false;
+/** Puts the shared session cookies into this VU's cookie jar (call at the start of each iteration). */
 export function useSession(cookies) {
-  if (loaded) return;
+  // k6 empties each VU's cookie jar at the start of every iteration, so set them every time.
   const jar = http.cookieJar();
   for (const [k, v] of Object.entries(cookies)) jar.set(API, k, v);
-  loaded = true;
 }
 
 export const ownerEmail = () => __ENV.OWNER_EMAIL || "owner@demo.guardops.test";
