@@ -49,7 +49,8 @@ export function SettingsEditor<T>({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const readOnly = !can("company.write") || session?.company.status === "suspended";
+  const readOnly =
+    !can("company.write") || session?.company.status === "suspended" || !!session?.impersonation;
 
   async function save() {
     setBusy(true);

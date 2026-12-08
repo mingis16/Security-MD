@@ -1,6 +1,12 @@
 "use client";
 
-import type { Permission, SessionUser, TenantSettings } from "@guardops/shared";
+import type {
+  CompanyBillingState,
+  ImpersonationInfo,
+  Permission,
+  SessionUser,
+  TenantSettings,
+} from "@guardops/shared";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { api, ApiError } from "./api";
@@ -9,6 +15,10 @@ export interface Company {
   id: string;
   name: string;
   status: "trial" | "active" | "past_due" | "suspended" | "archived";
+  /** Phase 9: a pause by the platform ("manual") or for an unpaid invoice ("nonpayment"). */
+  suspendedFor?: "manual" | "nonpayment" | null;
+  /** Phase 9: plan, trial end and what is owed (for the banners). */
+  billing?: CompanyBillingState;
   country: string;
   timezone: string;
   currency: string;
@@ -23,6 +33,8 @@ export interface Session {
   user: SessionUser;
   company: Company;
   permissions: Permission[];
+  /** Set while GuardOps support views the company (read-only, D-103). */
+  impersonation?: ImpersonationInfo | null;
 }
 
 interface SessionState {

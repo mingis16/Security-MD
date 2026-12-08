@@ -5,6 +5,7 @@ import {
   Building2,
   CalendarClock,
   ChevronRight,
+  CreditCard,
   Fingerprint,
   Footprints,
   History,
@@ -88,6 +89,13 @@ export default function SettingsPage() {
       title: t("portal"),
       body: t("portalBody"),
       show: can("company.read"),
+    },
+    {
+      href: "/settings/billing",
+      icon: CreditCard,
+      title: t("billing"),
+      body: t("billingBody"),
+      show: can("billing.read"),
     },
     {
       href: "/settings/users",

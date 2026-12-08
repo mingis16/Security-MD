@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, PauseCircle } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { SessionProvider, useSession } from "@/lib/session";
+import { AccountBanners } from "./account-banners";
 import { AppShell } from "./app-shell";
 
 function UserMenu() {
@@ -25,21 +26,6 @@ function UserMenu() {
       <Button variant="ghost" size="sm" icon={LogOut} onClick={() => void signOut()}>
         <span className="hidden sm:inline">{t("common.signOut")}</span>
       </Button>
-    </div>
-  );
-}
-
-function SuspendedBanner() {
-  const t = useTranslations("common");
-  const { session } = useSession();
-  if (session?.company.status !== "suspended") return null;
-  return (
-    <div
-      role="alert"
-      className="mb-6 flex items-center gap-2 rounded-md border border-status-warn-border bg-status-warn-bg px-4 py-3 text-sm font-medium text-status-warn-fg [&_svg]:size-5"
-    >
-      <PauseCircle aria-hidden />
-      {t("readOnly")}
     </div>
   );
 }
@@ -122,14 +108,14 @@ function Shell({ children }: { children: React.ReactNode }) {
           : []
       }
       headerRight={<UserMenu />}
-      banner={<SuspendedBanner />}
+      banner={<AccountBanners />}
     >
       <Gate>{children}</Gate>
     </AppShell>
   );
 }
 
-/** The signed-in agency area: session + shell + "paused" banner. */
+/** The signed-in agency area: session + shell + account banners (paused, payment late, support view). */
 export function AgencyFrame({ children }: { children: React.ReactNode }) {
   return (
     <SessionProvider>

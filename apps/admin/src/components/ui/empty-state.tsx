@@ -13,7 +13,8 @@ export function EmptyState({
   icon: LucideIcon;
   title: string;
   body: string;
-  actionLabel: string;
+  /** Leave out when there is nothing to add here (e.g. invoices come from the platform). */
+  actionLabel?: string;
   onAction?: () => void;
 }) {
   return (
@@ -23,9 +24,11 @@ export function EmptyState({
       </span>
       <h3 className="text-lg font-semibold">{title}</h3>
       <p className="mt-1 max-w-sm text-muted-foreground">{body}</p>
-      <Button size="lg" icon={Plus} className="mt-6" onClick={onAction}>
-        {actionLabel}
-      </Button>
+      {actionLabel ? (
+        <Button size="lg" icon={Plus} className="mt-6" onClick={onAction}>
+          {actionLabel}
+        </Button>
+      ) : null}
     </div>
   );
 }

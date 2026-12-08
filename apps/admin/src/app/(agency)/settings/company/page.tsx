@@ -30,7 +30,7 @@ export default function CompanySettingsPage() {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState(false);
-  const readOnly = !can("company.write") || c.status === "suspended";
+  const readOnly = !can("company.write") || c.status === "suspended" || !!session?.impersonation;
 
   async function save() {
     setBusy(true);

@@ -1,8 +1,8 @@
 "use client";
 
 import { COUNTRY_PRESETS, type TenantStatus, type UiStatus } from "@guardops/shared";
-import { Building2, Globe, LogOut, Pause, Play, Plus, Send, X } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { Building2, ChevronRight, Pause, Play, Plus, Send, X } from "lucide-react";
+import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { FormError, FormSuccess } from "@/components/ui/form-error";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusChip } from "@/components/ui/status-chip";
+import { usePlatform } from "@/components/platform/platform-frame";
 import { api, ApiError, errorText } from "@/lib/api";
 
 interface TenantRow {
@@ -28,6 +29,10 @@ interface TenantRow {
   onboardingCompletedAt: string | null;
   /** WhatsApp + SMS allowance per month (Phase 7). */
   messageQuotaMonthly: number;
+  /** Phase 9: why a pause happened, the plan, and guards with a shift yesterday. */
+  suspendedFor: "manual" | "nonpayment" | null;
+  planCode: string;
+  activeGuards: number | null;
 }
 
 const STATUS_UI: Record<TenantStatus, UiStatus> = {
@@ -145,12 +150,11 @@ function CreateCompany({ onCreated }: { onCreated: () => void }) {
   );
 }
 
-/** Platform console → Companies (spec §12.4). Billing, plans and usage arrive in Phase 9. */
+/** Platform console → Companies (spec §12.4): status, plan, usage; open one for billing. */
 export default function PlatformCompaniesPage() {
   const t = useTranslations();
   const format = useFormatter();
-  const router = useRouter();
-  const [me, setMe] = useState<{ user: { fullName: string }; permissions: string[] } | null>(null);
+  const { can } = usePlatform();
   const [rows, setRows] = useState<TenantRow[] | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -158,23 +162,18 @@ export default function PlatformCompaniesPage() {
 
   const load = useCallback(async () => {
     try {
-      const [m, list] = await Promise.all([
-        api<{ user: { fullName: string }; permissions: string[] }>("/v1/platform/auth/me"),
-        api<{ items: TenantRow[] }>("/v1/platform/tenants?limit=100"),
-      ]);
-      setMe(m);
+      const list = await api<{ items: TenantRow[] }>("/v1/platform/tenants?limit=100");
       setRows(list.items);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) router.replace("/platform/login");
-      else setError(errorText(err, t("common.error"), t("common.offline")));
+      setError(errorText(err, t("common.error"), t("common.offline")));
     }
-  }, [router, t]);
+  }, [t]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  const canWrite = !!me?.permissions.includes("platform.tenants.write");
+  const canWrite = can("platform.tenants.write");
 
   async function setStatus(row: TenantRow, status: TenantStatus) {
     const reason = window.prompt(
@@ -216,31 +215,7 @@ export default function PlatformCompaniesPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-6xl p-4 lg:p-8">
-      <header className="mb-6 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-lg font-bold [&_svg]:size-6">
-          <Globe className="text-primary" aria-hidden />
-          {process.env.NEXT_PUBLIC_APP_NAME ?? "GuardOps"} · Platform
-        </div>
-        {me ? (
-          <div className="flex items-center gap-2 text-sm">
-            <span className="hidden sm:inline">{me.user.fullName}</span>
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={LogOut}
-              onClick={() =>
-                void api("/v1/platform/auth/logout", { method: "POST", body: {} })
-                  .catch(() => undefined)
-                  .then(() => router.replace("/platform/login"))
-              }
-            >
-              {t("common.signOut")}
-            </Button>
-          </div>
-        ) : null}
-      </header>
-
+    <>
       <PageHeader
         title={t("platform.companies")}
         description={t("platform.companiesBody")}
@@ -299,8 +274,10 @@ export default function PlatformCompaniesPage() {
               <tr>
                 <th className="px-4 py-3 font-semibold">{t("platform.companies")}</th>
                 <th className="px-4 py-3 font-semibold">{t("users.status")}</th>
+                <th className="px-4 py-3 font-semibold">{t("console.plan")}</th>
                 <th className="px-4 py-3 text-right font-semibold">{t("platform.staff")}</th>
                 <th className="px-4 py-3 text-right font-semibold">{t("platform.guards")}</th>
+                <th className="px-4 py-3 text-right font-semibold">{t("console.activeGuards")}</th>
                 <th className="px-4 py-3 text-right font-semibold">{t("platform.quota")}</th>
                 <th className="px-4 py-3 font-semibold">{t("platform.lastActivity")}</th>
                 <th className="px-4 py-3" />
@@ -310,7 +287,13 @@ export default function PlatformCompaniesPage() {
               {rows.map((r) => (
                 <tr key={r.id}>
                   <td className="px-4 py-3">
-                    <p className="font-semibold">{r.name}</p>
+                    <Link
+                      href={`/platform/companies/${r.id}`}
+                      className="inline-flex items-center gap-1 font-semibold text-primary underline-offset-2 hover:underline [&_svg]:size-4"
+                    >
+                      {r.name}
+                      <ChevronRight aria-hidden />
+                    </Link>
                     <p className="text-muted-foreground">
                       {r.country} ·{" "}
                       {format.dateTime(new Date(r.createdAt), { dateStyle: "medium" })}
@@ -320,11 +303,17 @@ export default function PlatformCompaniesPage() {
                     <StatusChip
                       size="sm"
                       status={STATUS_UI[r.status]}
-                      label={t(`platform.status.${r.status}`)}
+                      label={
+                        r.status === "suspended" && r.suspendedFor === "nonpayment"
+                          ? t("console.unpaidPause")
+                          : t(`platform.status.${r.status}`)
+                      }
                     />
                   </td>
+                  <td className="px-4 py-3">{r.planCode}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{r.staff}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{r.guards}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">{r.activeGuards ?? "—"}</td>
                   <td className="px-4 py-3 text-right tabular-nums">
                     {canWrite ? (
                       <button
@@ -371,6 +360,6 @@ export default function PlatformCompaniesPage() {
           </table>
         </Card>
       )}
-    </main>
+    </>
   );
 }
