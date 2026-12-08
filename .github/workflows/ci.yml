@@ -74,6 +74,7 @@ jobs:
           sed -i \
             -e "s|^APP_DOMAIN=.*|APP_DOMAIN=localhost|" \
             -e "s|^API_DOMAIN=.*|API_DOMAIN=api.localhost|" \
+            -e "s|^COOKIE_DOMAIN=.*|COOKIE_DOMAIN=localhost|" \
             -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(r)|" \
             -e "s|^APP_DB_PASSWORD=.*|APP_DB_PASSWORD=$(r)|" \
             -e "s|^PLATFORM_DB_PASSWORD=.*|PLATFORM_DB_PASSWORD=$(r)|" \

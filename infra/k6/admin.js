@@ -21,7 +21,9 @@ const day = (offset = 0) => new Date(Date.now() + offset * 86_400_000).toISOStri
 const lastMonth = () => {
   const d = new Date();
   const m = d.getUTCMonth(); // 0-based: already last month 1-based
-  return m === 0 ? `${d.getUTCFullYear() - 1}-12` : `${d.getUTCFullYear()}-${String(m).padStart(2, "0")}`;
+  return m === 0
+    ? `${d.getUTCFullYear() - 1}-12`
+    : `${d.getUTCFullYear()}-${String(m).padStart(2, "0")}`;
 };
 
 /** name → path; the names are the admin pages. */

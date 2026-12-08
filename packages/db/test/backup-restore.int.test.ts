@@ -109,7 +109,9 @@ describe.skipIf(!hasDocker)("backup and restore drill", () => {
     await Promise.all([a.end(), b.end()]);
 
     // Tenant isolation survived: the app role sees nothing without a company, and only its own with one.
-    const app = new pg.Client({ connectionString: urlFor("guardops_restore", "guardops_app", "app") });
+    const app = new pg.Client({
+      connectionString: urlFor("guardops_restore", "guardops_app", "app"),
+    });
     await app.connect();
     try {
       expect((await app.query("select count(*)::int n from users")).rows[0].n).toBe(0);

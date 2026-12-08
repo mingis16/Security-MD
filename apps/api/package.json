@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.int.config.ts",
-    "platform:bootstrap": "tsx --env-file-if-exists=../../.env scripts/bootstrap-super-admin.ts"
+    "platform:bootstrap": "tsx --env-file-if-exists=../../.env src/platform-bootstrap.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",

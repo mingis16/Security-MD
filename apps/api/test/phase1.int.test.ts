@@ -195,7 +195,7 @@ describe.skipIf(!hasDocker)("Phase 1 end to end (real DB + Redis)", () => {
     http = app.getHttpServer();
     mail = app.get(Mailer) as ConsoleMailer;
 
-    // Platform bootstrap (same as scripts/bootstrap-super-admin.ts).
+    // Platform bootstrap (same as src/platform-bootstrap.ts).
     await admin.query(
       `insert into platform_users (id, email, full_name, role, password_hash) values ($1, 'founder@platform.test', 'Founder', 'SUPER_ADMIN', $2)`,
       [newId(), await hashSecret("platform password 1")],

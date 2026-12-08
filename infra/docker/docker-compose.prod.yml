@@ -22,7 +22,7 @@ x-app-env: &app-env
   ADMIN_WEB_URL: https://${APP_DOMAIN}
   CORS_ORIGINS: https://${APP_DOMAIN}
   COOKIE_SECURE: "true"
-  COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
+  COOKIE_DOMAIN: ${COOKIE_DOMAIN:?COOKIE_DOMAIN must be the parent of APP_DOMAIN and API_DOMAIN, e.g. .example.com}
   MIN_GUARD_APP_VERSION: ${MIN_GUARD_APP_VERSION:-0.0.0}
   S3_ENDPOINT: ${S3_ENDPOINT}
   S3_REGION: ${S3_REGION:-auto}
@@ -69,7 +69,8 @@ services:
       APP_DB_PASSWORD: ${APP_DB_PASSWORD}
       PLATFORM_DB_PASSWORD: ${PLATFORM_DB_PASSWORD}
       MIGRATOR_DB_PASSWORD: ${MIGRATOR_DB_PASSWORD}
-    command: ["postgres", "-c", "shared_buffers=${PG_SHARED_BUFFERS:-1GB}", "-c", "max_connections=200"]
+    command:
+      ["postgres", "-c", "shared_buffers=${PG_SHARED_BUFFERS:-1GB}", "-c", "max_connections=200"]
     volumes:
       - pgdata:/home/postgres/pgdata
       - ./initdb:/docker-entrypoint-initdb.d:ro
@@ -96,7 +97,7 @@ services:
     volumes:
       - redisdata:/data
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep PONG"]
+      test: ["CMD-SHELL", 'redis-cli -a "$$REDIS_PASSWORD" ping | grep PONG']
       interval: 5s
       timeout: 3s
       retries: 30

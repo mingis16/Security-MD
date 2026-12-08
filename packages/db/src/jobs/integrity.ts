@@ -111,7 +111,9 @@ export async function sealMissedDays(
   now: Date,
   opts: { maxDays?: number; firstDay?: string } = {},
 ): Promise<SealTotals[]> {
-  const yesterday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 1));
+  const yesterday = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 1),
+  );
   const last = await platformDb.execute<{ day: string | null }>(
     sql`SELECT max(day)::text AS day FROM integrity_seals`,
   );
@@ -129,7 +131,11 @@ export async function sealMissedDays(
     actorId: null,
     actorName: "worker",
     action: "integrity.seal",
-    data: { from: isoDay(from), to: isoDay(yesterday), note: "seals attendance events and activity logs" },
+    data: {
+      from: isoDay(from),
+      to: isoDay(yesterday),
+      note: "seals attendance events and activity logs",
+    },
   });
   for (
     let d = from, n = 0;

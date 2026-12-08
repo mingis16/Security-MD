@@ -1,7 +1,9 @@
+/* eslint-disable no-console -- a command-line script: what it prints is for the person running it. */
 /**
  * Creates the FIRST platform super admin (spec §18 Phase 1: "platform super-admin bootstrap").
  *
  *   pnpm --filter @guardops/api platform:bootstrap -- --email you@example.com --name "Your Name"
+ *   node dist/platform-bootstrap.js --email you@example.com --name "Your Name"   (production image, RUNBOOK §4.1)
  *
  * - Refuses to run if a SUPER_ADMIN already exists (later staff are added from the console).
  * - Prints a one-time random password ONCE. Sign in at /platform/login; you'll set up the authenticator
@@ -12,8 +14,8 @@ import { parseArgs } from "node:util";
 import { createDb, newId, schema } from "@guardops/db";
 import { Email } from "@guardops/shared";
 import { eq } from "drizzle-orm";
-import { hashSecret } from "../src/auth/crypto/passwords.js";
-import { randomToken } from "../src/auth/crypto/secrets.js";
+import { hashSecret } from "./auth/crypto/passwords.js";
+import { randomToken } from "./auth/crypto/secrets.js";
 
 async function main() {
   const { values } = parseArgs({

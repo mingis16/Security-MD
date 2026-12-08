@@ -40,10 +40,10 @@ describe.skipIf(!hasDocker)("integrity seals", () => {
     pool = p.pool;
     await tenant(A, "alpha");
     await tenant(B, "bravo");
-    await q(`insert into users (id, tenant_id, role, full_name) values ($1, $2, 'GUARD', 'Guard')`, [
-      guard,
-      A,
-    ]);
+    await q(
+      `insert into users (id, tenant_id, role, full_name) values ($1, $2, 'GUARD', 'Guard')`,
+      [guard, A],
+    );
     await q(
       `insert into devices (id, tenant_id, user_id, platform) values ($1, $2, $3, 'android')`,
       [device, A, guard],

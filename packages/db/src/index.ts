@@ -1,4 +1,12 @@
-export { anyUuid, createDb, newId, withTenant, type Db, type Tx, type CreateDbOptions } from "./client";
+export {
+  anyUuid,
+  createDb,
+  newId,
+  withTenant,
+  type Db,
+  type Tx,
+  type CreateDbOptions,
+} from "./client";
 export * as schema from "./schema";
 export {
   generateRoster,
