@@ -14,6 +14,10 @@ const EAS_PROJECT_ID: string | undefined = process.env.EAS_PROJECT_ID || undefin
  * GOOGLE_SERVICES_JSON to its path (e.g. ./google-services.json locally, or an EAS "file" secret).
  * Without it the build works, but guards get no pushes.
  */
+// Plain http is allowed only when the build talks to a test server on a PC (http://…). Pilot and
+// store builds use an https address, so they keep Android's default: https only.
+const PLAIN_HTTP_TEST_SERVER = (process.env.EXPO_PUBLIC_API_URL ?? "").startsWith("http://");
+
 const GOOGLE_SERVICES_FILE: string | undefined = process.env.GOOGLE_SERVICES_JSON || undefined;
 
 const config: ExpoConfig = {
@@ -84,6 +88,7 @@ const config: ExpoConfig = {
           enableMinifyInReleaseBuilds: true,
           enableShrinkResourcesInReleaseBuilds: true,
           buildArchs: ["armeabi-v7a", "arm64-v8a"],
+          usesCleartextTraffic: PLAIN_HTTP_TEST_SERVER,
         },
       },
     ],

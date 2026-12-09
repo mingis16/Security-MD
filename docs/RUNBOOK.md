@@ -109,6 +109,7 @@ The Android tools are installed on this PC by `C:\Users\USER\Tools\install-andro
 2. `cd android` then `./gradlew assembleDebug -Dorg.gradle.jvmargs=-Xmx3g` (the first build downloads Gradle and libraries — slow on a slow line; later builds are quick).
 3. The APK is `apps/guard/android/app/build/outputs/apk/debug/app-debug.apk`. Copy it to the phone (USB, or send it to yourself) and install. A debug APK loads its JavaScript from your PC (`pnpm --filter @guardops/guard dev`, same Wi-Fi).
 4. For a stand-alone test copy use `./gradlew assembleRelease` (signed with the debug key — fine for testing, not for the Play Store). EAS (§2.2) stays the normal way to make pilot builds.
+5. A stand-alone copy has its server address built in. Set it before step 1, e.g. `EXPO_PUBLIC_API_URL=http://<PC Wi-Fi address>:4000` (`ipconfig` → Wi-Fi → IPv4). Only an `http://` address lets the app use plain http (`app.config.ts`, `PLAIN_HTTP_TEST_SERVER`); pilot and store builds use `https://` and stay https-only. If prebuild says the `android` folder is busy, run `./gradlew --stop` in it first (and end any leftover `GradleDaemon` java process).
 
 ## 3. Production
 
