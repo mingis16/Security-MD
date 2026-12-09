@@ -19,7 +19,11 @@ import { parseArgs } from "node:util";
 import pg from "pg";
 import { seedDemo } from "../src/seed/demo";
 
+// pnpm 10 passes the `--` of `pnpm db:seed -- --guards 50` through; parseArgs would then read every
+// option after it as a plain word.
+const argv = process.argv.slice(2);
 const { values: a } = parseArgs({
+  args: argv[0] === "--" ? argv.slice(1) : argv,
   options: {
     guards: { type: "string", default: "1000" },
     sites: { type: "string", default: "150" },

@@ -18,7 +18,11 @@ import { hashSecret } from "./auth/crypto/passwords.js";
 import { randomToken } from "./auth/crypto/secrets.js";
 
 async function main() {
+  // pnpm 10 passes the `--` of `pnpm … platform:bootstrap -- --email …` through; parseArgs would
+  // then read every option after it as a plain word.
+  const argv = process.argv.slice(2);
   const { values } = parseArgs({
+    args: argv[0] === "--" ? argv.slice(1) : argv,
     options: { email: { type: "string" }, name: { type: "string" } },
     allowPositionals: true,
   });
